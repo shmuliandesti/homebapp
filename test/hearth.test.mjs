@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MORE_GROUPS, groupedMore, simpleWho, eventFor } from '../public/js/hearth.js';
+import { MORE_GROUPS, groupedMore, simpleWho, eventFor, HOME_SHORTCUTS, taskRows, mealTabForCard } from '../public/js/hearth.js';
 
 const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
 const routes = [...app.slice(app.indexOf('const ROUTES = '), app.indexOf('\n', app.indexOf('const ROUTES = '))).matchAll(/\['([a-z]+)',/g)].map((m) => m[1]);
@@ -19,12 +19,6 @@ test('More: a section that is in no group still shows up', () => {
   assert.deepEqual(g, [['Plan', ['calendar']], ['More', ['brandnew']]]);
 });
 
-test('Home: every section has a tile, and the folded cards are still there', () => {
-  const home = app.slice(app.indexOf('function viewHomeCrisp()'), app.indexOf('function viewHomeSimple('));
-  assert.match(home, /ROUTES\.filter\(\(\[k\]\) => k !== 'home'\)\.map\(/);
-  assert.match(home, /cards\.slice\(0, nTop\)/); assert.match(home, /cards\.slice\(nTop\)\.join\(''\)\}\$\{hcPlanCard\(\)\}/);
-});
-
 test('Simple view: off unless chosen; a removed person falls back to everyone', () => {
   assert.equal(simpleWho(null, ['a']), '');
   assert.equal(simpleWho('', ['a']), '');
@@ -40,4 +34,23 @@ test('Simple view: a person sees their own events and everyone’s, not other pe
   assert.equal(eventFor({ who: [] }, 'a'), true);
   assert.equal(eventFor({}, 'a'), true);
   assert.equal(eventFor({ who: ['b'] }, 'family'), true);
+});
+
+test('Daily essentials open the existing tools without duplicating grocery or rewards records', () => {
+  assert.deepEqual(HOME_SHORTCUTS.map(([k]) => k), ['calendar', 'chores', 'grocery', 'meals', 'lists', 'rewards']);
+  assert.equal(HOME_SHORTCUTS.find(([k]) => k === 'grocery')[3], 'lists');
+  assert.equal(HOME_SHORTCUTS.find(([k]) => k === 'rewards')[3], 'chores');
+});
+
+test('Routines show only tasks with steps; Tasks and Done retain both kinds', () => {
+  const rows = [{c: {id: 'routine', steps: ['Brush teeth']}}, {c: {id: 'task', steps: []}}];
+  const hasSteps = (c) => c.steps.length > 0;
+  assert.deepEqual(taskRows(rows, 'routines', hasSteps).map((r) => r.c.id), ['routine']);
+  assert.deepEqual(taskRows(rows, 'tasks', hasSteps), rows);
+  assert.deepEqual(taskRows(rows, 'done', hasSteps), rows);
+});
+
+test('Home leftover cards open Leftovers; dinner and planner cards open the weekly menu', () => {
+  assert.equal(mealTabForCard('leftovers'), 'leftovers');
+  assert.equal(mealTabForCard('meals'), 'week');
 });

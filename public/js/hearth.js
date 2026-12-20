@@ -33,3 +33,21 @@ export function eventFor(ev, personId) {
   const who = (ev && ev.who) || [];
   return !personId || personId === 'family' || !who.length || who.includes('family') || who.includes(personId);
 }
+
+/** Daily shortcuts link to existing sections, never duplicate their records. */
+export const HOME_SHORTCUTS = [
+  ['calendar', 'Calendar', 'calendar', 'calendar'],
+  ['chores', 'Chores', 'star', 'chores'],
+  ['grocery', 'Groceries', 'cart', 'lists'],
+  ['meals', 'Meals', 'utensils', 'meals'],
+  ['lists', 'Lists', 'list', 'lists'],
+  ['rewards', 'Rewards', 'star', 'chores'],
+];
+
+/** Routines are tasks with steps; the full Tasks view keeps both kinds. */
+export function taskRows(rows, section, hasSteps) {
+  return section === 'routines' ? rows.filter((r) => hasSteps(r.c)) : rows;
+}
+
+/** Home summaries always open their named Meals view, independent of the last selected tab. */
+export const mealTabForCard = (key) => key === 'leftovers' ? 'leftovers' : 'week';

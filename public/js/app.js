@@ -420,7 +420,7 @@ const ROUTES = [['home', icon('home'), 'Home'], ['calendar', icon('calendar'), '
 // The Menu Bar (bottom bar) holds 3 or 4 sections + "More" (⋮); Home is always one of them (navrule.js).
 // Which ones is chosen per device in Settings.
 const NAV_KEY = 'homebase.nav.v1';
-const NAV_DEFAULT = ['home', 'calendar', 'meals', 'lists'];
+const NAV_DEFAULT = ['home', 'calendar', 'lists'];
 function navBar() {
   let raw = null, v; try { raw = localStorage.getItem(NAV_KEY); v = JSON.parse(raw); } catch {}
   const ok = normalizeNav(v, ROUTES.map(([r]) => r), NAV_DEFAULT);
@@ -439,12 +439,16 @@ function tabbarHtml(r) {
   // Selected tab: filled icon + pill (styles.css "selected Menu Bar tab"); it pops only when the route just changed.
   const pop = lastRoute !== null && r !== lastRoute ? ' class="pop"' : '';
   const link = (k) => { const [, ic, l] = routeInfo(k); const on = r === k; return `<a href="#/${k}" ${on ? `aria-current="page"${pop}` : ''}><span class="ic" aria-hidden="true">${on ? iconFilled(ROUTE_ICON[k]) : ic}</span>${l}</a>`; };
-  const moreActive = more.includes(r) || ui.moreOpen;
+  const moreActive = more.includes(r) || r === 'more';
   return `<nav class="tabbar" aria-label="Main" style="--tabs:${bar.length + 1}">${bar.map(link).join('')}
-    <button type="button" class="more-btn${more.includes(r) && pop ? ' pop' : ''}" data-act="more" aria-haspopup="true" aria-expanded="${!!ui.moreOpen}" ${more.includes(r) ? 'aria-current="page"' : ''}><span class="ic">${MORE_ICON}</span>More</button>
+    <button type="button" class="more-btn${more.includes(r) && pop ? ' pop' : ''}" data-act="more" aria-haspopup="true" aria-expanded="${r === 'more'}" ${moreActive ? 'aria-current="page"' : ''}><span class="ic">${MORE_ICON}</span>More</button>
     <div class="more-side" aria-label="More sections">${more.map(link).join('')}</div>
   </nav>
   ${ui.moreOpen ? `<div class="more-scrim" data-act="more-close"></div><div class="more-menu" role="menu" aria-label="More"><p class="more-title">Everything</p>${hearth.groupedMore(ROUTES.map(([k]) => k)).map(([g, ks]) => `<div class="more-group" role="group" aria-label="${g}"><h3 aria-hidden="true">${g}</h3>${ks.map((k) => { const [, ic, l] = routeInfo(k); return `<a role="menuitem" href="#/${k}" data-act="more-close" ${r === k ? 'aria-current="page"' : ''}><span class="ic" aria-hidden="true">${ic}</span><span class="more-l">${l}</span><span class="more-chev" aria-hidden="true">${icon('chevron', 16)}</span></a>`; }).join('')}</div>`).join('')}</div>` : ''}`;
+}
+function viewMore() {
+  const description = { calendar: 'Your family’s schedule', meals: 'Plan, cook, and use what you have', lists: 'Shopping and things to do', chores: 'Chores, routines, and rewards', money: 'Spending, budgets, and accounts', holidays: 'Meals, guests, and preparation', fun: 'Find your next day out', sitter: 'A guide for the babysitter' };
+  return `<div class="more-page">${hearth.groupedMore(ROUTES.map(([k]) => k)).map(([group, keys]) => `<section class="more-section"><h2>${esc(group)}</h2><div class="more-links">${keys.map((k) => `<a class="more-entry" href="#/${k}"><span class="more-icon">${icon(ROUTE_ICON[k], 25)}</span><span><b>${esc(k === 'chores' ? 'Chores & rewards' : routeInfo(k)[2])}</b><small>${esc(description[k] || '')}</small></span>${icon('chevron', 18)}</a>`).join('')}</div></section>`).join('')}<a class="more-entry more-settings" href="#/settings"><span class="more-icon">${icon('settings', 25)}</span><span><b>Settings</b><small>Family, preferences, and connections</small></span>${icon('chevron', 18)}</a></div>`;
 }
 // ---- Warm Hearth: Simple view (per device) and the folded "today's details" on Home.
 const HOME_MORE_KEY = 'homebase.homeMore.v1';
@@ -460,27 +464,27 @@ function rerender() {
   // Keep anything typed but not yet saved (a sync from another device re-draws the screen).
   const typed = [...app.querySelectorAll('main input[type=text], main input[type=search], main input[type=number], main textarea')]
     .filter((i) => i.value !== i.defaultValue && (i.id || i.name)).map((i) => [i.id ? '#' + CSS.escape(i.id) : `${i.form?.dataset.form ? `form[data-form="${i.form.dataset.form}"] ` : ''}[name="${i.name}"]`, i.value]);
-  const titles = { home: 'Home Base', calendar: 'Calendar', lists: 'Lists', chores: 'Tasks', meals: 'Meals', money: 'Money', holidays: 'Holidays', fun: 'Fun', sitter: 'Babysitter', settings: 'Settings' };
+  const titles = { more: 'More', home: 'Home Base', calendar: 'Calendar', lists: 'Lists', chores: 'Tasks', meals: 'Meals', money: 'Money', holidays: 'Holidays', fun: 'Fun', sitter: 'Babysitter', settings: 'Settings' };
   setJewishNames(kosher());
   const sub = (() => { try { return pageSub(r); } catch { return ''; } })();   // Clean UI: every page has a one-line subtitle
   const simple = r === 'home' && !!simpleWho();   // Simple view: Home only, no Menu Bar or add buttons
-  const body = ({ home: viewHome, calendar: viewCalendar, lists: viewLists, chores: viewChores, meals: viewMeals, money: viewMoney, holidays: viewHolidays, fun: viewFun, sitter: viewSitter, settings: viewSettings }[r] || viewHome)();
+  const body = ({ home: viewHome, calendar: viewCalendar, lists: viewLists, chores: viewChores, meals: viewMeals, money: viewMoney, holidays: viewHolidays, fun: viewFun, sitter: viewSitter, settings: viewSettings, more: viewMore }[r] || viewHome)();
   const fab = { calendar: 'event', chores: 'chore', meals: null }[r];   // Home has the quick-add speed dial instead (quickAddHtml)
   app.innerHTML = `
-  <div class="shell${simple ? ' simple' : ''}">
+  <div class="shell${simple ? ' simple' : ''} page-${esc(r)}">
     ${tabbarHtml(r)}
     <div class="content">
       <header class="topbar">
         ${r === 'home' ? '' : `<a class="back" href="#/home" aria-label="Back to Home">${icon('chevron', 22)}</a>`}
-        <h1>${esc(titles[r] || 'Home Base')}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</h1>
-        <span class="sync" id="sync"></span>
-        <a class="icon-btn" href="#/settings" title="Settings" aria-label="Settings">${icon('settings', 22)}</a>
+        <a class="hb-brand" href="#/home">${icon('home', 22)}<span>Home Base</span></a>
+        <span class="sync" id="sync"></span>${r === 'home' && !simple ? `<button type="button" class="btn small header-add" data-act="quick-add" aria-label="${ui.quickAdd ? 'Close add menu' : 'Add'}" aria-expanded="${!!ui.quickAdd}">${icon(ui.quickAdd ? 'x' : 'plus', 18)}<span>Add</span></button>` : ''}${simple ? '' : `<button type="button" class="icon-btn" data-act="brain-dump" aria-label="Brain dump" title="Brain dump">${icon('sparkles', 22)}</button>`}
+        <a class="icon-btn" href="#/settings" title="Settings" aria-label="Settings" data-act="settings-home">${icon('settings', 22)}</a>
       </header>
-      <main id="main">${bannersHtml()}${body}</main>
+      <main id="main">${r === 'home' ? '' : `<div class="page-intro"><h1>${esc(titles[r] || 'Home Base')}</h1><p>${esc(r === 'more' ? 'Everything you need, in its own place.' : r === 'settings' ? 'Make Home Base work for your family.' : sub)}</p></div>`}${bannersHtml()}${body}</main>
     </div>
   </div>
-  ${(r === 'chores' && ui.kidMode) || simple ? '' : `<button type="button" class="bd-fab${fab || r === 'home' ? '' : ' solo'}" data-act="brain-dump" aria-label="Brain dump" title="Brain dump">${icon('sparkles', 22)}</button>`}
-  ${fab ? `<button class="fab" data-act="new-${fab}" aria-label="Add ${fab}">${icon('plus', 28)}</button>` : ''}${r === 'home' && !simple ? quickAddHtml() : ''}`;
+
+  ${fab && !['calendar', 'chores'].includes(r) ? `<button class="fab" data-act="new-${fab}" aria-label="Add ${fab}">${icon('plus', 28)}</button>` : ''}${r === 'home' && !simple ? quickAddHtml() : ''}`;
   for (const [sel, v] of typed) { const el = app.querySelector(sel); if (el && el.value === el.defaultValue) el.value = v; }
   updateSync();
   if (r === 'home' && ui.quickAdd) qaSortRendered();
@@ -663,9 +667,10 @@ function viewHomeCrisp() {
   const t = today(); const t1 = addDays(t, 1); const now = new Date(); const nowMin = now.getHours() * 60 + now.getMinutes();
   const toMinS = (x) => { const m = /^(\d{1,2}):(\d{2})/.exec(x || ''); return m ? +m[1] * 60 + +m[2] : -1; };
   const sortEv = (a, b) => (a.allDay ? -1 : toMinS(a.start)) - (b.allDay ? -1 : toMinS(b.start));
-  const evs = occurrences(store.list('events'), t, t).sort(sortEv);
+  const person = ui.homeWho || 'family';
+  const evs = occurrences(store.list('events'), t, t).filter((e) => hearth.eventFor(e, person)).sort(sortEv);
   const ahead = evs.filter((e) => e.allDay || toMinS(e.end || e.start) >= nowMin);
-  const evTom = occurrences(store.list('events'), t1, t1).sort(sortEv);
+  const evTom = occurrences(store.list('events'), t1, t1).filter((e) => hearth.eventFor(e, person)).sort(sortEv);
   const ne = hc.nextEvent(evs, nowMin);
   const lo = store.list('leftovers').filter((l) => !l.done).map((l) => ({ l, st: x15.leftoverStatus(l, t) }));
   const share = hc.budgetShare(budgetRows(), ui.money);
@@ -688,7 +693,7 @@ function viewHomeCrisp() {
   const nTop = cards.length;   // Warm Hearth: these stay on top; the rest folds under "today's details"
   // Tasks
   const ks = kids(); const rows = [];
-  for (const k of ks) for (const c of choresFor(k.id, t)) rows.push({ c, k, done: !!choreDone(c.id, t) });
+  for (const k of ks.filter((k) => person === 'family' || k.id === person)) for (const c of choresFor(k.id, t)) rows.push({ c, k, done: !!choreDone(c.id, t) });
   const ordered = hc.choreOrder(rows, ui.hcPinned || new Set());
   const nDone = rows.filter((r) => r.done).length;
   const taskRow = ({ c, k, done }) => { const emo = choreview.choreEmoji(c); const tm = choreview.fmtTime(c.time);
@@ -717,14 +722,16 @@ function viewHomeCrisp() {
   const toBuy = groceryLeft + wmN;
   const tileSub = { calendar: ahead.length ? `${ahead.length} left today` : 'Nothing left today', lists: toBuy ? `${toBuy} to buy` : 'All clear', meals: dinner ? planName(dinner.p) : 'Plan dinner',
     chores: rows.length ? `${nDone} of ${rows.length} done` : 'None today', money: pct == null ? 'Budget' : `${pct}% used`, holidays: hols[0] ? hols[0].name : 'Plan ahead', fun: 'Ideas nearby', sitter: 'Info to share' };
-  const tiles = ROUTES.filter(([k]) => k !== 'home').map(([k, , l]) => `<a class="wh-tile" href="#/${k}"><span class="wh-ic" aria-hidden="true">${icon(ROUTE_ICON[k], 34)}</span><b>${esc(l)}</b><span class="wh-sub">${esc(tileSub[k] || '')}</span></a>`).join('');
+  const subs = { calendar: tileSub.calendar, chores: tileSub.chores, grocery: groceryLeft ? `${groceryLeft} items to buy` : 'All clear', meals: dinner ? 'Dinner planned' : 'Plan dinner', lists: `${clists.customLists(store.list('lists')).length} custom lists`, rewards: 'See your stars' };
+  const tiles = hearth.HOME_SHORTCUTS.map(([key, label, ic, target]) => `<a class="wh-tile ${key === 'rewards' ? 'reward-tile' : ''}" href="#/${target}" data-act="home-shortcut" data-v="${key}"><span class="wh-ic" aria-hidden="true">${icon(ic, 32)}</span><b>${label}</b><span class="wh-sub">${esc(subs[key])}</span></a>`).join('');
+  const people = `<div class="home-people" role="group" aria-label="Today for">${[FAMILY, ...members()].map((m) => `<button type="button" data-act="home-who" data-v="${esc(m.id)}" aria-pressed="${person === m.id}"><span class="person-initial">${esc(initials(m.name))}</span><span>${esc(m.name)}</span></button>`).join('')}</div>`;
+  const todayCard = xCard('Today', upRows, { right: `<a class="x-link small" href="#/calendar">View day ${icon('chevron', 16)}</a>`, cls: 'hearth-today' });
   const open = localStorage.getItem(HOME_MORE_KEY) === '1';
-  return `<div class="x-wrap wh-home"><section class="wh-hello"><h2>${greeting()}${me() ? ', ' + esc(me().name) : ''}</h2></section>
-    ${alert ? `<div class="x-alert" role="status">${esc(alert)}</div>` : ''}${cards.slice(0, nTop).join('')}
-    <nav class="wh-tiles" aria-label="Everything in Home Base">${tiles}</nav>
-    <button type="button" class="wh-more" data-act="home-more" aria-expanded="${open}">${open ? 'Hide today’s details' : 'Show today’s details'}</button>
-    ${open ? `<div class="wh-rest">${cards.slice(nTop).join('')}${hcPlanCard()}</div>` : ''}
-    <button type="button" class="wh-simple-link" data-act="simple-on">Switch to Simple view</button></div>`;
+  return `<div class="x-wrap wh-home"><div class="home-welcome">${people}<section class="wh-hello"><h1>${greeting()}${me() ? ', ' + esc(me().name) : ''}.</h1><p>A little clarity for your family.</p><span class="home-date">${esc(fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' }))}</span></section></div>
+    ${alert ? `<div class="x-alert" role="status">${esc(alert)}</div>` : ''}${todayCard}
+    <nav class="wh-tiles" aria-label="Daily essentials">${tiles}</nav>
+    <div class="home-secondary"><button type="button" class="wh-simple-link" data-act="simple-on">Simple view</button><button type="button" class="wh-simple-link" data-act="home-more" aria-expanded="${open}">${open ? 'Hide today’s details' : 'Today’s details'}</button></div>
+    ${open ? `<div class="wh-rest">${cards.filter((_, i) => i !== nTop - 1).join('')}${hcPlanCard()}${leftoversCard(true)}${datesCard()}</div>` : ''}</div>`;
 }
 // Simple view (Warm Hearth): for kids and anyone who wants less on screen. One person, a few very large cards:
 // today, chores (tap to check), stars, dinner. "Show everything" brings the full Home back. Saved per device.
@@ -854,7 +861,7 @@ function viewLists() {
   const tabs = clists.listTabs(lrows);
   const curT = tabs.find((t) => t.k === tab);
   const more = custom ? `<button type="button" class="x-link small" data-act="list-more" data-id="${esc(custom.id)}" aria-label="Rename or delete ${esc(custom.name || '')}">Rename or delete</button>` : '';
-  return `<div class="x-wrap"><div class="x-tiles list-hub" role="group" aria-label="Lists">${tabs.map(tileOf).join('')}</div>
+  return `<div class="x-wrap"><div class="lists-intro"><p>Your lists, ready when you are.</p><button type="button" class="btn small primary" data-act="new-list">${icon('plus', 18)} New list</button></div><div class="x-tiles list-hub" role="group" aria-label="Lists">${tabs.filter((t) => !t.add).map(tileOf).join('')}</div>
     <h2 class="x-legacy-h pg-sec" style="display:flex;align-items:center;gap:8px;margin-top:4px"><span style="flex:1">${esc(curT ? curT.label : 'List')} · open items</span>${tab === 'walmart' ? `<a class="x-link small" href="https://www.walmart.com/cart" target="_blank" rel="noopener">Cart →</a>` : ''}${more}</h2>
     ${custom ? viewGrocery(custom.id) : tab === 'grocery' ? viewGrocery() : tab === 'walmart' ? viewWalmart() : viewTodos()}</div>`;
 }
@@ -876,9 +883,10 @@ function tasksBento(ks, shown, all, sel, t) {
   const nDone = all.filter((r) => r.done).length; const pct = all.length ? Math.round((nDone / all.length) * 100) : 0;
   const pills = `<div class="x-pills" role="group" aria-label="Whose tasks">${[['', 'Everyone'], ...ks.map((k) => [k.id, k.name])].map(([id, n]) => `<button type="button" data-act="chore-kid" data-v="${esc(id)}" aria-pressed="${sel === id}">${esc(n)}</button>`).join('')}</div>`;
   const hero = xHero({ eyebrow: 'Today’s Progress', tag: `${pct}% done`, title: `${nDone} of ${all.length} task${all.length === 1 ? '' : 's'} finished`, extra: xBar(pct) });
-  const view = ui.taskView || 'person';
-  const seg = xSeg('task-view', view, [['person', 'By Person'], ['schedule', 'By Schedule'], ['done', 'Done']], 'Group tasks');
-  const sorted = (rows) => { const { timed, anytime } = choreview.splitDay(rows); return [...timed, ...anytime]; };
+  const view = ui.taskSection === 'done' ? 'done' : ui.taskView || 'person';
+  const seg = xSeg('task-section', ui.taskSection || 'tasks', [['tasks', 'Tasks'], ['routines', 'Routines'], ['rewards', 'Rewards'], ['done', 'Done']], 'Chores view');
+  const grouping = ui.taskSection === 'rewards' ? '' : xSeg('task-view', view, [['person', 'By person'], ['schedule', 'By schedule']], 'Group tasks');
+  const sorted = (rows) => { rows = hearth.taskRows(rows, ui.taskSection || 'tasks', (c) => choreview.stepsOf(c).length > 0); const { timed, anytime } = choreview.splitDay(rows); return [...timed, ...anytime]; };
   let cards = '';
   if (view === 'person') {
     cards = shown.map((k) => { const rows = sorted(all.filter((r) => r.k.id === k.id && !r.done)); const doneN = all.filter((r) => r.k.id === k.id && r.done).length;
@@ -891,7 +899,7 @@ function tasksBento(ks, shown, all, sel, t) {
     const rows = sorted(all.filter((r) => r.done));
     cards = xCard('Done Today', rows.map((r) => xTaskRow(r, t, !sel)).join('') || '<p class="x-empty">Nothing checked off yet today.</p>', { right: xBadge(`${rows.length} of ${all.length}`, 'good') });
   }
-  return `${hero}${pills}${seg}${cards}`;
+  return `${pills}${seg}${ui.taskSection === 'rewards' ? '' : hero + grouping + cards}`;
 }
 function viewChores() {
   const t = today();
@@ -910,7 +918,7 @@ function viewChores() {
     <button type="button" class="ch-add" data-act="new-chore">${icon('plus', 20)}<span>Add a task or routine</span></button>
     ${others ? `<div class="ch-other">${others}</div>` : ''}
   </section>
-    ${rewardsCard(shown, rewards)}</div>`;
+    ${ui.taskSection === 'rewards' ? rewardsCard(shown, rewards) : `<a class="section-link" href="#/chores" data-act="task-section" data-v="rewards">${icon('star', 20)} See rewards and stars ${icon('chevron', 18)}</a>`}</div>`;
 }
 // Kid mode: full screen, one step at a time, big picture, "I did it!".
 function viewKidMode(k, t) {
@@ -1185,7 +1193,7 @@ function viewCalendarBento() {
     const firstNext = nxt.evs.find((o) => !o.allDay);
     const tiles = `<div class="x-tiles">${xTile({ label: `Selected · ${fmtDate(sel, { month: 'short', day: 'numeric' })}`, value: selVal, sub: selSub, tag: 'div' })}
       ${xTile({ label: next === addDays(t, 1) ? 'Tomorrow' : fmtDate(next, { weekday: 'long' }), value: `${nxt.evs.length} event${nxt.evs.length === 1 ? '' : 's'}`, sub: firstNext ? `Starts ${esc(fmtTime(firstNext.start))}` : nxt.js.length ? esc(jLabel(nxt.js[0])) : 'Free', attrs: `data-act="cal-pick" data-day="${next}"` })}</div>`;
-    body = grid + calDayCard(sel, occ, jl, `${sel === t ? 'Up Next · Today' : 'Up Next · ' + fmtDate(sel, { weekday: 'long', month: 'short', day: 'numeric' })}`) + tiles;
+    body = calDayCard(sel, occ, jl, `${sel === t ? 'Up Next · Today' : 'Up Next · ' + fmtDate(sel, { weekday: 'long', month: 'short', day: 'numeric' })}`) + `<details class="calendar-month" open><summary>Month at a glance</summary>${grid}</details>` + tiles;
   } else if (ui.calView === 'week') {
     body = viewCalendar({ bodyOnly: true });
   } else {
@@ -1193,7 +1201,8 @@ function viewCalendarBento() {
     body = days.map((day) => { const { evs, js } = calDayItems(day, occ, jl); if (ui.calView === 'agenda' && !evs.length && !js.filter((j) => j.category === 'holiday' || j.category === 'candles').length && day !== sel) return '';
       return calDayCard(day, occ, jl, `${day === t ? 'Today · ' : ''}${fmtDate(day, { weekday: 'long', month: 'short', day: 'numeric' })}`); }).join('') || '<p class="x-empty">Nothing in the next two weeks.</p>';
   }
-  return `<div class="x-wrap pg-cal">${nav}${seg}${calPeoplePills()}${body}</div>`;
+  const strip = `<div class="calendar-strip" role="group" aria-label="Choose day">${Array.from({length:7}, (_, i) => addDays(startOfWeek(sel), i)).map((day) => `<button type="button" data-act="cal-pick" data-day="${day}" aria-pressed="${day === sel}" aria-label="${esc(fmtDate(day))}"><small>${esc(fmtDate(day, {weekday:'short'}))}</small><b>${parse(day).getDate()}</b></button>`).join('')}</div>`;
+  return `<div class="x-wrap pg-cal">${calPeoplePills()}${seg}${nav}${strip}${body}<button type="button" class="btn primary page-action" data-act="new-event" data-day="${sel}">${icon('plus', 20)} Add event</button></div>`;
 }
 function viewCalendar(o = {}) {
   if (!o.bodyOnly) return viewCalendarBento();   // Clean UI: Option 2 (Compact Grid + Split)
@@ -1262,7 +1271,7 @@ function xIngs(ings, has) {
 function xDish(day, slot, m, has) {
   const ings = ingOf([m]);
   return `<div class="x-dish"><div class="x-dish-h"><button type="button" class="x-t" style="text-align:left;background:none;border:0;padding:0;font:inherit;font-weight:700;color:inherit;cursor:pointer" data-act="view-recipe" data-id="${esc(m.id)}">${esc(m.name)}</button>${kindBadge(m.kind)}${ings.length ? `<button type="button" class="add-ic" data-act="item-to-grocery" data-meal="${esc(m.id)}" data-day="${day}" data-slot="${esc(slot)}" aria-label="Add ${esc(m.name)} ingredients to a list" title="Add ingredients to a list">${PLUS_ICON}</button>` : ''}</div>
-    ${ings.length ? xIngs(ings, has) : '<span class="x-s">No ingredients saved for this recipe</span>'}</div>`;
+    ${ings.length ? `<details class="dish-ingredients"><summary>${ings.length} ingredients</summary>${xIngs(ings, has)}</details>` : '<span class="x-s">No ingredients saved for this recipe</span>'}</div>`;
 }
 function xSlot(day, k, l, has) {
   const p = planFor(day, k); const ms = mealsOf(p); const foods = foodsOf(p);
@@ -1282,7 +1291,7 @@ function xMealDay(day, has, label) {
 function viewMealsBento() {
   const tab = ui.mealTab || 'week'; const t = today(); const s = ui.mealWeek;
   const has = mealOnLists();
-  const seg = xSeg('meal-tab', tab, [['week', 'This Week'], ['recipes', `Recipes (${store.list('meals').length})`], ['shabbos', 'Shabbos']], 'Meals view');
+  const seg = xSeg('meal-tab', tab, [['week', 'This Week'], ['recipes', `Recipes (${store.list('meals').length})`], ['leftovers', 'Leftovers'], ['shabbos', 'Shabbos']], 'Meals view');
   const days = [...Array(7)].map((_, i) => addDays(s, i));
   // Tonight's dinner hero
   const ms0 = plannedOn(t); const dn = ms0.find((m) => /dinner|supper/i.test(m.label)) || ms0[ms0.length - 1];
@@ -1299,7 +1308,7 @@ function viewMealsBento() {
     { right: xBadge(String(weekMiss.length), weekMiss.length ? 'rose' : 'good') });
   const legend = '<div class="x-legend"><span><span class="x-ing have">✓ on a list</span></span><span><span class="x-ing miss">missing</span></span></div>';
   let body = '';
-  if (tab === 'recipes') {
+  if (tab === 'leftovers') { body = leftoversCard(); } else if (tab === 'recipes') {
     const rs = store.list('meals').slice().sort((a, b) => a.name.localeCompare(b.name));
     body = xCard(`Saved Family Recipes`, rs.length ? legend + rs.map((m) => `<div class="x-row" style="display:block">${xDish(t, 'dinner', m, has).replace('data-act="item-to-grocery"', 'data-act="recipe-to-grocery"')}</div>`).join('') : '<p class="x-empty">No recipes yet.</p>',
       { right: `<button type="button" class="x-link small" data-act="meal-library">Open library →</button>` });
@@ -1310,7 +1319,7 @@ function viewMealsBento() {
   } else {
     body = xCard(s === startOfWeek(t) ? 'This Week' : `Week of ${fmtDate(s, { month: 'short', day: 'numeric' })}`, legend + days.map((d) => xMealDay(d, has)).join(''));
   }
-  return { top: `${seg}${hero}${miss}`, body };
+  return { top: seg, body: `${body}${tab === 'week' ? `<details class="meal-details"><summary>Tonight & missing ingredients</summary>${hero}${miss}</details>` : ''}` };
 }
 function viewMeals() {
   const s = ui.mealWeek;
@@ -1323,7 +1332,7 @@ function viewMeals() {
   const onThis = s === startOfWeek(today());
   const more = !!ui.mealMore;
   const badge = hidden.size ? `<span class="badge" aria-label="${hidden.size} hidden">${hidden.size}</span>` : '';
-  const xb = viewMealsBento(); const recipesTab = ui.mealTab === 'recipes';
+  const xb = viewMealsBento(); const recipesTab = ui.mealTab === 'recipes' || ui.mealTab === 'leftovers';
   return `${xb.top}<div class="cal-head meal-top" ${recipesTab ? 'hidden' : ''}><div class="mt-week">
       <div class="mt-switch" role="group" aria-label="Week"><button class="mt-arrow" data-act="meal-move" data-v="-7" aria-label="Previous week">${icon('chevron', 18, 'flip')}</button><button class="mt-label" data-act="meal-this" aria-label="Week of ${esc(fmtDate(s, { month: 'long', day: 'numeric' }))}${onThis ? ', this week' : ', go to this week'}">Week of ${esc(fmtDate(s, { month: 'short', day: 'numeric' }))}</button><button class="mt-arrow" data-act="meal-move" data-v="7" aria-label="Next week">${icon('chevron', 18)}</button></div>
       ${onThis ? '' : '<button class="mt-this" data-act="meal-this">This week</button>'}</div>
@@ -1335,7 +1344,6 @@ function viewMeals() {
       <div class="mt-more"><button class="mt-btn mt-dots ${more ? 'open' : ''}" data-act="meal-more" aria-label="More meal actions" aria-expanded="${more}">${DOTS_ICON}${badge}</button>
         ${more ? `<div class="mt-menu" role="menu"><button role="menuitem" data-act="can-make">${icon('search', 20)}<span>What can I make?</span></button><button role="menuitem" data-act="meal-view">${EYE_ICON}<span>Show meals</span>${hidden.size ? `<span class="mt-count">${hidden.size} hidden</span>` : ''}</button></div>` : ''}</div>
       </div></div>
-    ${recipesTab ? '' : leftoversCard()}
     ${hiddenNames.length ? `<p class="small muted" style="margin:-4px 0 10px">Hidden on this device: ${hiddenNames.map(esc).join(', ')} · <button class="linkish" data-act="meal-view">change</button></p>` : ''}
     ${xb.body}`;
 }
@@ -1509,7 +1517,7 @@ function viewFun() {
   const srcNote = res && res.sources ? Object.values(res.sources).map((x) => x.source).filter((x, i, a) => x && x !== 'none' && a.indexOf(x) === i) : [];
   return `<div class="fun">
   <section class="fun-top">
-    ${bar}
+    ${bar}${xSeg('fun-view', s.view === 'saved' ? 'saved' : 'today', [['today', 'Discover'], ['saved', 'Saved']], 'Activities view')}
     ${panel}
   </section>
   ${pick ? `<section class="x-card x-surprise"><header class="x-head"><h2>Surprise pick</h2><button type="button" class="x-link small" data-act="fun-surprise">Another →</button></header><ul class="fun-list x-body">${funRow(pick, s)}</ul></section>` : ''}
@@ -1800,20 +1808,23 @@ function viewHolidays() {
   const t = today();
   const all = store.list('holidays').sort((a, b) => ((a.start || '') < (b.start || '') ? -1 : 1));
   const up = all.filter((h) => !h.start || holidayEnd(h) >= t); const past = all.filter((h) => h.start && holidayEnd(h) < t).reverse();
-  return `<div class="x-wrap">${holidaysTop()}</div><h2 class="x-legacy-h">Your holiday plans</h2><div class="row wrap" style="margin-bottom:12px"><p class="small muted" style="margin:0;flex:1">Plan a holiday's meals, guests and to-dos. Its meals show in the meal planner, and its to-do list shows under Lists.</p><button class="btn primary small" data-act="new-holiday">+ New holiday</button></div>
+  return `${kosher() ? `<button type="button" class="section-link" data-act="zmanim-open">${icon('clock', 20)} Zmanim · today’s times ${icon('chevron', 18)}</button>` : ''}<details class="holiday-calendar"><summary>Dates & upcoming holidays</summary><div class="x-wrap">${holidaysTop()}</div></details><h2 class="x-legacy-h">Your holiday plans</h2><div class="row wrap" style="margin-bottom:12px"><p class="small muted" style="margin:0;flex:1">Plan a holiday's meals, guests and to-dos. Its meals show in the meal planner, and its to-do list shows under Lists.</p><button class="btn primary small" data-act="new-holiday">+ New holiday</button></div>
     ${up.map(holidayCard).join('') || '<div class="card"><p class="empty">No holidays planned yet. Tap “+ New holiday”.</p></div>'}
     ${past.length ? `<details class="card past-hols"><summary>Past holidays (${past.length})</summary>${past.map(holidayCard).join('')}</details>` : ''}`;
 }
 function holidayCard(h) {
   const plans = store.list('mealPlan');
+  const section = ui.holidaySections?.[h.id] || 'overview';
   return `<section class="card hol-card" data-hol="${h.id}">
     <div class="hol-head"><div style="flex:1;min-width:0"><h2 style="margin:0"><span class="h-ic">${icon('party', 20)}</span>${esc(h.name)}</h2><p class="small muted" style="margin:2px 0 0">${esc(holidayWhen(h))}</p></div>
       <button class="btn small" data-act="copy-holiday" data-id="${h.id}" title="Copy meals, foods, to-dos and guests to new dates">Copy</button><button class="btn small" data-act="edit-holiday" data-id="${h.id}">Edit</button></div>
-    ${hol.holidayDays(h).map((day) => { const ms = hol.holidayMealsOn(plans, h.id, day); return `<div class="hol-day"><h3>${esc(fmtDate(day, { weekday: 'long', month: 'short', day: 'numeric' }))}</h3>
+    ${xSeg('holiday-section', section, [['overview', 'Overview'], ['meals', 'Meals'], ['todos', 'To-dos']], 'Holiday plan').replaceAll('data-act="holiday-section"', `data-act="holiday-section" data-id="${esc(h.id)}"`)}
+    ${section === 'overview' ? `<p class="holiday-overview">${hol.holidayDays(h).length} planned days · ${plans.filter((p) => p.holidayId === h.id).length} meals · ${store.list('todos').filter((t) => t.listId === hol.holListId(h.id) && !t.done).length} to-dos left</p>` : ''}
+    <div ${section === 'meals' ? '' : 'hidden'}>${hol.holidayDays(h).map((day) => { const ms = hol.holidayMealsOn(plans, h.id, day); return `<div class="hol-day"><h3>${esc(fmtDate(day, { weekday: 'long', month: 'short', day: 'numeric' }))}</h3>
       ${ms.map((p) => holidayMealRow(day, p, h)).join('')}
-      ${ms.length < hol.MAX_HOLIDAY_MEALS ? `<button class="btn ghost small add-hol-meal" data-act="hol-add-meal" data-id="${h.id}" data-day="${day}">+ Add a meal <span class="muted">(${ms.length}/${hol.MAX_HOLIDAY_MEALS})</span></button>` : ''}</div>`; }).join('')}
-    <h3 class="sub-h" style="margin-top:14px"><span class="h-ic">${icon('list', 18)}</span>To-do list</h3>
-    ${holidayTodoInner(h)}
+      ${ms.length < hol.MAX_HOLIDAY_MEALS ? `<button class="btn ghost small add-hol-meal" data-act="hol-add-meal" data-id="${h.id}" data-day="${day}">+ Add a meal <span class="muted">(${ms.length}/${hol.MAX_HOLIDAY_MEALS})</span></button>` : ''}</div>`; }).join('')}</div>
+    <div ${section === 'todos' ? '' : 'hidden'}><h3 class="sub-h" style="margin-top:14px"><span class="h-ic">${icon('list', 18)}</span>To-do list</h3>
+    ${holidayTodoInner(h)}</div>
   </section>`;
 }
 function holidayTodoInner(h) {
@@ -1986,6 +1997,8 @@ function moneyActivity(snap, prov, csv) {
 }
 function viewMoney() {
   const snap = ui.money;
+  const mt = ui.moneyTab || 'categories';
+  const moneyTabs = xSeg('money-tab', mt, [['categories', 'Categories'], ['activity', 'Activity'], ['accounts', 'Accounts'], ['budgets', 'My budgets']], 'Money view');
   const prov = activeBudget(); const demo = prov === 'demo';
   const pInfo = ba.providerOf(prov); const csv = pInfo?.how === 'csv';
   const wait = prov === 'ynab' ? ynab.nextRefreshIn() : ba.nextRefreshIn(prov);
@@ -2000,11 +2013,11 @@ function viewMoney() {
   const monthName = (() => { const d = parse(snap.month.slice(0, 10)); return MONTHS[d.getMonth()] + ' ' + d.getFullYear(); })();
   return `${head}${ui.moneyErr ? `<div class="banner" role="alert">⚠︎ ${esc(ui.moneyErr)} Showing the last saved numbers.</div>` : ''}
   ${moneyKpis(snap)}
-  ${moneyActivity(snap, prov, csv)}
+  ${moneyTabs}<div ${mt === 'activity' ? '' : 'hidden'}>${moneyActivity(snap, prov, csv)}</div>
   <p class="x-s" style="margin:-4px 2px 12px">${esc(L.ready)} · ${esc(monthName)}: <b class="${snap.readyToAssign < 0 ? 'amt neg' : ''}">${money(snap.readyToAssign)}</b> · ${esc(L.assigned)}: <b>${money(snap.budgeted)}</b></p>
   ${low.length ? `<section class="card" style="margin-top:14px"><h2><span class="h-ic">${icon('bell', 20)}</span>Heads up</h2><div class="grid" style="gap:6px">${low.map((c) => `<div class="alert ${c.level}"><span>${c.level === 'over' ? '🔴' : '🟠'}</span><span style="flex:1"><b>${esc(c.name)}</b> <span class="small muted">${esc(c.group)} · ${c.level === 'over' ? 'overspent' : 'under 15% left'}</span></span><span class="amt ${c.available < 0 ? 'neg' : ''}">${money(c.available)}</span></div>`).join('')}</div></section>` : ''}
-  <div class="grid two" style="margin-top:2px;align-items:start">
-    <section class="card"><h2><span class="h-ic">${icon('chart', 20)}</span>Categories</h2>
+  <div class="money-sections" style="margin-top:2px;align-items:start">
+    <section class="card" ${mt === 'categories' ? '' : 'hidden'}><h2><span class="h-ic">${icon('chart', 20)}</span>Categories</h2>
       <div class="row small muted" style="justify-content:flex-end">Available</div>
       ${snap.groups.map((g) => `<h3 style="margin:14px 0 2px;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)">${esc(g.name)}</h3>${g.categories.map((c) => {
         const used = c.budgeted > 0 ? Math.min(100, Math.max(0, (-c.activity / c.budgeted) * 100)) : (c.activity < 0 ? 100 : 0);
@@ -2013,11 +2026,11 @@ function viewMoney() {
         return `<div class="cat"><div class="top"><b>${esc(c.name)}</b><span class="avail ${lvl}" title="Available">${money(c.available)}</span></div><div class="bar-track"><div class="bar-fill ${lvl}" style="width:${used.toFixed(0)}%"></div></div><div class="small muted">Assigned <span class="amt" style="font-weight:600">${money(c.budgeted)}</span> · Spent <span class="amt" style="font-weight:600">${money(-c.activity)}</span></div></div>`;
       }).join('')}`).join('')}
     </section>
-    <div class="grid">
+    <div class="grid" ${mt === 'accounts' ? '' : 'hidden'}>
       <section class="card"><h2><span class="h-ic">${icon('bank', 20)}</span>Accounts</h2>${snap.accounts.map((a) => `<div class="txn"><span class="t"><b>${esc(a.name)}</b><span>${esc(a.type)}</span></span><span class="amt ${a.balance < 0 ? 'neg' : ''}">${money(a.balance)}</span></div>`).join('') || '<p class="empty">No accounts.</p>'}</section>
     </div>
   </div>
-  ${budgetsCard()}`;
+  <div ${mt === 'budgets' ? '' : 'hidden'}>${budgetsCard()}</div><a class="section-link" href="#/settings" data-act="go-budget-apps">${icon('wallet', 20)} Manage connections ${icon('chevron', 18)}</a>`;
 }
 
 // ---------------------------------------------------------------- settings
@@ -2071,7 +2084,7 @@ function settingsBento() {
     cloud ? `<button type="button" class="x-row" data-act="change-pass"><span class="x-main"><span class="x-t">Change family passcode</span></span><span class="x-end x-muted">Update →</span></button>` : '',
     more.length ? `<div class="x-row" style="display:block"><span class="x-s">More pages (not on the Menu Bar)</span><div class="x-pills" style="margin:6px 0 2px">${more.map((k) => `<a class="x-pill" href="#/${k}">${esc(routeInfo(k)[2])}</a>`).join('')}</div></div>` : '',
   ].join(''));
-  return `<div class="x-wrap">${tiles}${menu}${acct}</div><h2 class="x-legacy-h">All settings</h2>`;
+  return `<div class="x-wrap backup-panel">${acct}</div>`;
 }
 function viewSettings() {
   const cloud = store.adapter.kind === 'cloud';
@@ -2127,11 +2140,10 @@ function viewSettings() {
   const about = setGroup('About',
     setRow({ ic: 'info', label: 'Home Base', end: '<span class="set-val">v1.5</span>' }),
     { foot: `${kosher() ? 'Shabbos times and holidays from <a href="https://www.hebcal.com" rel="noopener" target="_blank">Hebcal</a> (CC BY 4.0). ' : ''}Budget data from your YNAB account.` });
-  // The Menu Bar switches moved into the pill picker above (settingsBento); \`nav\` stays for reference.
-  void nav;
-  return `${settingsBento()}<div class="grid two settings" style="align-items:start">
-  <div class="set-col">${family}${people}${datesG}${remind}${device}</div>
-  <div class="set-col">${meals}${appsG}${ynabG}${about}${signout}</div></div>`;
+  const groups = { family: ['Family name and location', 'Set your family name and ZIP code', 'home', family], people: ['People and birthdays', 'Manage family members and important dates', 'user', people + datesG], reminders: ['Reminders and morning summary', 'Choose what to be reminded about', 'bell', remind], connections: ['Connections and budgets', 'Link accounts and choose your budget', 'wallet', appsG + ynabG], device: ['This device', 'Display, menu bar, and sync preferences', 'phone', device + nav], meals: ['Meals and Jewish features', 'Custom meals and relevant family traditions', 'utensils', meals], backup: ['Backup and sync', 'Keep your family data safe', 'cloud', settingsBento()], about: ['About Home Base', 'Details about your family organizer', 'info', about] };
+  const selected = groups[ui.settingsSection];
+  if (selected) return `<div class="settings-detail"><button type="button" class="section-back" data-act="settings-section" data-v="">${icon('chevron', 18)} All settings</button><h2>${selected[0]}</h2>${selected[3]}</div>`;
+  return `<div class="settings-hub">${Object.entries(groups).map(([key, [label, help, ic]]) => `<button type="button" class="more-entry" data-act="settings-section" data-v="${key}"><span class="more-icon">${icon(ic, 24)}</span><span><b>${label}</b><small>${help}</small></span>${icon('chevron', 18)}</button>`).join('')}${signout}</div>`;
 }
 
 // ---------------------------------------------------------------- passcode + lock
@@ -2208,7 +2220,7 @@ function quickAddHtml() {
   const open = !!ui.quickAdd;
   return `${open ? `<div class="qa-dim" data-act="quick-add" aria-hidden="true"></div>
     <div class="qa-stack" role="menu" aria-label="Add">${qaItems().map((x, i) => `<button class="qa-pill" role="menuitem" data-act="qa-go" data-k="${x.k}" style="--i:${i}"><span class="qa-lbl">${esc(x.label)}</span><span class="qa-ic">${icon(x.icon, 20)}</span></button>`).join('')}</div>` : ''}
-    <button class="fab qa-fab${open ? ' open' : ''}" data-act="quick-add" aria-label="${open ? 'Close' : 'Add'}" aria-expanded="${open}">${icon(open ? 'x' : 'plus', 28)}</button>`;
+    `;
 }
 // Widest bubble on top, narrowest at the bottom by the + (Esti, 11:14 AM). quickAddItems sorts by label length;
 // this re-sorts by the rendered widths (flex order, so the DOM and the animation index stay as they are).
@@ -2402,7 +2414,7 @@ function planSheet(start) {
     const ss = steps(); if (!ss.includes(key)) key = ss[0];
     const i = ss.indexOf(key); const pr = wpProgress(wk); const body = d.querySelector('.wp-body'); const y = keepScroll && body ? body.scrollTop : 0;
     d.innerHTML = `<div class="wp-wrap">
-      <header class="wp-head"><div class="wp-top"><span class="wp-count">Step ${i + 1} of ${ss.length}</span><span class="wp-tr"><a class="icon-btn wp-gear" href="#/settings" data-wp="gear" title="Settings" aria-label="Settings">${icon('settings', 22)}</a><button type="button" class="x wp-close" data-wp="close" aria-label="Close">${icon('x', 20)}</button></span></div>
+      <header class="wp-head"><div class="wp-top"><span class="wp-count">Step ${i + 1} of ${ss.length}</span><span class="wp-tr"><a class="icon-btn wp-gear" href="#/settings" data-wp="gear" title="Settings" aria-label="Settings" data-act="settings-home">${icon('settings', 22)}</a><button type="button" class="x wp-close" data-wp="close" aria-label="Close">${icon('x', 20)}</button></span></div>
         <div class="wp-dashes" aria-hidden="true">${ss.map((k, j) => `<span class="${j === i ? 'cur' : ''}${pr.done.includes(k) ? ' done' : ''}"></span>`).join('')}</div>
         <h2 id="wp-h" tabindex="-1"><span class="h-ic">${icon(WP_ICONS[key], 22)}</span>${esc(wplan.STEP_NAMES[key])}${pr.done.includes(key) ? '<span class="wp-ok" aria-label="Done">✓</span>' : ''}</h2>
         <p class="small muted wp-sub">${esc(WP_SUBS[key])}</p></header>
@@ -3062,12 +3074,12 @@ function listMenuSheet(id) {
 let listLongPressed = false; let listLp = null;
 document.addEventListener('pointerdown', (e) => {
   clearTimeout(listLp); listLongPressed = false;
-  const b = e.target.closest?.('.list-tabs [data-custom]'); if (!b) return;
+  const b = e.target.closest?.('.list-tabs [data-custom], .list-hub [data-custom]'); if (!b) return;
   // the hold only arms it: the sheet opens on the release's click, so that release can't land on the new sheet's backdrop
   listLp = setTimeout(() => { listLongPressed = b.dataset.v; if (navigator.vibrate) try { navigator.vibrate(12); } catch {} }, 550);
 });
 ['pointerup', 'pointercancel', 'pointermove'].forEach((ev) => document.addEventListener(ev, (e) => { if (ev === 'pointermove' && !(e.movementX || e.movementY)) return; if (ev === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return; clearTimeout(listLp); }));
-document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('.list-tabs [data-custom]')) e.preventDefault(); });
+document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('.list-tabs [data-custom], .list-hub [data-custom]')) e.preventDefault(); });
 
 // ---------------------------------------------------------------- grocery helpers
 // list: 'grocery' (the regular list), 'walmart', or one of her custom list ids. names: strings or { name, src }.
@@ -3136,13 +3148,13 @@ function viewSitter() {
   const info = sitInfo(); const links = sitLinks().filter((l) => l.expiresAt > Date.now());
   const len = ui.sitLen || 'tonight'; const l = links[0];
   const steps = sitSteps(); const bed = sit.splitSteps(steps).timed.find((s) => /bed|lights|sleep/i.test(s.text));
-  const hero = xHero({ eyebrow: 'Babysitter Briefing', tag: l ? 'Ready' : 'Not shared yet', tagCls: l ? 'mint' : '', title: 'One-tap read-only sitter card',
+  const hero = xHero({ eyebrow: 'Babysitter Briefing', tag: l ? 'Ready' : 'Not shared yet', tagCls: l ? 'mint' : '', title: 'Share tonight’s guide',
     extra: l ? '' : `<div class="x-pills" role="group" aria-label="How long" style="margin:10px 0 0">${sit.LENGTHS.map(([k, n]) => `<button type="button" data-act="sit-len" data-v="${k}" aria-pressed="${len === k}">${n}</button>`).join('')}</div>`,
     foot: l ? `<button type="button" class="x-link" data-act="sit-send" data-id="${esc(l.id)}">Copy sitter link →</button><button type="button" class="x-link plain" data-act="sit-preview" data-id="${esc(l.id)}">Preview view</button><span>Turns off ${esc(sit.fmtUntil(l.expiresAt))}</span><button type="button" class="x-link plain" data-act="sit-off" data-id="${esc(l.id)}">Turn off now</button>`
       : `<button type="button" class="x-hero-btn" data-act="sit-make">${icon('external', 16)} Make the link</button><span>No app or login needed. It turns off by itself.</span>` });
   const sched = xCard('Tonight’s Schedule', sitScheduleRows(steps, true) + `<div class="row" style="gap:14px;flex-wrap:wrap"><button type="button" class="x-link x-more" data-act="sit-step">+ Add a step</button><button type="button" class="x-link x-more" data-act="sit-fill">+ From bedtime routines</button></div>`,
     { right: bed ? xBadge(`Bedtime ${choreview.fmtTime(bed.time).t}`, 'rose') : '' });
-  return `<div class="x-wrap">${hero}${sched}${sitContactsCard(info, true)}${sitHouseCard(info, true)}
+  return `<div class="x-wrap sitter-layout">${sched}${hero}${sitContactsCard(info, true)}${sitHouseCard(info, true)}
     <p class="small muted" style="margin:4px 2px 0">🔒 The babysitter sees only this page, nothing else in Home Base. Changes here update the link.</p></div>`;
 }
 function sitStepSheet(s) {
@@ -3310,6 +3322,8 @@ function brainDumpSheet() {
 }
 // ---------------------------------------------------------------- actions
 const actions = {
+  'fun-view': (el) => { const st = funState(); st.view = el.dataset.v === 'saved' ? 'saved' : 'all'; saveFun(); rerender(); },
+  'holiday-section': (el) => { (ui.holidaySections ||= {})[el.dataset.id] = el.dataset.v; rerender(); },
   'new-event': (el) => eventSheet(null, el.dataset.day),
   'edit-event': (el) => { const ev = store.get('events', el.dataset.id); if (ev) eventSheet(ev, el.dataset.on); },
   'new-chore': () => { if (!kids().length) { toast('Add a child in Settings first'); return; } choreSheet(null); },
@@ -3358,6 +3372,7 @@ const actions = {
   },
   'brain-dump': () => brainDumpSheet(),
   'chore-kid': (el) => { ui.choreKid = el.dataset.v || ''; rerender(); },
+  'task-section': (el) => { ui.taskSection = el.dataset.v; rerender(); },
   'task-view': (el) => { ui.taskView = el.dataset.v; rerender(); },
   'tx-all': () => { ui.txAll = !ui.txAll; rerender(); },
   'chore-done': () => { ui.choreDoneOpen = !ui.choreDoneOpen; rerender(); },
@@ -3461,6 +3476,8 @@ const actions = {
   'del-todo': (el) => store.remove('todos', el.dataset.id),
   'cal-view': (el) => { ui.calView = el.dataset.v; rerender(); },
   'cal-pick': (el) => { ui.calDate = el.dataset.day; rerender(); },
+  'home-who': (el) => { ui.homeWho = el.dataset.v; rerender(); },
+  'home-shortcut': (el) => { const k = el.dataset.v; if (k === 'grocery') { ui.listTab = 'grocery'; localStorage.setItem('homebase.listTab', 'grocery'); } if (k === 'rewards') ui.taskSection = 'rewards'; else if (k === 'chores') ui.taskSection = 'tasks'; location.hash = el.getAttribute('href'); },
   'home-open-list': () => { const wm = store.list('grocery').some((g) => !g.done && onList(g, 'walmart')); ui.listTab = wm ? 'walmart' : 'grocery'; localStorage.setItem('homebase.listTab', ui.listTab); location.hash = '#/lists'; },
   'cal-move': (el) => { const n = Number(el.dataset.v); ui.calDate = ui.calView === 'month' ? addMonths(ui.calDate, n) : addDays(ui.calDate, n * (ui.calView === 'week' ? 7 : ui.calView === 'agenda' ? 14 : 1)); rerender(); },
   'cal-today': () => { ui.calDate = today(); rerender(); },
@@ -3515,18 +3532,21 @@ const actions = {
     localStorage.setItem(NAV_KEY, JSON.stringify(res.bar)); rerender();
   },
   'kosher-tile': () => { const on = !kosher(); store.setFamily({ kosher: on }); ui.jewish.clear(); ui.holYear = null; toast(on ? 'Kosher / Jewish features on' : 'Kosher / Jewish features off'); rerender(); },
-  'set-scroll': (el) => { document.getElementById(el.dataset.v)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  'settings-home': () => { ui.settingsSection = ''; if (route() === 'settings') rerender(); else location.hash = '#/settings'; },
+  'settings-section': (el) => { ui.settingsSection = el.dataset.v; rerender(); window.scrollTo(0, 0); },
+  'set-scroll': (el) => { ui.settingsSection = el.dataset.v === 'set-people' ? 'people' : 'family'; rerender(); document.getElementById(el.dataset.v)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   'nav-locked': () => toast(NAV_HINT),
   'nav-reset': () => { localStorage.removeItem(NAV_KEY); rerender(); toast('Menu Bar reset'); },
-  more: () => { ui.moreOpen = !ui.moreOpen; rerender(); },
+  more: () => { location.hash = route() === 'more' ? '#/home' : '#/more'; },
   'home-more': () => { const on = localStorage.getItem(HOME_MORE_KEY) === '1'; try { localStorage.setItem(HOME_MORE_KEY, on ? '0' : '1'); } catch {} rerender(); },
   'simple-on': () => { setSimple(session?.parentId && member(session.parentId) ? session.parentId : 'family'); rerender(); window.scrollTo(0, 0); },
   'simple-off': () => { setSimple(''); rerender(); window.scrollTo(0, 0); },
   'simple-who': (el) => { setSimple(el.dataset.v || 'family'); rerender(); },
   'more-close': (el) => { ui.moreOpen = false; if (el.tagName === 'A') { location.hash = el.getAttribute('href'); } rerender(); },
+  'money-tab': (el) => { ui.moneyTab = el.dataset.v; rerender(); },
   'money-refresh': () => loadMoney(true),
-  'budget-app': (el) => { const k = el.dataset.k; if (k === 'ynab') { ba.setProvider(ynab.getToken() ? 'ynab' : ''); if (ynab.getToken()) { ynab.setMode('live'); loadMoney(); toast('Money now shows YNAB'); } document.getElementById('ynab')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; } budgetAppSheet(k); },
-  'go-budget-apps': () => setTimeout(() => document.getElementById('budget-apps')?.scrollIntoView({ block: 'start' }), 150),
+  'budget-app': (el) => { const k = el.dataset.k; if (k === 'ynab') { ui.settingsSection = 'connections'; if (route() !== 'settings') location.hash = '#/settings'; else rerender(); ba.setProvider(ynab.getToken() ? 'ynab' : ''); if (ynab.getToken()) { ynab.setMode('live'); loadMoney(); toast('Money now shows YNAB'); } document.getElementById('ynab')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; } budgetAppSheet(k); },
+  'go-budget-apps': () => { ui.settingsSection = 'connections'; if (route() === 'settings') rerender(); else location.hash = '#/settings'; },
   'new-member': () => memberSheet(null),
   'edit-member': (el) => memberSheet(member(el.dataset.id)),
   'ynab-forget': () => { ynab.setToken(''); ynab.setMode('demo'); loadMoney(); rerender(); toast('Token removed from this device'); },
@@ -3635,8 +3655,8 @@ function openCard(card) {
     if (c.sheet === 'zmanim') { zmanimSheet(today()); return; }
     if (c.sheet === 'plan') { planSheet(); return; }
     if (c.act && actions[c.act]) actions[c.act]({ dataset: { v: c.v } });
-    else if (route() !== c.route) location.hash = '#/' + c.route;
-    else rerender();
+    else if (route() !== c.route) { if (c.route === 'settings') ui.settingsSection = c.scroll === 'set-dates' ? 'people' : ''; if (c.route === 'meals') ui.mealTab = hearth.mealTabForCard(card.dataset.go); location.hash = '#/' + c.route; }
+    else { if (c.route === 'meals') ui.mealTab = hearth.mealTabForCard(card.dataset.go); if (c.route === 'settings' && c.scroll === 'set-dates') ui.settingsSection = 'people'; rerender(); }
     scrollToId(c.scroll);
   }, reducedMotion() ? NAV_DELAY_REDUCED_MS : NAV_DELAY_MS);
 }
@@ -3662,7 +3682,7 @@ document.addEventListener('scroll', unpress, { passive: true });
 document.addEventListener('click', (e) => {
   if (!store) return;
   // The "Edit →" link on Birthdays & dates (and any link with data-scroll) brings its section into view.
-  const sl = e.target.closest?.('a[data-scroll]'); if (sl) { scrollToId(sl.dataset.scroll); return; }
+  const sl = e.target.closest?.('a[data-scroll]'); if (sl) { if (sl.dataset.scroll === 'set-dates') { ui.settingsSection = 'people'; if (route() === 'settings') rerender(); } scrollToId(sl.dataset.scroll); return; }
   const card = cardOf(e); if (!card) return;
   if (Date.now() - pointerOpened < 800) { e.preventDefault(); return; } // already opened on pointerup
   const sel = typeof getSelection === 'function' ? getSelection() : null; // selecting text inside the card, not tapping

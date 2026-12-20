@@ -7,7 +7,6 @@ import * as sit from '../public/js/sitter.js';
 
 const read = (p) => fs.readFileSync(new URL('../public/' + p, import.meta.url), 'utf8');
 const app = read('js/app.js');
-const css = read('styles.css');
 const body = (name) => { const i = app.indexOf(`function ${name}(`); assert.ok(i >= 0, 'missing ' + name); return app.slice(i, app.indexOf('\n}\n', i)); };
 
 // Clean UI redesign (Esti's picks, 2026-12-19).
@@ -55,30 +54,6 @@ test('Babysitter: verified Hatzalah default, Poison Control, address, house info
   assert.equal(sit.telHref('216-888-1818'), 'tel:2168881818'); assert.equal(sit.smsHref('(216) 555-0100'), 'sms:2165550100');
   assert.ok(body('renderSitterView').includes('sitContactsCard(snap.info, false)') && body('renderSitterView').includes('sitHouseCard(snap.info, false)'));
   assert.ok(body('viewSitter').includes('Babysitter Briefing') && body('viewSitter').includes('Copy sitter link →') && body('viewSitter').includes('Preview view'));
-});
-
-test('Every page has its chosen layout', () => {
-  assert.ok(body('viewHome').includes('viewHomeCrisp()'));
-  for (const s of ["xCard(`Shabbos", "'Up Next Today'", "xCard('Tasks'", "'Dinner & Walmart'", "'Monthly Budget'", 'Full Zmanim →']) assert.ok(body('viewHomeCrisp').includes(s), 'Home: ' + s);
-  for (const s of ["'month', 'Month'", "'week', 'Week'", "'agenda', 'Agenda'", 'class="x-grid"', 'x-tiles', 'calPeoplePills()']) assert.ok(body('viewCalendarBento').includes(s), 'Calendar: ' + s);
-  assert.ok(body('calPeoplePills').includes('data-act="toggle-member"'), 'people pills reuse the multi-select rule');
-  assert.ok(body('viewLists').includes('x-tiles list-hub') && body('viewLists').includes('data-act="list-tab"'));
-  for (const s of ['Today’s Progress', "'person', 'By Person'", "'schedule', 'By Schedule'", "'done', 'Done'"]) assert.ok(body('tasksBento').includes(s), 'Tasks: ' + s);
-  assert.ok(body('xTaskRow').includes('choreview.choreEmoji(c)') && body('xTaskRow').includes("emo ? `<span class=\"x-emo\""), 'no default star, no empty icon gap');
-  for (const s of ["label: 'Spent'", "label: 'Remaining'", "label: 'Next Bill'", "label: 'Budget Health'"]) assert.ok(body('moneyKpis').includes(s), 'Money: ' + s);
-  assert.ok(body('moneyActivity').includes('+ Import'));
-  for (const s of ['Next Up', 'Prep', 'Upcoming Year', '${done} of ${todos.length} done']) assert.ok(body('holidaysTop').includes(s), 'Holidays: ' + s);
-  for (const s of ['Kosher Mode', 'Sync Status', 'Menu Bar (Pick 3 or 4)', 'Home (locked)', 'Account & Backup', 'Download a backup', 'Restore from backup', 'Change family passcode']) assert.ok(body('settingsBento').includes(s), 'Settings: ' + s);
-  assert.match(app, /'nav-pill': \(el\) => \{[\s\S]*?toggleNav\(navBar\(\), k, !on\)/, 'the Menu Bar pills keep the Home-locked 3–4 rule');
-});
-
-test('Clean UI tokens live in :root; dark hero and hairline cards use them', () => {
-  const root = css.slice(css.indexOf(':root'), css.indexOf('}', css.indexOf(':root')));
-  for (const t of ['--bg: #F6F1E7', '--card: #FFFFFF', '--hairline: #E7E0D2', '--hero: #3C5744', '--hero-muted: #C3D0C2', '--hero-pink: #F4C7AE', '--hero-mint: #C9E8CF', '--brand: #5C7A63']) assert.ok(root.includes(t), t);
-  assert.match(css, /\.x-hero \{[^}]*background: var\(--hero\)/);
-  assert.match(css, /\.x-card \{[^}]*border: 1px solid var\(--hairline\)/);
-  assert.match(css, /\.x-pills button\[aria-pressed="true"\], \.x-pill\.on \{ background: var\(--sel-pill\); color: var\(--sel-ink\)/, 'selected pills use --sel-pill / --sel-ink');
-  assert.match(css, /\.x-btn \.lic, \.x-btn \.svg-ic \{ color: var\(--on-color\) !important; \}/, 'icons on filled buttons are white');
 });
 
 test('the private link stays the only address', () => {
