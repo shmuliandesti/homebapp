@@ -451,7 +451,7 @@ function viewMore() {
   const label = { chores: 'Chores & rewards', holidays: k0 ? 'Holidays & zmanim' : 'Holidays' };
   const description = { calendar: 'Events and reminders', meals: 'Plans, recipes and leftovers', lists: 'Groceries, to-dos and custom lists', chores: 'Routines, stars and rewards', money: 'Your connected budget', holidays: k0 ? 'Dates, preparations and times' : 'Dates and preparations', fun: 'Family activities', sitter: 'Tonight’s guide and sharing' };
   const ic = { ...ROUTE_ICON, lists: 'list', chores: 'broom', sitter: 'users' };
-  return `<div class="more-page">${hearth.groupedMore(ROUTES.map(([k]) => k)).map(([group, keys]) => `<section class="more-section"><h2>${esc(group)}</h2><div class="more-links">${keys.map((k) => `<a class="more-entry" href="#/${k}"><span class="more-icon">${icon(ic[k], 24)}</span><span><b>${esc(label[k] || routeInfo(k)[2])}</b><small>${esc(description[k] || '')}</small></span>${icon('chevron', 18)}</a>`).join('')}</div></section>`).join('')}<a class="more-entry more-settings" href="#/settings"><span class="more-icon">${icon('settings', 24)}</span><span><b>Settings</b><small>Family, location, connections and backups</small></span>${icon('chevron', 18)}</a></div>`;
+  return `<div class="more-page">${hearth.groupedMore(ROUTES.map(([k]) => k)).map(([group, keys]) => `<section class="more-section"><h2>${esc(group)}</h2><div class="more-links">${keys.map((k) => `<a class="more-entry" href="#/${k}"><span class="more-icon">${icon(ic[k], 24)}</span><span><b>${esc(label[k] || routeInfo(k)[2])}</b><small>${esc(description[k] || '')}</small></span>${icon('chevron', 18)}</a>`).join('')}</div></section>`).join('')}<a class="more-entry more-settings" href="#/settings"><span class="more-icon">${icon('settings', 24)}</span><span><b>Settings</b><small>Family, location, connections and backups</small></span>${icon('chevron', 18)}</a><button type="button" class="more-entry more-settings" data-act="brain-dump"><span class="more-icon">${icon('sparkles', 24)}</span><span><b>Brain dump</b><small>Type or speak; organize it into your lists and calendar</small></span>${icon('chevron', 18)}</button></div>`;
 }
 // ---- Warm Hearth: Simple view (per device) and the folded "today's details" on Home.
 const HOME_MORE_KEY = 'homebase.homeMore.v1';
@@ -491,7 +491,7 @@ function rerender() {
       <header class="topbar">
         ${r === 'home' ? '' : r === 'lists' && ui.listOpen ? `<a class="back" href="#/lists" data-act="lists-hub" aria-label="Back to Lists">${icon('chevron', 22)}</a>` : `<a class="back" href="#/home" aria-label="Back to Home">${icon('chevron', 22)}</a>`}
         <a class="hb-brand" href="#/home">${icon('home', 22)}<span>Home Base</span></a>
-        <span class="sync" id="sync"></span>${r === 'home' && !simple ? `<button type="button" class="btn small header-add" data-act="quick-add" aria-label="${ui.quickAdd ? 'Close add menu' : 'Add'}" aria-expanded="${!!ui.quickAdd}">${icon(ui.quickAdd ? 'x' : 'plus', 18)}<span>Add</span></button>` : ''}${simple ? '' : `<button type="button" class="icon-btn" data-act="brain-dump" aria-label="Brain dump" title="Brain dump">${icon('sparkles', 22)}</button>`}
+        <span class="sync" id="sync"></span>
         <a class="icon-btn set-link" href="#/settings" title="Settings" aria-label="Settings" data-act="settings-home">${icon('settings', 22)}<span>Settings</span></a>
       </header>
       <main id="main">${r === 'home' ? '' : pageIntro(r, titles, sub)}${bannersHtml()}${body}</main>
@@ -750,7 +750,7 @@ function viewHomeCrisp() {
   return `<div class="x-wrap wh-home"><div class="home-welcome">${people}<section class="wh-hello"><h1>${greeting()}${me() ? ', ' + esc(me().name) : ''}.</h1><p>A little clarity for your family.</p><span class="home-date">${esc(fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' }))}</span></section></div>
     ${alert ? `<div class="x-alert" role="status">${esc(alert)}</div>` : ''}${todayCard}
     <nav class="wh-tiles" aria-label="Daily essentials">${tiles}</nav>
-    <div class="home-secondary"><button type="button" class="wh-simple-link" data-act="simple-on">Simple view</button><button type="button" class="wh-simple-link" data-act="home-more" aria-expanded="${open}">${open ? 'Hide today’s details' : 'Today’s details'}</button></div>
+    <div class="home-secondary"><button type="button" class="wh-simple-link" data-act="quick-add" aria-label="${ui.quickAdd ? 'Close add menu' : 'Add'}" aria-expanded="${!!ui.quickAdd}">${icon('plus', 16)} Add</button><button type="button" class="wh-simple-link" data-act="simple-on">Simple view</button><button type="button" class="wh-simple-link" data-act="home-more" aria-expanded="${open}">${open ? 'Hide today’s details' : 'Today’s details'}</button></div>
     ${open ? `<div class="wh-rest">${cards.filter((_, i) => i !== nTop - 1).join('')}${hcPlanCard()}${leftoversCard(true)}${datesCard()}</div>` : ''}</div>`;
 }
 // Simple view (Warm Hearth): for kids and anyone who wants less on screen. One person, a few very large cards:
@@ -1484,13 +1484,13 @@ const funRow = (p, s) => {
   const cat = fun.FUN_CATS.find(([k]) => (p.cats || [p.cat]).includes(k));
   return `<li class="fun-row">
     <a class="fun-main" href="${esc(fun.mapsUrl(p, APPLE))}" target="_blank" rel="noopener" aria-label="${esc(p.name)}, open in ${APPLE ? 'Apple' : 'Google'} Maps">
-      <span class="fun-ic" aria-hidden="true">${cat ? cat[1] : icon('pin', 20)}</span>
+      <span class="fun-ic" aria-hidden="true">${icon(cat && /libr|museum|learn/.test(cat[0]) ? 'book' : cat && /park|garden|outdoor/.test(cat[0]) ? 'leaf' : 'ticket', 28)}</span>
       <span class="t"><b>${esc(p.name)}</b><span class="fun-addr">${esc(p.address || 'Address not listed')}${p.approx ? ' (approx.)' : ''}</span>
       <span class="fun-meta">${p.mi != null ? `<span>${p.mi} mi</span>` : ''}${ages ? `<span title="Estimated from the type of place">${esc(ages)}</span>` : ''}${info.indoor ? '<span>Indoor</span>' : ''}${p.cat === 'kosher' || (p.cats || []).includes('kosher') ? '<span>Listed as kosher · check the hechsher</span>' : ''}${sv && sv.been ? `<span class="fun-been">✓ Been${sv.rating ? ' · ' + '★'.repeat(sv.rating) : ''}</span>` : ''}</span></span>
       <span class="fun-price ${est ? 'est' : ''}" title="${est ? 'Estimated from the type of place' : ''}">${esc(price)}${est ? '<small>est.</small>' : ''}</span>
     </a>
     <div class="fun-acts">
-      <button class="x-pill fun-save ${sv && sv.fav ? 'on' : ''}" data-act="fun-fav" data-id="${esc(p.id)}" aria-pressed="${!!(sv && sv.fav)}" aria-label="Save ${esc(p.name)}">${sv && sv.fav ? 'Saved' : 'Save'}</button>
+      <button class="x-pill fun-save ${sv && sv.fav ? 'on' : ''}" data-act="fun-fav" data-id="${esc(p.id)}" aria-pressed="${!!(sv && sv.fav)}" aria-label="Save ${esc(p.name)}">${icon('heart', 21)}<span class="sr">${sv && sv.fav ? 'Saved' : 'Save'}</span></button>
       <button class="icon-sm ${sv && sv.been ? 'on' : ''}" data-act="fun-been" data-id="${esc(p.id)}" aria-label="Been there">${icon('check', 20)}</button>
       <button class="x-link fun-plan" data-act="fun-cal" data-id="${esc(p.id)}" aria-label="Plan ${esc(p.name)} on the calendar">+ Plan</button>
       <a class="icon-sm map-alt" href="${esc(fun.mapsUrl(p, !APPLE))}" target="_blank" rel="noopener" aria-label="Open in ${APPLE ? 'Google' : 'Apple'} Maps">${icon('map', 20)}</a>
@@ -1532,10 +1532,11 @@ function viewFun() {
       ${['dist', 'cat', 'price', 'when', 'io'].map(section).join('')}
       <h3>Show</h3><div class="fun-opts"><button type="button" class="x-pill ${s.view === 'saved' ? 'on' : ''}" data-act="fun-saved" aria-pressed="${s.view === 'saved'}">${icon('heart', 14)} Saved only${savedN ? ` (${savedN})` : ''}</button></div>
       <div class="x-filter-acts"><button type="button" class="btn small ghost" data-act="fun-clear">Reset</button><button type="button" class="x-btn" data-act="fun-filter">Apply</button></div></div>` : '';
-  const bar = `<div class="x-fun-bar"><button type="button" class="x-pill ${nSet ? 'on' : ''}" id="fun-filter-btn" data-act="fun-filter" aria-expanded="${!!ui.funPanel}" aria-controls="fun-panel">${icon('filter', 16)} ${esc(fun.funFilterLabel(nSet))}</button><span class="grow"></span><button type="button" class="x-pill" data-act="fun-surprise" ${list.length ? '' : 'disabled'}>${icon('sparkles', 16)} Surprise us</button></div>`;
+  const bar = `<div class="x-fun-bar"><button type="button" class="x-pill ${nSet ? 'on' : ''}" id="fun-filter-btn" data-act="fun-filter" aria-expanded="${!!ui.funPanel}" aria-controls="fun-panel">${icon('filter', 16)} ${esc(fun.funFilterLabel(nSet))}</button></div>`;
+  const surprise = `<button type="button" class="btn primary page-action" data-act="fun-surprise" ${list.length ? '' : 'disabled'}>${icon('sparkles', 18)} Surprise us</button>`;
   const pick = ui.funSurprise ? list.find((p) => p.id === ui.funSurprise) : null;
   const srcNote = res && res.sources ? Object.values(res.sources).map((x) => x.source).filter((x, i, a) => x && x !== 'none' && a.indexOf(x) === i) : [];
-  return `<div class="fun">
+  return `<div class="fun${ui.funPanel ? ' filtering' : ''}">
   <section class="fun-top">
     ${bar}${xSeg('fun-view', s.view === 'saved' ? 'saved' : 'today', [['today', 'Discover'], ['saved', 'Saved']], 'Activities view')}
     ${panel}
@@ -1548,7 +1549,7 @@ function viewFun() {
       : res && res.error ? `<p class="empty">${esc(res.error)} <button class="btn small" data-act="fun-retry">Retry</button></p>`
       : list.length ? `<p class="small muted fun-count">${list.length} place${list.length === 1 ? '' : 's'}${s.view === 'saved' ? ' saved' : ' · nearest first'}</p>${res && res.loading ? `<p class="small muted fun-count">Still searching… ${res.done} of ${res.total} kinds of places so far</p>` : ''}<ul class="fun-list">${list.slice(0, s.shown || 30).map((p) => funRow(p, s)).join('')}</ul>${list.length > (s.shown || 30) ? `<button class="btn fun-more" data-act="fun-more">Load more (${list.length - (s.shown || 30)} more)</button>` : ''}${list.length < 5 && s.r < 50 && s.view !== 'saved' ? `<p class="small muted fun-hint" style="margin-top:8px">Only a few places are listed this close. <button class="btn small" data-act="fun-r" data-v="${fun.DISTANCES.find((d) => d > s.r)}">Try ${fun.DISTANCES.find((d) => d > s.r)} miles</button></p>` : ''}`
       : `<p class="empty">${s.view === 'saved' ? 'Nothing saved yet. Tap the heart on a place to save it, or the check when you’ve been.' : 'No places match. Try a bigger distance, another category, or another price.'}</p>`}
-    <p class="small muted fun-foot">Places from OpenStreetMap${srcNote.length ? ` (${esc(srcNote.join(', '))})` : ''}. Prices marked “est.” are estimates by type of place, not the venue’s own. Tap a place to open it in ${APPLE ? 'Apple' : 'Google'} Maps; the map button opens ${APPLE ? 'Google' : 'Apple'} Maps.</p>
+    ${surprise}<p class="small muted fun-foot">Places from OpenStreetMap${srcNote.length ? ` (${esc(srcNote.join(', '))})` : ''}. Prices marked “est.” are estimates by type of place, not the venue’s own. Tap a place to open it in ${APPLE ? 'Apple' : 'Google'} Maps; the map button opens ${APPLE ? 'Google' : 'Apple'} Maps.</p>
   </section></div>`;
 }
 const funPlaceById = (id) => (ui.funList || []).find((p) => p.id === id) || store.get('funSaved', 'fun:' + id)?.place;
@@ -1828,9 +1829,9 @@ function viewHolidays() {
   const t = today();
   const all = store.list('holidays').sort((a, b) => ((a.start || '') < (b.start || '') ? -1 : 1));
   const up = all.filter((h) => !h.start || holidayEnd(h) >= t); const past = all.filter((h) => h.start && holidayEnd(h) < t).reverse();
-  return `${kosher() ? `<button type="button" class="section-link" data-act="zmanim-open">${icon('clock', 20)} Zmanim · today’s times ${icon('chevron', 18)}</button>` : ''}<details class="holiday-calendar"><summary>Dates & upcoming holidays</summary><div class="x-wrap">${holidaysTop()}</div></details><h2 class="x-legacy-h">Your holiday plans</h2><div class="row wrap" style="margin-bottom:12px"><p class="small muted" style="margin:0;flex:1">Plan a holiday's meals, guests and to-dos. Its meals show in the meal planner, and its to-do list shows under Lists.</p><button class="btn primary small" data-act="new-holiday">+ New holiday</button></div>
+  return `${kosher() ? `<button type="button" class="section-link" data-act="zmanim-open">${icon('clock', 20)} Zmanim · today’s times ${icon('chevron', 18)}</button>` : ''}${up[0] ? `<section class="holiday-next">${icon('leaf', 32)}<div><small>Next planned holiday</small><h2>${esc(up[0].name)}</h2><span>${esc(inDays(daysBetween(t, up[0].start)))}</span></div></section>` : ''}<h2 class="x-legacy-h">Your holiday plans</h2><div class="row wrap" style="margin-bottom:12px"><p class="small muted" style="margin:0;flex:1">Plan a holiday's meals, guests and to-dos. Its meals show in the meal planner, and its to-do list shows under Lists.</p><button class="btn primary small" data-act="new-holiday">+ New holiday</button></div>
     ${up.map(holidayCard).join('') || '<div class="card"><p class="empty">No holidays planned yet. Tap “+ New holiday”.</p></div>'}
-    ${past.length ? `<details class="card past-hols"><summary>Past holidays (${past.length})</summary>${past.map(holidayCard).join('')}</details>` : ''}`;
+    ${past.length ? `<details class="card past-hols"><summary>Past holidays (${past.length})</summary>${past.map(holidayCard).join('')}</details>` : ''}<details class="holiday-calendar"><summary>Dates & upcoming holidays</summary><div class="x-wrap">${holidaysTop()}</div></details>`;
 }
 function holidayCard(h) {
   const plans = store.list('mealPlan');
@@ -2004,11 +2005,13 @@ function moneyKpis(snap) {
   const over = cats.filter((c) => c.available < 0).length;
   const bills = (snap.bills || snap.scheduled || []).filter((b) => b && b.date && b.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1));
   const nb = bills[0];
-  return `<div class="x-tiles">${xTile({ label: 'Spent', value: money(spent), sub: pct == null ? 'This month' : `${pct}% of budget`, tag: 'div' })}
+  const details = `<div class="x-tiles">${xTile({ label: 'Spent', value: money(spent), sub: pct == null ? 'This month' : `${pct}% of budget`, tag: 'div' })}
     ${xTile({ label: 'Remaining', value: money(rem), vcls: rem < 0 ? 'bad' : 'good', sub: `${daysLeftInMonth()} days left`, tag: 'div' })}
     ${gro ? xTile({ label: gro.name, value: `${money(gro.available)} left`, vcls: gro.available < 0 ? 'bad' : '', sub: gro.budgeted ? `${money(-gro.activity)} / ${money(gro.budgeted)}` : `${money(-gro.activity)} spent`, tag: 'div' }) : xTile({ label: 'Top category', value: '—', sub: 'No categories yet', tag: 'div' })}
     ${nb ? xTile({ label: 'Next Bill', value: esc(fmtDate(nb.date, { month: 'short', day: 'numeric' })), sub: `${esc(nb.payee || nb.name || 'Bill')} · ${money(Math.abs(nb.amount || 0))}`, tag: 'div' })
       : xTile({ label: 'Budget Health', value: over ? `${over} over` : 'On track', vcls: over ? 'bad' : 'good', sub: `${esc((snap.labels && snap.labels.ready) || 'Ready to assign')}: ${money(snap.readyToAssign)}`, tag: 'div' })}</div>`;
+  return `<section class="card month-summary"><header><h2>${esc(MONTHS[Number(snap.month.slice(5, 7)) - 1])} summary</h2><span>This month</span></header><div class="summary-values"><div><b>${money(spent)}</b><span>Spent</span></div><div><b class="${rem < 0 ? 'neg' : ''}">${money(rem)}</b><span>Remaining of ${money(bud)}</span></div></div>${xBar(pct == null ? 0 : Math.min(100, Math.max(0, pct)), rem < 0 ? 'over' : '')}<p class="summary-percent">${pct == null ? 'No assigned budget' : `${pct}% used`}</p><details class="summary-details"><summary>Budget details</summary>${details}</details></section>`;
+
 }
 function moneyActivity(snap, prov, csv) {
   const imp = csv ? `<button type="button" class="x-link small" data-act="budget-app" data-k="${esc(prov)}">+ Import</button>` : `<a class="x-link small" href="#/settings" data-act="go-budget-apps">+ Import</a>`;
@@ -2024,8 +2027,8 @@ function viewMoney() {
   const wait = prov === 'ynab' ? ynab.nextRefreshIn() : ba.nextRefreshIn(prov);
   const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const head = demo
-    ? `<div class="banner"><span>👀 <b>Demo data</b>: this is what your budget will look like.</span><a class="btn small primary" href="#/settings" data-act="go-budget-apps" style="margin-left:auto">Connect a budget app</a></div>`
-    : `<div class="row wrap" style="margin-bottom:12px"><span class="muted small"><b>${esc(pInfo?.name || 'Budget')}</b> · ${snap ? (csv ? 'Imported ' + when(snap.importedAt || snap.fetchedAt) : 'Updated ' + new Date(snap.fetchedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) : ''}${ui.moneyLoading ? ' · refreshing' : ''}</span><span class="spacer"></span>
+    ? `<div class="budget-connection"><span>${icon('bank', 25)} <span><b>Demo budget</b><small>Example numbers, not your family’s spending.</small></span></span><a class="btn small primary" href="#/settings" data-act="go-budget-apps" style="margin-left:auto">Connect a budget app</a></div>`
+    : `<div class="budget-connection"><span class="muted small"><b>${esc(pInfo?.name || 'Budget')}</b> · ${snap ? (csv ? 'Imported ' + when(snap.importedAt || snap.fetchedAt) : 'Updated ' + new Date(snap.fetchedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) : ''}${ui.moneyLoading ? ' · refreshing' : ''}</span><span class="spacer"></span>
        ${csv ? `<button class="btn small" data-act="budget-app" data-k="${prov}">Import a new file</button>` : `<button class="btn small" data-act="money-refresh" ${wait > 0 || ui.moneyLoading ? 'disabled' : ''}>${wait > 0 ? `Refresh in ${Math.ceil(wait / 60000)} min` : '⟳ Refresh'}</button>`}</div>`;
   const L = snap?.labels || { ready: 'Ready to assign', assigned: 'Assigned this month', spent: 'Spent this month' };
   if (!snap) return head + budgetsCard() + `<div class="card"><p class="empty">${ui.moneyErr ? '⚠︎ ' + esc(ui.moneyErr) : 'Loading your budget…'}</p></div>`;
@@ -2034,8 +2037,10 @@ function viewMoney() {
   return `${head}${ui.moneyErr ? `<div class="banner" role="alert">⚠︎ ${esc(ui.moneyErr)} Showing the last saved numbers.</div>` : ''}
   ${moneyKpis(snap)}
   ${moneyTabs}<div ${mt === 'activity' ? '' : 'hidden'}>${moneyActivity(snap, prov, csv)}</div>
+  <details class="money-alerts"><summary>Assigned funds & alerts${low.length ? ` · ${low.length}` : ''}</summary>
   <p class="x-s" style="margin:-4px 2px 12px">${esc(L.ready)} · ${esc(monthName)}: <b class="${snap.readyToAssign < 0 ? 'amt neg' : ''}">${money(snap.readyToAssign)}</b> · ${esc(L.assigned)}: <b>${money(snap.budgeted)}</b></p>
   ${low.length ? `<section class="card" style="margin-top:14px"><h2><span class="h-ic">${icon('bell', 20)}</span>Heads up</h2><div class="grid" style="gap:6px">${low.map((c) => `<div class="alert ${c.level}"><span>${c.level === 'over' ? '🔴' : '🟠'}</span><span style="flex:1"><b>${esc(c.name)}</b> <span class="small muted">${esc(c.group)} · ${c.level === 'over' ? 'overspent' : 'under 15% left'}</span></span><span class="amt ${c.available < 0 ? 'neg' : ''}">${money(c.available)}</span></div>`).join('')}</div></section>` : ''}
+  </details>
   <div class="money-sections" style="margin-top:2px;align-items:start">
     <section class="card" ${mt === 'categories' ? '' : 'hidden'}><h2><span class="h-ic">${icon('chart', 20)}</span>Categories</h2>
       <div class="row small muted" style="justify-content:flex-end">Available</div>
@@ -2050,6 +2055,7 @@ function viewMoney() {
       <section class="card"><h2><span class="h-ic">${icon('bank', 20)}</span>Accounts</h2>${snap.accounts.map((a) => `<div class="txn"><span class="t"><b>${esc(a.name)}</b><span>${esc(a.type)}</span></span><span class="amt ${a.balance < 0 ? 'neg' : ''}">${money(a.balance)}</span></div>`).join('') || '<p class="empty">No accounts.</p>'}</section>
     </div>
   </div>
+  ${demo ? `<button type="button" class="btn primary page-action money-add" data-act="new-spend">${icon('plus', 20)} Add spending</button>` : ''}
   <div ${mt === 'budgets' ? '' : 'hidden'}>${budgetsCard()}</div><a class="section-link" href="#/settings" data-act="go-budget-apps">${icon('wallet', 20)} Manage connections ${icon('chevron', 18)}</a>`;
 }
 
@@ -2519,7 +2525,7 @@ function whoButton() {
 function sheet(html, onSubmit) {
   const d = document.createElement('dialog');
   d.className = 'sheet';
-  d.innerHTML = `<form class="sheet-inner" method="dialog">${html}</form>`;
+  d.innerHTML = `<form class="sheet-inner" method="dialog"><header class="editor-top"><span class="hb-brand">${icon('home', 20)} Home Base</span><button type="submit" class="icon-btn" value="cancel" formnovalidate aria-label="Close editor">${icon('x', 20)}</button></header>${html}</form>`;
   document.body.appendChild(d);
   const form = d.querySelector('form');
   d.addEventListener('close', () => d.remove());
@@ -3148,6 +3154,7 @@ const sitUrl = (l) => sit.linkUrl(location.origin, l.vid, sit.toUrlKey(l.rawKey)
 function sitScheduleRows(steps, owner) {
   const { timed, anytime } = sit.splitSteps(steps);
   const row = (s) => { const f = choreview.fmtTime(s.time);
+    if (owner) return tRow(f ? `${f.t} ${f.ap}` : 'Anytime', 'var(--brand)', esc(s.text), `data-act="sit-step" data-id="${esc(s.id)}" aria-label="Edit ${esc(s.text)}"`);
     return `<div class="x-row">${owner ? '' : `<button type="button" class="x-check" data-sitck aria-pressed="false" aria-label="${esc(s.text)}">${icon('check', 14)}</button>`}<span class="x-main"><span class="x-t">${f ? `${esc(f.t)} ${f.ap} · ` : ''}${s.emoji ? esc(s.emoji) + ' ' : ''}${esc(s.text)}</span></span>${f ? '' : '<span class="x-end x-muted">Anytime</span>'}${owner ? `<button type="button" class="ch-edit" data-act="sit-step" data-id="${esc(s.id)}" aria-label="Edit">${icon('edit', 16)}</button>` : ''}</div>`; };
   return [...timed, ...anytime].map(row).join('') || `<p class="x-empty">${owner ? 'Add what happens tonight: dinner, bath, bottle, bed.' : 'Nothing planned.'}</p>`;
 }
@@ -3168,13 +3175,10 @@ function viewSitter() {
   const info = sitInfo(); const links = sitLinks().filter((l) => l.expiresAt > Date.now());
   const len = ui.sitLen || 'tonight'; const l = links[0];
   const steps = sitSteps(); const bed = sit.splitSteps(steps).timed.find((s) => /bed|lights|sleep/i.test(s.text));
-  const hero = xHero({ eyebrow: 'Babysitter Briefing', tag: l ? 'Ready' : 'Not shared yet', tagCls: l ? 'mint' : '', title: 'Share tonight’s guide',
-    extra: l ? '' : `<div class="x-pills" role="group" aria-label="How long" style="margin:10px 0 0">${sit.LENGTHS.map(([k, n]) => `<button type="button" data-act="sit-len" data-v="${k}" aria-pressed="${len === k}">${n}</button>`).join('')}</div>`,
-    foot: l ? `<button type="button" class="x-link" data-act="sit-send" data-id="${esc(l.id)}">Copy sitter link →</button><button type="button" class="x-link plain" data-act="sit-preview" data-id="${esc(l.id)}">Preview view</button><span>Turns off ${esc(sit.fmtUntil(l.expiresAt))}</span><button type="button" class="x-link plain" data-act="sit-off" data-id="${esc(l.id)}">Turn off now</button>`
-      : `<button type="button" class="x-hero-btn" data-act="sit-make">${icon('external', 16)} Make the link</button><span>No app or login needed. It turns off by itself.</span>` });
+  const hero = `<section class="card sitter-duration"><h2>${icon('calendar', 22)} Sharing duration</h2><small class="muted">Babysitter Briefing · ${l ? 'Ready' : 'Not shared yet'}</small>${l ? `<p>Turns off ${esc(sit.fmtUntil(l.expiresAt))}</p><div class="sitter-link-actions"><button type="button" class="x-link" data-act="sit-send" data-id="${esc(l.id)}">Copy sitter link →</button><button type="button" class="x-link" data-act="sit-preview" data-id="${esc(l.id)}">Preview view</button><button type="button" class="x-link" data-act="sit-off" data-id="${esc(l.id)}">Turn off now</button></div>` : `<div class="sitter-lengths" role="group" aria-label="How long">${sit.LENGTHS.map(([k, n]) => `<button type="button" data-act="sit-len" data-v="${k}" aria-pressed="${len === k}"><span class="length-radio" aria-hidden="true"></span>${n}</button>`).join('')}</div>`}</section>`;
   const sched = xCard('Tonight’s Schedule', sitScheduleRows(steps, true) + `<div class="row" style="gap:14px;flex-wrap:wrap"><button type="button" class="x-link x-more" data-act="sit-step">+ Add a step</button><button type="button" class="x-link x-more" data-act="sit-fill">+ From bedtime routines</button></div>`,
     { right: bed ? xBadge(`Bedtime ${choreview.fmtTime(bed.time).t}`, 'rose') : '' });
-  return `<div class="x-wrap sitter-layout">${sched}${hero}${sitContactsCard(info, true)}${sitHouseCard(info, true)}
+  return `<div class="x-wrap sitter-layout">${hero}${sched}<div class="sitter-info-grid">${sitContactsCard(info, true)}${sitHouseCard(info, true)}</div>${l ? '' : `<button type="button" class="btn primary page-action" data-act="sit-make">Make sitter guide</button>`}
     <p class="small muted" style="margin:4px 2px 0">🔒 The babysitter sees only this page, nothing else in Home Base. Changes here update the link.</p></div>`;
 }
 function sitStepSheet(s) {
