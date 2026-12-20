@@ -1,0 +1,19 @@
+{
+  "source": "Tab (tab.bot) site export: site_and_test.zip plus loose root files; published at https://hb-7x4k9m.sites.tab.bot/",
+  "capabilities": [
+    { "capability": "code: client app (plain JS, hash-routed)", "source": "site/js, site/styles.css, icons, manifest, sw.js", "outcome": "migrate", "status": "verified", "next_action": "none; served unchanged from public/, started by src/routes/index.tsx" },
+    { "capability": "code: server (/api/vault, /api/fun, /api/walmart, /api/health)", "source": "site/_worker.js", "outcome": "migrate", "status": "verified (vault, health in browser; fun and walmart by the original tests only)", "next_action": "try Fun search and Walmart matching against live services" },
+    { "capability": "schema", "source": "D1 table vaults(id, body, updated_at)", "outcome": "migrate", "status": "verified", "next_action": "none; public.vaults in Lovable Cloud, server-only access" },
+    { "capability": "records", "source": "Encrypted vault in Tab's D1 (not exportable); user-supplied home-base-backup-2026-12-19.json", "outcome": "migrate", "status": "pending", "next_action": "user sets up the family with their passcode in the new app, then Settings > Restore from backup. The vault is encrypted with the passcode, so only the user can do this." },
+    { "capability": "auth identities", "source": "none: one family passcode, never sent to the server", "outcome": "preserve as is", "status": "verified", "next_action": "none; no user accounts exist to move" },
+    { "capability": "authorization", "source": "vault id derived from passcode; server stores ciphertext only", "outcome": "preserve as is", "status": "verified", "next_action": "none" },
+    { "capability": "uploaded file bytes", "source": "none", "outcome": "n/a", "status": "verified", "next_action": "none" },
+    { "capability": "external providers", "source": "YNAB, Hebcal, Open-Meteo (browser); OpenStreetMap services, zippopotam.us, walmart.com (server); no keys", "outcome": "preserve", "status": "unverified live", "next_action": "user re-enters their YNAB token on each device (it is stored per browser)" },
+    { "capability": "public endpoints", "source": "/api/*", "outcome": "preserve paths", "status": "verified", "next_action": "none" },
+    { "capability": "callbacks / webhooks / schedules", "source": "none", "outcome": "n/a", "status": "verified", "next_action": "none" },
+    { "capability": "secrets", "source": "none", "outcome": "n/a", "status": "verified", "next_action": "none" },
+    { "capability": "Android app (Capacitor wrapper + home-screen widgets)", "source": "capacitor.config.json, site/js/native.js (API_ORIGIN = Tab server); native project not supplied", "outcome": "not migrated", "status": "pending", "next_action": "the installed Android app still talks to the Tab server; rebuilding it needs the native project and the new published address" },
+    { "capability": "tests", "source": "test/*.test.mjs", "outcome": "migrate", "status": "verified (176 pass)", "next_action": "run with: bun run test:homebase" },
+    { "capability": "cutover", "source": "hb-7x4k9m.sites.tab.bot", "outcome": "pending", "status": "pending", "next_action": "publish; each device opens the new address and joins with the passcode; browser-only settings (menu bar, notifications, YNAB token) are set again per device" }
+  ]
+}

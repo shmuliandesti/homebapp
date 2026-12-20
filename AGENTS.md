@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Home Base (imported from Tab)
+
+- The app is the original plain-JavaScript code, not React: client in `public/` (`js/app.js`, `styles.css`), server in `src/lib/homebase-worker.server.js`. Change features there, in the original style. Why: the owner asked to keep the original code.
+- `src/routes/index.tsx` only stands in for the old `index.html`, and `src/routes/api/$.ts` only passes `/api/*` to the original server code with `public.vaults` as its storage. Why: keeps the original code unchanged.
+- Tailwind (`src/styles.css`) is not loaded on any page. Why: its resets would change the original look.
+- The original tests are in `test/` and run with `bun run test:homebase` (Node's test runner, not vitest).
