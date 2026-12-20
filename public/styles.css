@@ -2010,15 +2010,68 @@ div.t-row { cursor: default; }
 .more-icon .lic { color: var(--brand-deep); }
 .more-entry > .lic { color: var(--muted); }
 .meal-week { display: grid; gap: 8px; margin: 0 0 16px; }
-.meal-day { border: 1px solid var(--hairline); border-radius: 14px; background: var(--surface-2); overflow: hidden; }
+.meal-week .meal-day { display: block; padding: 0; border: 0; border-radius: 12px; background: var(--card); overflow: hidden; box-shadow: none; }
 .meal-day.tonight { background: var(--terra-soft); border-color: transparent; }
-.meal-day-row { display: grid; grid-template-columns: 82px minmax(0,1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 56px; padding: 10px 16px; border: 0; background: transparent; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.meal-day-row { display: grid; grid-template-columns: 78px minmax(0,1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 58px; padding: 12px 16px; border: 0; background: transparent; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
 .meal-day-row b { font-weight: 650; font-size: 1.02rem; }
 .meal-day-row span { overflow-wrap: anywhere; }
 .meal-day-row i, .meal-day-row small { color: var(--muted); font-style: normal; }
 .meal-day-row > .lic { color: var(--muted); transition: transform .15s; }
 .meal-day-row[aria-expanded=true] > .lic { transform: rotate(90deg); }
 .meal-day-body { padding: 4px 16px 12px; background: var(--surface-2); border-top: 1px solid var(--hairline); }
+.meal-week .tonight .meal-day-row b { display: flex; align-items: center; gap: 8px; }
+.meal-week .tonight .meal-day-row b::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--terra); flex: none; }
+.meal-week-nav { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; align-items: center; margin: 10px 0; }
+.meal-week-nav button { border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; min-height: 44px; cursor: pointer; display: flex; justify-content: center; align-items: center; }
+.meal-week-nav button:not(:nth-child(2)) { color: var(--brand-deep); }
+.meal-board-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 18px 0; }
+.meal-primary { appearance: none; display: flex; align-items: center; justify-content: center; gap: 16px; border: 0; border-radius: 12px; background: var(--terra); color: var(--on-color); min-height: 72px; width: 100%; padding: 12px 18px; font: inherit; text-align: left; cursor: pointer; margin: 18px 0; }
+.meal-primary span, .meal-tool span { display: grid; gap: 2px; }
+.meal-primary small { font-size: .78rem; opacity: .95; }
+.meal-board-actions > .meal-primary { grid-column: 1 / -1; margin: 0; }
+.meal-tool { display: flex; align-items: center; gap: 10px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); min-height: 68px; padding: 12px; font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
+.meal-tool small { font-size: .7rem; color: var(--muted); }
+.meal-tool svg, .meal-primary svg { flex: none; }
+.recipe-shelf, .leftover-board { display: grid; gap: 14px; margin: 22px 0; }
+.recipe-shelf-row { display: flex; gap: 14px; align-items: center; border: 0; border-radius: 14px; background: var(--card); color: var(--ink); padding: 20px 16px; font: inherit; text-align: left; cursor: pointer; }
+.recipe-shelf-row > span:not(.recipe-symbol) { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.recipe-shelf-row small { color: var(--muted); font-size: .8rem; }
+.recipe-symbol { color: var(--brand-deep); display: grid; place-items: center; flex: none; }
+.recipe-shelf-row b, .leftover-open b { overflow-wrap: anywhere; }
+.leftover-tile { padding: 20px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--hairline); box-shadow: var(--shadow-card); }
+.leftover-open { appearance: none; display: grid; grid-template-columns: 48px minmax(0,1fr) 18px; align-items: center; gap: 15px; width: 100%; background: none; border: 0; color: var(--ink); padding: 0 0 18px; font: inherit; text-align: left; cursor: pointer; }
+.leftover-open > span:nth-child(2) { display: grid; gap: 3px; }
+.leftover-open small { font-size: .85rem; }
+.leftover-symbol { color: var(--brand-deep); }
+.leftover-tile.bad .leftover-open small:last-child { color: var(--bad-ink); }
+.leftover-used { border: 0; border-radius: 10px; min-height: 48px; width: 100%; background: var(--brand-soft); color: var(--brand-deep); font: inherit; font-weight: 650; cursor: pointer; }
+.recipe-view { display: grid; gap: 14px; }
+.recipe-title { display: flex; align-items: start; gap: 12px; }
+.recipe-title h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.recipe-category { margin: 0; color: var(--muted); }
+.recipe-facts { display: grid; grid-template-columns: 110px minmax(0,1fr); gap: 12px; }
+.recipe-facts > * { border-radius: 14px; background: var(--card); min-height: 108px; padding: 14px; }
+.recipe-facts > div { display: grid; gap: 12px; align-content: center; }
+.recipe-facts > div span { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+.recipe-view .sub-h { margin: 6px 0 0; font-size: 1.08rem; }
+.recipe-ingredients { display: grid; gap: 8px; }
+.recipe-ingredient { display: grid; grid-template-columns: minmax(0,1fr) auto 18px; align-items: center; gap: 10px; min-height: 72px; width: 100%; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.recipe-ingredient > span:first-child { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.recipe-ingredient b { font-weight: 650; }
+.ingredient-status { display: flex; align-items: center; gap: 8px; font-size: .8rem; white-space: nowrap; }
+.ingredient-status i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+.ingredient-status.on-list { color: var(--brand-deep); }
+.ingredient-status.missing { color: var(--terra); }
+.recipe-edit { display: flex; align-items: center; gap: 14px; min-height: 60px; border: 0; border-radius: 12px; background: var(--card); padding: 16px; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.recipe-edit span { flex: 1; }
+.recipe-view .meal-primary { margin: 2px 0; }
+.recipe-all-on { margin: 0; color: var(--brand-deep); }
+.recipe-directions { padding: 12px 0; }
+@media (min-width: 900px) {
+  .page-meals .meal-week, .page-meals .meal-week-nav, .page-meals .meal-board-actions, .page-meals .meal-details { max-width: 760px; margin-left: auto; margin-right: auto; }
+  .leftover-board { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .recipe-shelf { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
 .page-meals .meal-top { margin: 14px 0; justify-content: center; }
 .meal-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin: 4px 0 18px; }
 .meal-actions[hidden] { display: none; }

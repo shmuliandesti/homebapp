@@ -493,6 +493,7 @@ function pageIntro(r, titles, sub) {
   if (r === 'lists' && ui.listOpen) { const lrows = store.list('lists'); const k = clists.resolveTab(ui.listTab, lrows); const cur = clists.listTabs(lrows).find((x) => x.k === k); title = listName(cur ? cur.label : 'List'); const n = store.list('grocery').filter((g) => !g.done && onList(g, k)).length; const items = `${n} ${n === 1 ? 'item' : 'items'}`;
     tag = cur && cur.custom ? (shopstores.storeOf(store.get('lists', k)?.store) ? `${items} to buy` : items) : LIST_TAGS[k] || 'Your list, ready when you are.';
     if (cur && cur.custom) more = `<button type="button" class="intro-more" data-act="list-more" data-id="${esc(k)}" aria-label="Edit ${esc(title)}">${MORE_ICON}</button>`; }
+  if (r === 'meals' && ui.mealTab === 'leftovers') { title = 'Leftovers'; tag = 'Good food goes further.'; }
   if (r === 'chores') tag = ({ routines: 'Good habits, brighter days.', rewards: 'Positive choices, real progress.' })[ui.taskSection] || tag;
   return `<div class="page-intro${more ? ' has-more' : ''}"><h1>${esc(title)}</h1><p>${esc(tag)}</p>${more}${meta ? `<small>${esc(meta)}</small>` : ''}</div>`;
 }
@@ -1378,7 +1379,7 @@ function xMealDay(day, has, label) {
 function viewMealsBento() {
   const tab = ui.mealTab || 'week'; const t = today(); const s = ui.mealWeek;
   const has = mealOnLists();
-  const seg = xSeg('meal-tab', tab, [['week', 'This Week'], ['recipes', `Recipes (${store.list('meals').length})`], ['leftovers', 'Leftovers'], ['shabbos', 'Shabbos']], 'Meals view');
+  const seg = xSeg('meal-tab', tab, [['week', 'This Week'], ['recipes', 'Recipes'], ['leftovers', 'Leftovers'], ['shabbos', 'Shabbos']], 'Meals view');
   const days = [...Array(7)].map((_, i) => addDays(s, i));
   // Tonight's dinner hero
   const ms0 = plannedOn(t); const dn = ms0.find((m) => /dinner|supper/i.test(m.label)) || ms0[ms0.length - 1];
@@ -1386,7 +1387,7 @@ function viewMealsBento() {
   const dMiss = missingFor(dMeals.map((m) => ({ name: m.name, ingredients: ingOf([m]) })), has);
   const hero = xHero({ eyebrow: 'Tonight’s Dinner', tag: dk && kosher() ? dk : '', title: dn ? esc(planName(dn.p)) : 'Nothing planned for tonight yet',
     attrs: dn ? '' : `data-act="pick-meal" data-day="${t}" data-slot="dinner" role="button" tabindex="0"`, cls: dn ? '' : 'tap',
-    foot: dn ? `${dn.p.time ? `<span>${esc(fmtTime(dn.p.time))}</span>` : ''}${dn.p.note ? `<span>${esc(dn.p.note)}</span>` : ''}<span>${dMeals.length} dish${dMeals.length === 1 ? '' : 'es'}</span>${dMiss.length ? `<button type="button" class="x-link" data-act="meal-miss-send" data-scope="tonight">+ Walmart (${dMiss.length})</button>` : '<span>All ingredients on your lists ✓</span>'}<button type="button" class="x-link plain" data-act="pick-meal" data-day="${t}" data-slot="${esc(dn.slot || 'dinner')}">Edit</button>`
+    foot: dn ? `${dn.p.time ? `<span>${esc(fmtTime(dn.p.time))}</span>` : ''}${dn.p.note ? `<span>${esc(dn.p.note)}</span>` : ''}<span>${dMeals.length} dish${dMeals.length === 1 ? '' : 'es'}</span>${dMiss.length ? `<button type="button" class="x-link" data-act="meal-miss-send" data-scope="tonight">+ ${esc(listName(clists.listName(shopList(), store.list('lists'))))} (${dMiss.length})</button>` : '<span>All ingredients on your lists ✓</span>'}<button type="button" class="x-link plain" data-act="pick-meal" data-day="${t}" data-slot="${esc(dn.slot || 'dinner')}">Edit</button>`
       : '<span>Tap to pick tonight’s dinner</span>' });
   const weekMiss = missingFor(weekDishes(s), has);
   const open = !!ui.missOpen;
@@ -1397,46 +1398,27 @@ function viewMealsBento() {
   let body = '';
   if (tab === 'leftovers') { body = leftoversCard(); } else if (tab === 'recipes') {
     const rs = store.list('meals').slice().sort((a, b) => a.name.localeCompare(b.name));
-    body = xCard(`Saved Family Recipes`, rs.length ? legend + rs.map((m) => `<div class="x-row" style="display:block">${xDish(t, 'dinner', m, has).replace('data-act="item-to-grocery"', 'data-act="recipe-to-grocery"')}</div>`).join('') : '<p class="x-empty">No recipes yet.</p>',
-      { right: `<button type="button" class="x-link small" data-act="meal-library">Open library →</button>` });
+    body = `<div class="recipe-shelf">${rs.map((m) => `<button type="button" class="recipe-shelf-row" data-act="view-recipe" data-id="${esc(m.id)}"><span class="recipe-symbol">${icon('utensils', 30)}</span><span><b>${esc(m.name)}</b><small>${esc(m.category || `${(m.ingredients || []).length} ingredients`)}${m.serves ? ` · Serves ${esc(m.serves)}` : ''}</small></span>${kindBadge(m.kind)}${icon('chevron', 18)}</button>`).join('') || '<p class="empty">No recipes yet. Open the recipe library to add your first.</p>'}</div><button type="button" class="meal-primary" data-act="meal-library">${icon('book', 24)}<span>Recipe library<small>Add recipes and manage categories</small></span></button>`;
   } else if (tab === 'shabbos') {
     const fri = days.find((d) => dow(d) === 5) || addDays(s, 5); const sat = addDays(fri, 1); const sh = ui.shabbos;
     const shHero = kosher() && sh && !sh.error ? `<div class="x-tiles">${xTile({ label: 'Candle Lighting', value: esc(sh.candles || '—'), sub: sh.candlesDate ? esc(fmtDate(sh.candlesDate, { weekday: 'long', month: 'short', day: 'numeric' })) : '', tag: 'div', cls: 'lav' })}${xTile({ label: 'Havdalah', value: esc(sh.havdalah || '—'), sub: sh.parsha ? esc(sh.parsha.replace(/^Parashat\s+/, 'Parshas ')) : '', tag: 'div' })}</div>` : '';
     body = shHero + xCard('Shabbos Menu', legend + xMealDay(fri, has, `Erev Shabbos · ${fmtDate(fri, { weekday: 'short', month: 'short', day: 'numeric' })}`) + xMealDay(sat, has, `Shabbos · ${fmtDate(sat, { weekday: 'short', month: 'short', day: 'numeric' })}`));
   } else {
     // Approved preview: one row per day (tonight first in colour); a row opens that day's full plan right under it.
-    const openDay = ui.mealDay === undefined ? t : ui.mealDay;
+    const openDay = ui.mealDay || null;
     body = `<div class="meal-week">${days.map((d) => { const ms = plannedOn(d); const dn = ms.find((m) => /dinner|supper/i.test(m.label)) || ms[ms.length - 1]; const on = openDay === d;
       return `<section class="meal-day ${d === t ? 'tonight' : ''}"><button type="button" class="meal-day-row" data-act="meal-day" data-day="${d}" aria-expanded="${on}"><b>${d === t ? 'Tonight' : esc(fmtDate(d, { weekday: 'short' }))}</b><span>${dn ? esc(planName(dn.p)) : '<i>Nothing planned</i>'}${ms.length > 1 ? ` <small>+${ms.length - 1} more</small>` : ''}</span>${icon('chevron', 18)}</button>${on ? `<div class="meal-day-body">${legend}${xMealDay(d, has)}</div>` : ''}</section>`; }).join('')}</div>`;
   }
-  return { top: seg, body: `${body}${tab === 'week' ? `<details class="meal-details"><summary>Tonight & missing ingredients</summary>${hero}${miss}</details>` : ''}` };
+  return { top: seg, body, details: tab === 'week' ? `<details class="meal-details"><summary>Tonight & missing ingredients</summary>${hero}${miss}</details>` : '' };
 }
 function viewMeals() {
-  const s = ui.mealWeek;
-  const days = [...Array(7)].map((_, i) => addDays(s, i));
-  const hidden = hiddenSlots();
-  const hiddenNames = [...hidden].map((k) => (k === 'holidays' ? 'Holiday meals' : slotLabel(k))).filter(Boolean);
-  // Top of the page (Esti, Nov 8: "clean / sleek"): row 1 = one week-switcher pill ‹ Week of … ›
-  // (the label jumps back to this week; a small "This week" chip shows only on another week);
-  // row 2 = equal pills, "Add week to list" the one filled. On a phone the secondary two sit under ⋯.
-  const onThis = s === startOfWeek(today());
-  const more = !!ui.mealMore;
-  const badge = hidden.size ? `<span class="badge" aria-label="${hidden.size} hidden">${hidden.size}</span>` : '';
-  const xb = viewMealsBento(); const recipesTab = ui.mealTab === 'recipes' || ui.mealTab === 'leftovers';
-  return `${xb.top}<div class="cal-head meal-top" ${recipesTab ? 'hidden' : ''}><div class="mt-week">
-      <div class="mt-switch" role="group" aria-label="Week"><button class="mt-arrow" data-act="meal-move" data-v="-7" aria-label="Previous week">${icon('chevron', 18, 'flip')}</button><button class="mt-label" data-act="meal-this" aria-label="Week of ${esc(fmtDate(s, { month: 'long', day: 'numeric' }))}${onThis ? ', this week' : ', go to this week'}">Week of ${esc(fmtDate(s, { month: 'short', day: 'numeric' }))}</button><button class="mt-arrow" data-act="meal-move" data-v="7" aria-label="Next week">${icon('chevron', 18)}</button></div>
-      ${onThis ? '' : '<button class="mt-this" data-act="meal-this">This week</button>'}</div>
-      </div>
-    ${hiddenNames.length ? `<p class="small muted" style="margin:-4px 0 10px">Hidden on this device: ${hiddenNames.map(esc).join(', ')} · <button class="linkish" data-act="meal-view">change</button></p>` : ''}
+  const s = ui.mealWeek; const hidden = hiddenSlots();
+  const hiddenNames = [...hidden].map((k) => k === 'holidays' ? 'Holiday meals' : slotLabel(k)).filter(Boolean);
+  const xb = viewMealsBento(); const planning = !['recipes', 'leftovers'].includes(ui.mealTab);
+  return `${xb.top}${planning ? `<div class="meal-week-nav" role="group" aria-label="Week"><button type="button" data-act="meal-move" data-v="-7" aria-label="Previous week">${icon('chevron', 18, 'flip')}</button><button type="button" data-act="meal-this" aria-label="Go to this week">${esc(fmtDate(s, { month: 'short', day: 'numeric' }))} – ${esc(fmtDate(addDays(s, 6), { month: 'short', day: 'numeric' }))}</button><button type="button" data-act="meal-move" data-v="7" aria-label="Next week">${icon('chevron', 18)}</button></div>` : ''}
+    ${hiddenNames.length ? `<p class="small muted">Hidden on this device: ${hiddenNames.map(esc).join(', ')} · <button class="linkish" data-act="meal-view">change</button></p>` : ''}
     ${xb.body}
-      <div class="mt-acts meal-actions" ${recipesTab ? 'hidden' : ''}>
-      <button class="mt-btn primary" data-act="week-to-grocery">${icon('cart', 18)}<span>Add week to list</span></button>
-      <button class="mt-btn" data-act="meal-library">${icon('book', 18)}<span>Recipes</span></button>
-      <button class="mt-btn mt-sec" data-act="can-make">${icon('search', 18)}<span>What can I make?</span></button>
-      <button class="mt-btn mt-sec ${hidden.size ? 'on' : ''}" data-act="meal-view" aria-label="Show meals${hidden.size ? `, ${hidden.size} hidden` : ''}">${EYE_ICON}<span>Show meals</span>${badge}</button>
-      <div class="mt-more"><button class="mt-btn mt-dots ${more ? 'open' : ''}" data-act="meal-more" aria-label="More meal actions" aria-expanded="${more}">${DOTS_ICON}${badge}</button>
-        ${more ? `<div class="mt-menu" role="menu"><button role="menuitem" data-act="can-make">${icon('search', 20)}<span>What can I make?</span></button><button role="menuitem" data-act="meal-view">${EYE_ICON}<span>Show meals</span>${hidden.size ? `<span class="mt-count">${hidden.size} hidden</span>` : ''}</button></div>` : ''}</div>
-      </div>`;
+    ${planning ? `<div class="meal-board-actions"><button type="button" class="meal-primary" data-act="week-to-grocery">${icon('plus', 28)}<span>Add week to list<small>Get everything you need</small></span></button><button type="button" class="meal-tool" data-act="meal-view">${icon('utensils', 24)}<span>Show meals<small>Choose which meals to show</small></span></button><button type="button" class="meal-tool" data-act="can-make">${icon('search', 24)}<span>What can I make?<small>Browse ideas</small></span></button></div>` : ''}${xb.details}`;
 }
 // The previous 7-column planner grid. Not rendered since the Clean UI (xb.body replaced it); kept with mealSlotHtml for the native port.
 function mealGridLegacy(days, hidden) {
@@ -1650,6 +1632,7 @@ function leftoversCard(home = false) {
   const all = store.list('leftovers').filter((l) => !l.done).map((l) => ({ l, st: x15.leftoverStatus(l, t) })).sort((a, b) => a.st.left - b.st.left);
   const list = home ? all.filter((x) => x.st.level !== 'ok') : all;
   if (home && !list.length) return '';
+  if (!home) return `<div class="leftover-board">${list.map(({ l, st }) => `<article class="leftover-tile ${st.level}"><button type="button" class="leftover-open" data-act="edit-leftover" data-id="${esc(l.id)}" aria-label="Edit ${esc(l.name)}"><span class="leftover-symbol">${icon('utensils', 38)}</span><span><b>${esc(l.name)}</b><small>Made ${esc(fmtDate(l.made, { weekday: 'long' }))}</small><small>${esc(st.label)}</small></span>${icon('chevron', 18)}</button><button type="button" class="leftover-used" data-act="leftover-done" data-id="${esc(l.id)}" aria-label="Mark ${esc(l.name)} used">Mark used</button></article>`).join('') || '<p class="empty">No leftovers in the fridge. Save one for a reminder before it goes bad.</p>'}</div><button type="button" class="meal-primary" data-act="new-leftover">${icon('plus', 28)}<span>Add leftover<small>Save for later</small></span></button>`;
   return `<section class="card leftovers-card" ${home ? cardAttrs('leftovers') : 'style="margin-bottom:12px"'}><h2><span class="h-ic">${icon('clock', 20)}</span>Leftovers${home ? ' to use soon' : ''} ${home ? '' : '<button class="btn small" style="margin-left:auto" data-act="new-leftover">+ Leftover</button>'}</h2>
     ${list.length ? `<ul class="items">${list.map(({ l, st }) => `<li class="item lo ${st.level}"><span class="t"><b>${esc(l.name)}</b><span>${esc(st.label)} · made ${esc(fmtDate(l.made, { weekday: 'short', month: 'short', day: 'numeric' }))}</span></span>${st.level !== 'ok' ? `<span class="lo-dot ${st.level}" aria-hidden="true"></span>` : ''}<button class="btn small ghost" data-act="leftover-done" data-id="${l.id}">Used</button><button class="x" data-act="edit-leftover" data-id="${l.id}" aria-label="Edit ${esc(l.name)}">${icon('edit', 16)}</button></li>`).join('')}</ul>` : '<p class="empty" style="padding:0">No leftovers in the fridge. Add one to get a reminder before it goes bad.</p>'}
   </section>`;
@@ -2900,12 +2883,23 @@ function recipeSheet(m, plan) {
 }
 function recipeViewSheet(m) {
   const steps = String(m.directions || '').split('\n').map((s) => s.trim()).filter(Boolean);
-  sheet(`<h2>${esc(m.name)}</h2>
-    <div class="row wrap" style="gap:6px;margin-top:-6px">${kosher() && m.kind ? `<span class="tag ${m.kind}">${m.kind}</span>` : ''}${m.category ? `<span class="pill">${esc(m.category)}</span>` : ''}</div>
-    <div><h3 class="sub-h">Ingredients</h3>${(m.ingredients || []).length ? `<ul class="ing-list">${m.ingredients.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : '<p class="small muted">None yet.</p>'}</div>
-    <div><h3 class="sub-h">Directions</h3>${steps.length ? `<ol class="steps">${steps.map((s) => `<li>${esc(s.replace(/^\d+[.)]\s*/, ''))}</li>`).join('')}</ol>` : '<p class="small muted">No directions yet.</p>'}</div>
-    <div class="sheet-actions"><button class="btn ghost" value="cancel" formnovalidate>Close</button><button class="btn primary" value="edit" formnovalidate>✎ Edit</button></div>`,
+  const ingredients = m.ingredients || []; const has = mealOnLists();
+  const missing = missingFor([{ name: m.name, ingredients }], has);
+  const d = sheet(`<div class="recipe-view"><div class="recipe-title"><h2>${esc(m.name)}</h2>${kindBadge(m.kind)}</div>
+    ${m.category ? `<p class="recipe-category">${esc(m.category)}</p>` : ''}
+    <div class="recipe-facts"><span class="recipe-symbol">${icon('utensils', 52)}</span><div>${m.serves ? `<span>${icon('users', 20)} Serves ${esc(m.serves)}</span>` : ''}<span>${icon('list', 20)} ${ingredients.length} ingredients</span></div></div>
+    <h3 class="sub-h">Ingredients</h3><div class="recipe-ingredients">${ingredients.map((raw, i) => { const item = glist.parseIng(raw); const on = has(raw); return `<button type="button" class="recipe-ingredient" data-recipe-ing="${i}" aria-label="Add ${esc(raw)} to a list"><span><b>${esc(item.name)}</b>${item.q != null ? `<small>${esc(glist.amountText([{ q: item.q, u: item.u }]))}</small>` : ''}</span><span class="ingredient-status ${on ? 'on-list' : 'missing'}"><i></i>${on ? 'On a list' : 'Missing'}</span>${icon('chevron', 18)}</button>`; }).join('') || '<p class="small muted">No ingredients saved yet.</p>'}</div>
+    ${missing.length ? `<button type="button" class="meal-primary" data-recipe-missing>${icon('clipboard', 26)}<span>Add missing to list<small>Add ${missing.length} ingredient${missing.length === 1 ? '' : 's'}</small></span></button>` : ingredients.length ? '<p class="recipe-all-on">All ingredients are on your lists.</p>' : ''}
+    <button type="submit" class="recipe-edit" value="edit" formnovalidate>${icon('edit', 22)}<span>Edit recipe</span>${icon('chevron', 18)}</button>
+    <div class="recipe-directions"><h3 class="sub-h">Directions</h3>${steps.length ? `<ol class="steps">${steps.map((s) => `<li>${esc(s.replace(/^\d+[.)]\s*/, ''))}</li>`).join('')}</ol>` : '<p class="small muted">No directions yet.</p>'}</div>
+    <button class="btn ghost" value="cancel" formnovalidate>Close</button></div>`,
     (f, action) => { if (action === 'edit') setTimeout(() => recipeSheet(store.get('meals', m.id)), 50); });
+  d.classList.add('recipe-view-sheet');
+  d.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-recipe-ing], [data-recipe-missing]'); if (!b) return;
+    const items = b.hasAttribute('data-recipe-missing') ? missing.map((x) => x.item) : [ingredients[Number(b.dataset.recipeIng)]];
+    d.close(); addToListSheet(m.name, [{ title: m.name, items }]);
+  });
 }
 // The recipe box: filter and group by Category.
 function librarySheet() {
@@ -3650,7 +3644,7 @@ const actions = {
     try { localStorage.setItem(storeRunKey(el.dataset.list, integration), JSON.stringify(walmart.newRun(st.fresh))); } catch {} rerender();
   },
   'lists-hub': () => { ui.listOpen = false; rerender(); window.scrollTo(0, 0); },
-  'meal-day': (el) => { const cur = ui.mealDay === undefined ? today() : ui.mealDay; ui.mealDay = cur === el.dataset.day ? null : el.dataset.day; rerender(); },
+  'meal-day': (el) => { const cur = ui.mealDay || null; ui.mealDay = cur === el.dataset.day ? null : el.dataset.day; rerender(); },
   'store-next': (el) => shopStoreNext(el.dataset.list),
   'store-stop': (el) => stopStoreRun(el.dataset.list),
   'list-more': (el) => listMenuSheet(el.dataset.id),
