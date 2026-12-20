@@ -471,6 +471,7 @@ function rerender() {
     ${tabbarHtml(r)}
     <div class="content">
       <header class="topbar">
+        ${r === 'home' ? '' : `<a class="back" href="#/home" aria-label="Back to Home">${icon('chevron', 22)}</a>`}
         <h1>${esc(titles[r] || 'Home Base')}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</h1>
         <span class="sync" id="sync"></span>
         <a class="icon-btn" href="#/settings" title="Settings" aria-label="Settings">${icon('settings', 22)}</a>
@@ -854,7 +855,7 @@ function viewLists() {
   const curT = tabs.find((t) => t.k === tab);
   const more = custom ? `<button type="button" class="x-link small" data-act="list-more" data-id="${esc(custom.id)}" aria-label="Rename or delete ${esc(custom.name || '')}">Rename or delete</button>` : '';
   return `<div class="x-wrap"><div class="x-tiles list-hub" role="group" aria-label="Lists">${tabs.map(tileOf).join('')}</div>
-    <h2 class="x-legacy-h" style="display:flex;align-items:center;gap:8px;margin-top:4px"><span style="flex:1">${esc(curT ? curT.label : 'List')} · open items</span>${tab === 'walmart' ? `<a class="x-link small" href="https://www.walmart.com/cart" target="_blank" rel="noopener">Cart →</a>` : ''}${more}</h2>
+    <h2 class="x-legacy-h pg-sec" style="display:flex;align-items:center;gap:8px;margin-top:4px"><span style="flex:1">${esc(curT ? curT.label : 'List')} · open items</span>${tab === 'walmart' ? `<a class="x-link small" href="https://www.walmart.com/cart" target="_blank" rel="noopener">Cart →</a>` : ''}${more}</h2>
     ${custom ? viewGrocery(custom.id) : tab === 'grocery' ? viewGrocery() : tab === 'walmart' ? viewWalmart() : viewTodos()}</div>`;
 }
 // Tasks (was Chores). Esti, Nov 9: each kid's day as one timeline (routines + chores, a small AM/PM by each time),
@@ -890,7 +891,7 @@ function tasksBento(ks, shown, all, sel, t) {
     const rows = sorted(all.filter((r) => r.done));
     cards = xCard('Done Today', rows.map((r) => xTaskRow(r, t, !sel)).join('') || '<p class="x-empty">Nothing checked off yet today.</p>', { right: xBadge(`${rows.length} of ${all.length}`, 'good') });
   }
-  return `${pills}${hero}${seg}${cards}`;
+  return `${hero}${pills}${seg}${cards}`;
 }
 function viewChores() {
   const t = today();
@@ -1184,7 +1185,7 @@ function viewCalendarBento() {
     const firstNext = nxt.evs.find((o) => !o.allDay);
     const tiles = `<div class="x-tiles">${xTile({ label: `Selected · ${fmtDate(sel, { month: 'short', day: 'numeric' })}`, value: selVal, sub: selSub, tag: 'div' })}
       ${xTile({ label: next === addDays(t, 1) ? 'Tomorrow' : fmtDate(next, { weekday: 'long' }), value: `${nxt.evs.length} event${nxt.evs.length === 1 ? '' : 's'}`, sub: firstNext ? `Starts ${esc(fmtTime(firstNext.start))}` : nxt.js.length ? esc(jLabel(nxt.js[0])) : 'Free', attrs: `data-act="cal-pick" data-day="${next}"` })}</div>`;
-    body = grid + tiles + calDayCard(sel, occ, jl, `${sel === t ? 'Up Next · Today' : 'Up Next · ' + fmtDate(sel, { weekday: 'long', month: 'short', day: 'numeric' })}`);
+    body = grid + calDayCard(sel, occ, jl, `${sel === t ? 'Up Next · Today' : 'Up Next · ' + fmtDate(sel, { weekday: 'long', month: 'short', day: 'numeric' })}`) + tiles;
   } else if (ui.calView === 'week') {
     body = viewCalendar({ bodyOnly: true });
   } else {
@@ -1192,7 +1193,7 @@ function viewCalendarBento() {
     body = days.map((day) => { const { evs, js } = calDayItems(day, occ, jl); if (ui.calView === 'agenda' && !evs.length && !js.filter((j) => j.category === 'holiday' || j.category === 'candles').length && day !== sel) return '';
       return calDayCard(day, occ, jl, `${day === t ? 'Today · ' : ''}${fmtDate(day, { weekday: 'long', month: 'short', day: 'numeric' })}`); }).join('') || '<p class="x-empty">Nothing in the next two weeks.</p>';
   }
-  return `<div class="x-wrap">${seg}${calPeoplePills()}${nav}${body}</div>`;
+  return `<div class="x-wrap pg-cal">${nav}${seg}${calPeoplePills()}${body}</div>`;
 }
 function viewCalendar(o = {}) {
   if (!o.bodyOnly) return viewCalendarBento();   // Clean UI: Option 2 (Compact Grid + Split)
