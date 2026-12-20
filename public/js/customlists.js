@@ -6,8 +6,9 @@
 //   store 'usuals'  : u.list = the custom list's id
 import { mergeIngredient, normName } from './lists.js';
 
-export const MAX_CUSTOM_LISTS = 2;
-export const BUILTIN_LISTS = [['grocery', 'Grocery'], ['walmart', 'Walmart'], ['todos', 'To-dos']];
+// 3 since Dec 20 2026: the built-in Walmart list became a regular store list, so the family keeps the same room.
+export const MAX_CUSTOM_LISTS = 3;
+export const BUILTIN_LISTS = [['grocery', 'Grocery'], ['todos', 'To-dos']];
 export const NAME_MAX = 24;
 
 const live = (rows) => (rows || []).filter((x) => x && !x.deleted && x.id);
@@ -45,7 +46,7 @@ export function deletePlan(listId, grocery, usuals) {
   return { items: live(grocery).filter((g) => g.list === listId).map((g) => g.id), usuals: live(usuals).filter((u) => u.list === listId).map((u) => u.id) };
 }
 
-// The Lists tab row: Grocery, Walmart, To-dos, her lists, then + while there is room.
+// The Lists tab row: Grocery, To-dos, her lists, then + while there is room.
 export function listTabs(rows) {
   const t = [...BUILTIN_LISTS.map(([k, label]) => ({ k, label, custom: false })), ...customLists(rows).map((l) => ({ k: l.id, label: l.name, custom: true }))];
   if (canAddList(rows)) t.push({ k: 'new-list', label: '+', custom: false, add: true });
@@ -55,9 +56,9 @@ export function listTabs(rows) {
 export function resolveTab(tab, rows) {
   return listTabs(rows).some((t) => t.k === tab && !t.add) ? tab : 'grocery';
 }
-// Food lists an "Add to list" picker offers: Grocery, Walmart, then her lists.
+// Food lists an "Add to list" picker offers: Grocery, then her lists.
 export function foodLists(rows) {
-  return [['grocery', 'Grocery'], ['walmart', 'Walmart'], ...customLists(rows).map((l) => [l.id, l.name])];
+  return [['grocery', 'Grocery'], ...customLists(rows).map((l) => [l.id, l.name])];
 }
 export const isFoodList = (k, rows) => foodLists(rows).some(([x]) => x === k);
 export function listName(k, rows) {
@@ -89,4 +90,23 @@ export function addItems(open, names, fromMeal, list, { aisleOf = () => '', save
     out.push({ item: saved, merged, raw });
   }
   return out;
+}
+
+// The built-in Walmart list was retired (owner, Dec 20 2026): Walmart is a store integration like any other.
+// Items (and usuals) still marked list 'walmart' move to a regular list with the Walmart store: the family's existing
+// Walmart-store list, or a new one named Walmart with a fixed id so every device makes the same row.
+// Returns null when there is nothing to move, else { target, list (a row to save, or null), items, usuals: [{ from, to }] }.
+export const WALMART_LIST_ID = 'cl-walmart';
+export function walmartMove(rows, grocery, usuals, now = Date.now()) {
+  const items = live(grocery).filter((g) => g.list === 'walmart');
+  if (!items.length) return null;
+  const cur = customLists(rows);
+  const have = cur.find((l) => l.id === WALMART_LIST_ID) || cur.find((l) => l.store === 'walmart');
+  const list = have ? null : { id: WALMART_LIST_ID, name: 'Walmart', store: 'walmart', order: cur.length ? Math.max(...cur.map((l) => l.order ?? 0)) + 1 : 1, createdAt: now };
+  const target = (have || list).id;
+  return {
+    target, list,
+    items: items.map((g) => ({ ...g, list: target })),
+    usuals: live(usuals).filter((u) => u.list === 'walmart').map((u) => ({ from: u.id, to: { ...u, id: `u:${target}:${String(u.id).split(':').slice(2).join(':')}`, list: target } })),
+  };
 }

@@ -1,24 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MAX_CUSTOM_LISTS, customLists, canAddList, makeList, renameList, deletePlan, listTabs, resolveTab, foodLists, listPhrase, addItems, nameProblem } from '../public/js/customlists.js';
+import { walmartMove, WALMART_LIST_ID, MAX_CUSTOM_LISTS, customLists, canAddList, makeList, renameList, deletePlan, listTabs, resolveTab, foodLists, listPhrase, addItems, nameProblem } from '../public/js/customlists.js';
 import { mergeDocs, emptyDoc, COLLECTIONS } from '../public/js/store.js';
 
 let n = 0; const save = (x) => ({ ...x, id: x.id || `g${++n}` });
 
-test('custom lists: create up to 2, the third is blocked and the + goes away', () => {
-  assert.equal(MAX_CUSTOM_LISTS, 2);
+// Dec 20 2026: the built-in Walmart list became a regular store list, so the limit went from 2 to 3 and Walmart left the tabs.
+test('custom lists: create up to 3, the fourth is blocked and the + goes away', () => {
+  assert.equal(MAX_CUSTOM_LISTS, 3);
   let rows = [];
-  assert.deepEqual(listTabs(rows).map((t) => t.label), ['Grocery', 'Walmart', 'To-dos', '+']);
+  assert.deepEqual(listTabs(rows).map((t) => t.label), ['Grocery', 'To-dos', '+']);
   const a = makeList('  Shabbos  ', rows, 'a1', 1); assert.ok(a.list); assert.equal(a.list.name, 'Shabbos'); assert.equal(a.list.id, 'cl-a1');
   rows = [a.list];
   const b = makeList('Sushi orders', rows, 'b2', 2); assert.ok(b.list); rows = [...rows, b.list];
   assert.ok(b.list.order > a.list.order);
+  assert.equal(canAddList(rows), true);
+  const w = makeList('Walmart', rows, 'w3', 3); assert.ok(w.list, 'Walmart is a name like any other now'); rows = [...rows, w.list];
   assert.equal(canAddList(rows), false);
-  assert.deepEqual(listTabs(rows).map((t) => t.label), ['Grocery', 'Walmart', 'To-dos', 'Shabbos', 'Sushi orders']);
+  assert.deepEqual(listTabs(rows).map((t) => t.label), ['Grocery', 'To-dos', 'Shabbos', 'Sushi orders', 'Walmart']);
   const c = makeList('Pesach', rows, 'c3'); assert.ok(c.error); assert.ok(!c.list);
   // a deleted one frees the slot again
-  rows = [{ ...a.list, deleted: true }, b.list];
+  rows = [{ ...a.list, deleted: true }, b.list, w.list];
   assert.equal(canAddList(rows), true); assert.ok(makeList('Pesach', rows, 'c3').list);
 });
 
@@ -67,9 +70,8 @@ test('custom lists: adding from a meal puts the recipe items on her list, with t
 
 test('custom lists: the add-to picker and toasts include her lists', () => {
   const rows = [makeList('Shabbos', [], 'a').list, makeList('Sushi orders', [makeList('Shabbos', [], 'a').list], 'b').list];
-  assert.deepEqual(foodLists(rows).map(([, l]) => l), ['Grocery', 'Walmart', 'Shabbos', 'Sushi orders']);
+  assert.deepEqual(foodLists(rows).map(([, l]) => l), ['Grocery', 'Shabbos', 'Sushi orders']);
   assert.equal(listPhrase('grocery', rows), 'grocery list');
-  assert.equal(listPhrase('walmart', rows), 'Walmart list');
   assert.equal(listPhrase('cl-a', rows), 'Shabbos list');
 });
 
@@ -94,4 +96,20 @@ test('custom lists: wired into the app (tabs, picker, quick add, Home tile)', ()
   assert.match(app, /foodLists\(/, 'the add-to picker offers her lists');
   assert.match(app, /listTabs\(/);
   assert.match(app, /groceryLeft = store\.list\('grocery'\)\.filter\(\(g\) => !g\.done && onList\(g, 'grocery'\)\)/, 'Home tile counts Grocery only');
+});
+
+test('retired Walmart list: its items and usuals move to a regular Walmart store list, nothing is lost', () => {
+  assert.equal(walmartMove([], [{ id: 'g1', name: 'Milk' }, { id: 'g2', name: 'Gone', list: 'walmart', deleted: true }], []), null, 'nothing on it: nothing to do');
+  const grocery = [{ id: 'g1', name: 'Milk' }, { id: 'g2', name: 'Eggs', list: 'walmart', qty: 2 }, { id: 'g3', name: 'Bread', list: 'walmart', done: true }, { id: 'g4', name: 'Wine', list: 'cl-a' }];
+  const usuals = [{ id: 'u:walmart:eggs', list: 'walmart', name: 'Eggs', n: 4 }, { id: 'u:grocery:milk', list: 'grocery', name: 'Milk' }];
+  const mv = walmartMove([{ id: 'cl-a', name: 'Shabbos', order: 1 }], grocery, usuals, 5);
+  assert.deepEqual(mv.list, { id: WALMART_LIST_ID, name: 'Walmart', store: 'walmart', order: 2, createdAt: 5 });
+  assert.equal(mv.target, WALMART_LIST_ID);
+  assert.deepEqual(mv.items, [{ id: 'g2', name: 'Eggs', list: WALMART_LIST_ID, qty: 2 }, { id: 'g3', name: 'Bread', list: WALMART_LIST_ID, done: true }]);
+  assert.deepEqual(mv.usuals, [{ from: 'u:walmart:eggs', to: { id: `u:${WALMART_LIST_ID}:eggs`, list: WALMART_LIST_ID, name: 'Eggs', n: 4 } }]);
+  // a family that already has a Walmart store list keeps it: late items from another device join it
+  const again = walmartMove([{ id: 'cl-x', name: 'Big shop', store: 'walmart', order: 1 }], grocery, []);
+  assert.equal(again.list, null); assert.equal(again.target, 'cl-x'); assert.ok(again.items.every((g) => g.list === 'cl-x'));
+  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  assert.ok(!app.includes('function viewWalmart(') && !app.includes(", '', 'walmart')"), 'no built-in Walmart list left in the app');
 });

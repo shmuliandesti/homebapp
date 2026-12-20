@@ -203,7 +203,7 @@ async function boot() {
   if (!store.list('members').length) { setSession(null); session = null; return renderAuth(); }
   migrateMeals();
   migratePalette();
-  store.on((doc, kind) => { if (kind === 'status') { if (store.status === 'retired') renderRejoin(); else updateSync(); } else { migrateMeals(); rerender(); } });
+  store.on((doc, kind) => { if (kind === 'status') { if (store.status === 'retired') renderRejoin(); else updateSync(); } else { migrateMeals(); migrateWalmartList(); rerender(); } });
   window.addEventListener('hashchange', () => { ui.hcPinned = null; rerender(); store.pull(); });
   loadShabbos();
   loadMoney();
@@ -214,8 +214,9 @@ async function boot() {
   registerSW();
   checkReminders(); setInterval(checkReminders, 30000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkReminders(); });
+  migrateWalmartList();
   rerender();
-  setTimeout(wmMaybeReturn, 0); // reopened after Android killed the tab while shopping on Walmart
+  setTimeout(wmMaybeReturn, 0); // reopened after Android killed the tab while shopping at a store
 }
 
 
@@ -484,14 +485,16 @@ const route = () => { const r = location.hash.replace(/^#\/?/, '').split('/')[0]
 let lastRoute = null;
 // Approved previews: every page opens with a serif title and one calm line; a list opens as its own page.
 const TAGLINES = { more: 'All your family tools, neatly organized.', calendar: 'Plan the week, together.', lists: 'Keep everything in one place.', chores: 'Small steps, a calmer home.', meals: 'Simple meals for your week.', money: 'A clearer picture for your home.', holidays: 'Prepare with ease, celebrate with calm.', fun: 'Find your next day out.', sitter: 'Everything the sitter needs tonight.', settings: 'Make Home Base work for your family.' };
-const LIST_TAGS = { grocery: 'Plan your next trip with ease.', walmart: 'Pickup and delivery, one item at a time.', todos: 'A calmer home, one step at a time.' };
+const LIST_TAGS = { grocery: 'Plan your next trip with ease.', todos: 'A calmer home, one step at a time.' };
 const listName = (l) => (l === 'Grocery' ? 'Groceries' : l);
 function pageIntro(r, titles, sub) {
-  let title = titles[r] || 'Home Base'; let tag = TAGLINES[r] || '';
+  let title = titles[r] || 'Home Base'; let tag = TAGLINES[r] || ''; let more = '';
   const meta = ['money', 'holidays', 'fun'].includes(r) || (r === 'calendar' && kosher() && ui.hdate) ? sub : '';
-  if (r === 'lists' && ui.listOpen) { const lrows = store.list('lists'); const k = clists.resolveTab(ui.listTab, lrows); const cur = clists.listTabs(lrows).find((x) => x.k === k); title = listName(cur ? cur.label : 'List'); tag = LIST_TAGS[k] || 'Your list, ready when you are.'; }
+  if (r === 'lists' && ui.listOpen) { const lrows = store.list('lists'); const k = clists.resolveTab(ui.listTab, lrows); const cur = clists.listTabs(lrows).find((x) => x.k === k); title = listName(cur ? cur.label : 'List'); const n = store.list('grocery').filter((g) => !g.done && onList(g, k)).length; const items = `${n} ${n === 1 ? 'item' : 'items'}`;
+    tag = cur && cur.custom ? (shopstores.storeOf(store.get('lists', k)?.store) ? `${items} to buy` : items) : LIST_TAGS[k] || 'Your list, ready when you are.';
+    if (cur && cur.custom) more = `<button type="button" class="intro-more" data-act="list-more" data-id="${esc(k)}" aria-label="Edit ${esc(title)}">${MORE_ICON}</button>`; }
   if (r === 'chores') tag = ({ routines: 'Good habits, brighter days.', rewards: 'Positive choices, real progress.' })[ui.taskSection] || tag;
-  return `<div class="page-intro"><h1>${esc(title)}</h1><p>${esc(tag)}</p>${meta ? `<small>${esc(meta)}</small>` : ''}</div>`;
+  return `<div class="page-intro${more ? ' has-more' : ''}"><h1>${esc(title)}</h1><p>${esc(tag)}</p>${more}${meta ? `<small>${esc(meta)}</small>` : ''}</div>`;
 }
 function rerender() {
   if (!store || ui.locked) return;
@@ -527,6 +530,15 @@ function rerender() {
   if ((r === 'home' || r === 'more') && ui.quickAdd) qaSortRendered();
   if (barX) { const b = app.querySelector('.fun-bar'); if (b) b.scrollLeft = barX; }
   if (r === 'lists') { const lt = app.querySelector('.list-tabs'); const on = lt?.querySelector('[aria-pressed="true"]'); if (lt && on && lt.scrollWidth > lt.clientWidth) { const l = on.offsetLeft - lt.offsetLeft; if (l < lt.scrollLeft || l + on.offsetWidth > lt.scrollLeft + lt.clientWidth) lt.scrollLeft = Math.max(0, l - 24); } listTabsFade(lt); }
+  if (r === 'lists') {   // "Create a new list" keeps its store choice and open picker when the screen re-draws (a sync, a timer)
+    const nl = app.querySelector('.new-list-card');
+    if (nl) {
+      wireStorePicker(nl); const tg = nl.querySelector('[data-integrations]');
+      nl.addEventListener('change', (e) => { if (e.target.name === 'store') ui.newListStore = e.target.value; });
+      tg.addEventListener('click', () => { ui.newListPicker = tg.getAttribute('aria-expanded') === 'true'; });
+      if (ui.newListPicker) tg.click();
+    }
+  }
   if (focusId) { const el = document.getElementById(focusId); if (el) el.focus(); }
   if (r !== lastRoute) { window.scrollTo(0, 0); lastRoute = r; }
 }
@@ -746,11 +758,11 @@ function viewHomeCrisp() {
   // Dinner & Walmart
   const mealOn = (d) => { const ms = plannedOn(d); return ms.find((m) => /dinner|supper/i.test(m.label)) || ms[ms.length - 1]; };
   const dinner = mealOn(t); const dk = dinner ? mealKind(mealsOf(dinner.p)) : '';
-  const wmN = store.list('grocery').filter((g) => !g.done && onList(g, 'walmart')).length;
+  const shopK = shopList(); const wmN = shopK === 'grocery' ? 0 : store.list('grocery').filter((g) => !g.done && onList(g, shopK)).length;
   const groceryLeft = store.list('grocery').filter((g) => !g.done && onList(g, 'grocery')).length;
-  const listLine = [wmN ? `Walmart list: ${wmN} item${wmN === 1 ? '' : 's'} ready` : '', groceryLeft ? `Grocery: ${groceryLeft} item${groceryLeft === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'Lists are clear';
-  cards.push(xCard('Dinner & Walmart', `<div class="x-row"><span class="x-main"><span class="x-t">${dinner ? esc(planName(dinner.p)) : 'Nothing planned for dinner yet'}</span><span class="x-s">${esc(listLine)}</span></span><a class="x-link" href="#/lists" data-act="home-open-list">Open →</a></div>`,
-    { right: kindBadge(dk), attrs: cardAttrs('meals', 'Dinner and Walmart. Open Meals') }));
+  const listLine = [wmN ? `${clists.listPhrase(shopK, store.list('lists'))}: ${wmN} item${wmN === 1 ? '' : 's'} ready` : '', groceryLeft ? `Grocery: ${groceryLeft} item${groceryLeft === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'Lists are clear';
+  cards.push(xCard('Dinner & Lists', `<div class="x-row"><span class="x-main"><span class="x-t">${dinner ? esc(planName(dinner.p)) : 'Nothing planned for dinner yet'}</span><span class="x-s">${esc(listLine)}</span></span><a class="x-link" href="#/lists" data-act="home-open-list">Open →</a></div>`,
+    { right: kindBadge(dk), attrs: cardAttrs('meals', 'Dinner and lists. Open Meals') }));
   // Monthly Budget
   const pct = share ? share.pct : null;
   cards.push(xCard('Monthly Budget', pct == null ? `<p class="x-empty">${ui.money ? 'Set a budget to see how the month is going.' : 'Loading your budget…'}</p>`
@@ -893,22 +905,25 @@ function viewLists() {
   const lrows = store.list('lists');
   const tab = clists.resolveTab(ui.listTab, lrows);
   const custom = clists.customLists(lrows).find((l) => l.id === tab);
-  // Approved preview: Lists is a short page of rows (picture, name, what is open); a row opens that list as its own page.
+  // Board 19: Lists is a short page of rows (picture, name, what is open), To-dos last, then New list, which opens
+  // "Create a new list" right below it. A row opens that list as its own page; the top bar's Back returns here.
   const all = store.list('grocery');
   const tabs = clists.listTabs(lrows).filter((t) => !t.add);
   if (!ui.listOpen || tab !== ui.listTab) {
     ui.listOpen = false;
     const rowOf = (t) => {
       let sub = '', ic = 'clipboard';
-      if (t.k === 'todos') { const td = store.list('todos').filter((x) => !x.done && (!x.listId || !x.listId.startsWith('hol:'))); const due = td.filter((x) => x.due && x.due <= today()).length; sub = due ? `${due} due · ${td.length} open` : `${td.length} open`; ic = 'check-circle'; }
+      if (t.k === 'todos') { const td = store.list('todos').filter((x) => !x.done && (!x.listId || !x.listId.startsWith('hol:'))); const due = td.filter((x) => x.due && x.due <= today()).length; sub = due ? `${due} due` : `${td.length} open`; ic = 'check-circle'; }
       else { const open = all.filter((g) => !g.done && onList(g, t.k)); const fr = open.filter((g) => glist.sourcesOf(g).length).length; sub = `${open.length} open${fr ? ` · ${fr} from recipes` : ''}`; if (!t.custom || shopstores.storeOf((lrows.find((l) => l.id === t.k) || {}).store)) ic = 'basket'; }
       return `<button type="button" class="list-row" data-act="list-tab" data-v="${esc(t.k)}" ${t.custom ? 'data-custom="1"' : ''}><span class="lr-ic" aria-hidden="true">${icon(ic, 30)}</span><span class="lr-t"><b>${esc(listName(t.label))}</b><small>${esc(sub)}</small></span>${icon('chevron', 18)}</button>`;
     };
-    return `<div class="x-wrap lists-hub" role="group" aria-label="Lists">${tabs.map(rowOf).join('')}<button type="button" class="btn primary page-action" data-act="new-list">${icon('plus', 20)} New list</button></div>`;
+    const ordered = [...tabs.filter((t) => t.k !== 'todos'), ...tabs.filter((t) => t.k === 'todos')];
+    const create = ui.newList ? `<form class="new-list-card" data-form="new-list"><h2>Create a new list</h2>
+      <label class="nl-name" for="nl-name">Name</label><input type="text" id="nl-name" name="name" maxlength="${clists.NAME_MAX}" placeholder="e.g. Weekend supplies" autocomplete="off" enterkeyhint="done" required>
+      ${storePicker(ui.newListStore || '')}<button class="btn primary page-action" type="submit">Save list</button></form>` : '';
+    return `<div class="x-wrap lists-hub" role="group" aria-label="Lists">${ordered.map(rowOf).join('')}<button type="button" class="btn primary page-action" data-act="new-list" aria-expanded="${!!ui.newList}">${icon('plus', 20)} New list</button>${create}</div>`;
   }
-  const more = custom ? `<button type="button" class="x-link small" data-act="list-more" data-id="${esc(custom.id)}" aria-label="Rename or delete ${esc(custom.name || '')}">Rename or delete</button>` : '';
-  return `<div class="x-wrap list-detail"><div class="list-tools"><button type="button" class="section-back" data-act="lists-hub">${icon('chevron', 18)} All lists</button><span class="grow"></span>${tab === 'walmart' ? `<a class="x-link small" href="https://www.walmart.com/cart" target="_blank" rel="noopener">Cart →</a>` : ''}${more}</div>
-    ${custom ? viewGrocery(custom.id) : tab === 'grocery' ? viewGrocery() : tab === 'walmart' ? viewWalmart() : viewTodos()}</div>`;
+  return `<div class="x-wrap list-detail">${custom ? viewGrocery(custom.id) : tab === 'grocery' ? viewGrocery() : viewTodos()}</div>`;
 }
 // Tasks (was Chores). Esti, Nov 9: each kid's day as one timeline (routines + chores, a small AM/PM by each time),
 // "Anytime today" for tasks with no time, reward rings at the bottom; Everyone = the family timeline with kid badges;
@@ -1042,17 +1057,30 @@ function viewGrocery(list = 'grocery') {
   const usuals = x15.topUsuals(store.list('usuals').filter((u) => u.list === list), open.map((i) => i.name));
   const inId = own ? `g-new-${list}` : 'g-new';
   const doneOpen = !!(ui.groceryDoneOpen && ui.groceryDoneOpen[list]);
-  // Clean look (Esti's pick B, Nov 8): slim add pill, aisle headers, plain rows, checked items fold into "Done (N)".
-  return `<section class="card g-list${own ? ' custom-food-list' : ''}${integration && open.length ? ' has-bar' : ''}">
-    ${integration && !own ? storeShoppingBar(list, integration) : ''}
-    <div class="g-top"><form class="g-add" data-form="grocery" data-list="${esc(list)}"><label class="sr" for="${esc(inId)}">Add ${own ? esc(clists.listName(list, store.list('lists'))) : 'grocery'} item</label>${own ? '' : `<button class="g-add-btn" type="submit" aria-label="Add">${icon('plus', 20)}</button>`}<input ${own ? `id="${esc(inId)}"` : 'id="g-new"'} class="list-add-in" type="text" placeholder="Add an item" autocomplete="off" enterkeyhint="done">${own ? '<button class="btn custom-add" type="submit">Add</button>' : ''}</form>
-      <button type="button" class="g-menu" data-act="grocery-menu" data-list="${esc(list)}" aria-label="List options">${own ? `${icon('clipboard', 18)} List options ${icon('chevron', 16)}` : '⋯'}</button></div>
-    ${usuals.length ? `<div class="chips scroll g-usuals" aria-label="Usuals">${usuals.map((u) => `<button type="button" class="pill" data-act="usual-add" data-id="${esc(u.id)}">${icon('plus', 14)} ${esc(u.name)}</button>`).join('')}</div>` : ''}
-    <div class="g-open">${byAisle.map(([a, l]) => `<div class="g-aisle">${a ? `<h4>${esc(a)}</h4>` : ''}<ul class="g-items">${l.map(groceryRow).join('')}</ul></div>`).join('') || (done.length ? '<p class="empty">All done.</p>' : '<p class="empty">The list is empty. Add items here, or tap “Add to list” on a meal.</p>')}</div>
-    ${done.length ? `<div class="g-done"><button type="button" class="g-done-toggle" data-act="grocery-done" data-list="${esc(list)}" aria-expanded="${doneOpen}"><span>Done (${done.length})</span><span class="g-chev ${doneOpen ? 'up' : ''}" aria-hidden="true">${icon('chevron', 18)}</span></button>
-      ${doneOpen ? `<ul class="g-items g-done-list">${done.map(groceryRow).join('')}</ul><button type="button" class="g-clear" data-act="clear-grocery" data-list="${esc(list)}">Clear done items</button>` : ''}</div>` : ''}
-    ${own ? `<div class="custom-store-card"><span class="custom-store-caption">Store for this list</span><button type="button" class="custom-store-choice" data-act="list-more" data-id="${esc(list)}" aria-label="Change store integration">${integration ? `<span class="store-logo store-logo-${esc(integration.id)}" aria-hidden="true">${shopstores.storeIcon(integration.id)}</span><span>${esc(integration.name)}</span>` : `${icon('basket', 26)}<span>Choose a store</span>`}${icon('chevron', 18)}</button></div>${integration ? storeShoppingBar(list, integration) : ''}<p class="custom-store-help">Opens each item in a separate tab.</p>` : ''}
-  </section>`;
+  // Board 19 (Groceries): add pill with a round +, Usuals with List options beside it, aisle sections with square
+  // checks, a "Done (N)" bar, and the store note. Board 22 (her own lists): Add button, List options, round checks with
+  // a quantity, the store card and Start shopping. Same data and actions for both.
+  const row = own ? walmartRow : groceryRow;
+  const optBtn = `<button type="button" class="list-opt" data-act="grocery-menu" data-list="${esc(list)}">${own ? icon('list', 18) : ''}<span>List options</span>${icon('chevron', 16)}</button>`;
+  const usualChips = usuals.length ? `<div class="chips scroll g-usuals" aria-label="Usuals">${usuals.map((u) => `<button type="button" class="pill" data-act="usual-add" data-id="${esc(u.id)}">${icon('plus', 14)} ${esc(u.name)}</button>`).join('')}</div>` : '';
+  const openHtml = byAisle.map(([a, l]) => `<div class="g-aisle">${a ? `<h3>${esc(a)}</h3>` : ''}<ul class="g-items">${l.map(row).join('')}</ul></div>`).join('') || (done.length ? '<p class="empty">All done.</p>' : '<p class="empty">The list is empty. Add items here, or tap “Add to list” on a meal.</p>');
+  const doneHtml = done.length ? `<div class="g-done"><button type="button" class="g-done-toggle" data-act="grocery-done" data-list="${esc(list)}" aria-expanded="${doneOpen}"><span>Done (${done.length})</span><span class="g-chev ${doneOpen ? 'up' : ''}" aria-hidden="true">${icon('chevron', 18)}</span></button>
+      ${doneOpen ? `<ul class="g-items g-done-list">${done.map(row).join('')}</ul><button type="button" class="g-clear" data-act="clear-grocery" data-list="${esc(list)}">Clear done items</button>` : ''}</div>` : '';
+  if (!own) return `<div class="g-list lst gro-page">
+    <form class="g-add add-pill" data-form="grocery" data-list="grocery"><label class="sr" for="g-new">Add grocery item</label><span class="add-plus" aria-hidden="true">${icon('plus', 20)}</span><input id="g-new" class="list-add-in" type="text" placeholder="Add an item" autocomplete="off" enterkeyhint="done"><button class="add-go" type="submit" aria-label="Add">${icon('plus', 20)}</button></form>
+    <div class="sec-head"><h2>${usuals.length ? 'Usuals' : ''}</h2>${optBtn}</div>${usualChips}
+    <div class="g-open">${openHtml}</div>${doneHtml}
+    <button type="button" class="shop-info" data-act="new-store-list">${icon('cart', 28)}<span><b>Shopping at a store?</b><small>Make a list with a store. It uses the ZIP code in Settings and opens each item in a separate shopping tab.</small></span></button>
+  </div>`;
+  const sv = integration ? storeShoppingState(list, integration).view : { show: false };
+  return `<div class="g-list lst shop-page custom-food-list">
+    ${shopProgress(sv)}
+    <form class="shop-add" data-form="grocery" data-list="${esc(list)}"><label class="sr" for="${esc(inId)}">Add ${esc(clists.listName(list, store.list('lists')))} item</label><input id="${esc(inId)}" class="list-add-in" type="text" placeholder="Add an item" autocomplete="off" enterkeyhint="done"><button class="btn shop-add-btn" type="submit">Add</button></form>
+    <div class="sec-head"><span></span>${optBtn}</div>${usualChips}
+    <div class="shop-card g-open">${openHtml}</div>${doneHtml}
+    <div class="custom-store-card"><span class="custom-store-caption">Store for this list</span><button type="button" class="custom-store-choice" data-act="list-more" data-id="${esc(list)}" aria-label="Change store integration">${integration ? `<span class="store-logo store-logo-${esc(integration.id)}" aria-hidden="true">${shopstores.storeIcon(integration.id)}</span><span>${esc(integration.name)}</span>` : `${icon('basket', 26)}<span>Choose a store</span>`}${icon('chevron', 18)}</button></div>
+    ${integration ? shopActions(sv, { name: integration.name, start: 'store-next', next: 'store-next', restart: 'store-restart', stop: 'store-stop', attrs: `data-list="${esc(list)}"`, tone: 'terra', startHelp: 'Opens each item in a separate tab.' }) : ''}
+  </div>`;
 }
 function aisleSheet(g) {
   const cur = g.aisle || guessAisle(g.name);
@@ -1062,28 +1090,32 @@ function aisleSheet(g) {
 }
 // Tap an item: rename it, change its aisle, move it to another list, open its recipe, or remove it.
 function groceryItemSheet(g) {
+  // Board 22 "Edit item": Cancel / Save on top, then Item name, Aisle, Move to list, the recipe it came from,
+  // Save changes and Remove item.
   const lrows = store.list('lists');
-  const others = clists.foodLists(lrows).filter(([k]) => k !== (g.list || 'grocery'));
+  const here = g.list || 'grocery';
+  const lists = clists.foodLists(lrows);
   const meals = store.list('meals');
   const recipes = glist.sourcesOf(g).map((s) => meals.find((m) => (m.name || '').trim().toLowerCase() === s.name.trim().toLowerCase())).filter(Boolean);
   const aisle = g.aisle || guessAisle(g.name);
-  sheet(`<h2>Edit item</h2>
-    <label class="sr" for="g-edit-name">Name</label><input id="g-edit-name" name="name" type="text" value="${esc(g.name)}" autocomplete="off">
-    <div class="g-sheet-list">
-      <button class="item g-sheet-row" value="aisle"><span class="t"><b>Aisle</b><span>${esc(aisle)}</span></span>${icon('chevron', 18)}</button>
-      ${others.map(([k, n]) => `<button class="item g-sheet-row" value="move:${esc(k)}"><span class="t"><b>Move to ${esc(n)}</b></span>${icon('chevron', 18)}</button>`).join('')}
-      ${recipes.map((m) => `<button class="item g-sheet-row" value="recipe:${esc(m.id)}"><span class="t"><b>Open recipe</b><span>${esc(m.name)}</span></span>${icon('chevron', 18)}</button>`).join('')}
-    </div>
-    <div class="sheet-actions"><button class="btn danger" value="del" formnovalidate>Remove</button><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
+  sheet(`<label class="field" for="g-edit-name">Item name <input id="g-edit-name" name="name" type="text" value="${esc(g.name)}" autocomplete="off"></label>
+    <label class="field">Aisle (optional) <select name="aisle">${AISLES.map((a) => `<option value="${esc(a)}" ${a === aisle ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+    <label class="field">Move to list <select name="list">${lists.map(([k, n]) => `<option value="${esc(k)}" ${k === here ? 'selected' : ''}>${esc(listName(n))}</option>`).join('')}</select></label>
+    ${recipes.length ? `<div class="field-block"><span>Recipe source</span><div class="g-sheet-list">${recipes.map((m) => `<button class="item g-sheet-row" value="recipe:${esc(m.id)}" formnovalidate><span class="t"><b>${esc(m.name)}</b><span>Open recipe</span></span>${icon('chevron', 18)}</button>`).join('')}</div></div>` : ''}
+    <div class="sheet-stack"><button class="btn primary" value="save">Save changes</button><button class="btn remove" value="del" formnovalidate>Remove item</button></div>`,
     (f, action) => {
       const cur = store.get('grocery', g.id) || g;
       if (action === 'del') { deleteGrocery(g.id); return; }
-      if (action === 'aisle') { setTimeout(() => aisleSheet(cur), 60); return; }
-      if (action.startsWith('move:')) { const k = action.slice(5); store.upsert('grocery', { ...cur, list: k }); toast(`Moved to ${clists.listName(k, lrows)}`); return; }
       if (action.startsWith('recipe:')) { const m = store.get('meals', action.slice(7)); if (m) setTimeout(() => recipeViewSheet(m), 60); return; }
-      const name = String(f.get('name') || '').trim();
-      if (name && name !== cur.name) store.upsert('grocery', { ...cur, name });
-    });
+      const name = String(f.get('name') || '').trim(); const a = String(f.get('aisle') || ''); const k = String(f.get('list') || here);
+      const next = { ...cur }; let changed = false;
+      if (name && name !== cur.name) { next.name = name; changed = true; }
+      if (AISLES.includes(a) && a !== (cur.aisle || guessAisle(cur.name))) { next.aisle = a; changed = true; }
+      const moved = lists.some(([x]) => x === k) && k !== (cur.list || 'grocery');
+      if (moved) { next.list = k; changed = true; }
+      if (changed) store.upsert('grocery', next);
+      if (moved) toast(`Moved to ${listName(clists.listName(k, lrows))}`);
+    }, 'Edit item');
 }
 function groceryMenuSheet(list) {
   const on = localStorage.getItem('homebase.grocery.byAisle') !== 'off';
@@ -1096,7 +1128,7 @@ function groceryRow(i) {
   const amt = i.amounts && i.amounts.length ? glist.amountText(i.amounts) : '';
   const src = glist.sourcesOf(i);
   // Swipe left to delete (js/swipe.js): the rose Delete sits behind the row and shows as it slides.
-  return `<li class="g-swipe" data-id="${esc(i.id)}"><button type="button" class="swipe-back" tabindex="-1" aria-label="Delete ${esc(i.name)}">Delete</button><div class="g-row swipe-front ${i.done ? 'done' : ''}"><button type="button" class="g-tick" data-act="toggle-grocery" data-id="${i.id}" role="checkbox" aria-checked="${!!i.done}" aria-label="${esc(i.name)}">${icon('check', 16)}</button><button type="button" class="g-main" data-act="grocery-item" data-id="${i.id}" aria-label="Edit ${esc(i.name)}"><span class="g-name">${esc(i.name)}</span>${src.length ? `<span class="g-for">for: ${esc(glist.sourcesText(src))}</span>` : ''}</button>${amt ? `<span class="g-qty">${esc(amt)}</span>` : ''}</div></li>`;
+  return `<li class="g-swipe" data-id="${esc(i.id)}"><button type="button" class="swipe-back" tabindex="-1" aria-label="Delete ${esc(i.name)}">Delete</button><div class="g-row swipe-front ${i.done ? 'done' : ''}"><button type="button" class="g-tick" data-act="toggle-grocery" data-id="${i.id}" role="checkbox" aria-checked="${!!i.done}" aria-label="${esc(i.name)}">${icon('check', 16)}</button><button type="button" class="g-main" data-act="grocery-item" data-id="${i.id}" aria-label="Edit ${esc(i.name)}"><span class="g-name">${esc(i.name)}</span>${src.length ? `<span class="g-for">for: ${esc(glist.sourcesText(src))}</span>` : ''}</button>${amt ? `<span class="g-qty">${esc(amt)}</span>` : ''}${src.length ? '<span class="g-badge">Recipe</span>' : ''}<span class="g-go" aria-hidden="true">${icon('chevron', 16)}</span></div></li>`;
 }
 // ---- Delete with Undo (swipe, or Remove in the item sheet). The item is deleted from the store at once
 // (a normal tombstone, so every device sees it), and Undo puts the exact copy back with a newer time, so
@@ -1142,22 +1174,28 @@ function whoChip(id, act, attrs) { const m = member(id); return m ? `<button typ
 function todoForm(list) {
   const d = todoDraft(list); const key = list || 'main';
   return `<form class="todo-add" data-form="todo" data-list="${esc(list || '')}">
-      <div class="todo-input"><label class="sr" for="t-new-${esc(key)}">New to-do</label><input id="t-new-${esc(key)}" class="t-new" type="text" placeholder="Add a to-do…" autocomplete="off" enterkeyhint="done" data-list="${esc(list || '')}" value="${esc(d.text || '')}">
+      <div class="todo-input add-pill"><span class="add-plus" aria-hidden="true">${icon('plus', 20)}</span><label class="sr" for="t-new-${esc(key)}">New to-do</label><input id="t-new-${esc(key)}" class="t-new" type="text" placeholder="Add a to-do" autocomplete="off" enterkeyhint="done" data-list="${esc(list || '')}" value="${esc(d.text || '')}">
         <button type="button" class="ic-btn ${d.who ? 'on' : ''}" data-act="todo-who" data-list="${esc(key)}" aria-label="Assign to someone" title="Assign">${PERSON_ICON}</button>
         <span class="ic-btn date-pick ${d.due ? 'on' : ''}" title="Due date">${CAL_ICON}<input type="date" class="date-overlay" data-act="todo-due" data-list="${esc(key)}" value="${esc(d.due)}" aria-label="Due date"></span>
-        <button class="btn primary small" type="submit">Add</button></div>
+        <button class="add-go" type="submit" aria-label="Add">${icon('plus', 20)}</button></div>
       ${d.who || d.due ? `<div class="chips-row">${d.who ? `${whoChip(d.who, 'todo-who', `data-list="${esc(key)}"`)}` : ''}${d.due ? `<button type="button" class="chip-sm" data-act="todo-due-clear" data-list="${esc(key)}">${icon('calendar', 14)} ${esc(dueLabel(d.due))} <span aria-hidden="true">${icon('x', 12)}</span><span class="sr">Clear date</span></button>` : ''}</div>` : ''}
     </form>`;
 }
 const sortTodos = (items) => items.sort((a, b) => (a.done - b.done) || ((a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : (a.updatedAt || 0) - (b.updatedAt || 0)));
 function viewTodos() {
-  const items = sortTodos(store.list('todos').filter((t) => !t.listId || !t.listId.startsWith('hol:') || !store.get('holidays', t.listId.slice(4))));
+  // Board 19 (To-dos): add pill, then Today, Later, each holiday's preparation, and a "Done (N)" bar.
+  const t = today(); const all = store.list('todos');
   const hols = store.list('holidays').sort((a, b) => (a.start || '') < (b.start || '') ? -1 : 1);
-  return `<section class="card">
-    ${todoForm('')}
-    <ul class="items todo-list">${items.map(todoRow).join('') || '<p class="empty">Nothing to do — enjoy it.</p>'}</ul>
-  </section>
-  ${hols.map((h) => holidayTodoCard(h)).join('')}`;
+  const main = sortTodos(all.filter((x) => !x.done && (!x.listId || !x.listId.startsWith('hol:') || !store.get('holidays', x.listId.slice(4)))));
+  const now = main.filter((x) => x.due && x.due <= t); const later = main.filter((x) => !(x.due && x.due <= t));
+  const done = sortTodos(all.filter((x) => x.done));
+  const sec = (title, items) => (items.length ? `<section class="todo-sec"><h2>${esc(title)}</h2><ul class="todo-list">${items.map(todoRow).join('')}</ul></section>` : '');
+  const doneOpen = !!ui.todoDoneOpen;
+  return `<div class="lst todo-page">${todoForm('')}
+    ${sec('Today', now)}${sec(now.length ? 'Later' : 'To do', later)}${main.length ? '' : '<p class="empty">Nothing to do — enjoy it.</p>'}
+    ${hols.length ? '<hr class="lst-rule">' : ''}${hols.map((h) => `<section class="todo-sec hol-todos" data-hol="${h.id}"><h2>${esc(h.name)} <small>${esc(holidayWhen(h))}</small></h2>${todoForm(hol.holListId(h.id))}<ul class="todo-list">${sortTodos(all.filter((x) => !x.done && x.listId === hol.holListId(h.id))).map(todoRow).join('') || '<p class="empty">No to-dos for this holiday yet.</p>'}</ul></section>`).join('')}
+    ${done.length ? `<div class="g-done"><button type="button" class="g-done-toggle" data-act="todo-done" aria-expanded="${doneOpen}"><span>Done (${done.length})</span><span class="g-chev ${doneOpen ? 'up' : ''}" aria-hidden="true">${icon('chevron', 18)}</span></button>${doneOpen ? `<ul class="todo-list g-done-list">${done.map(todoRow).join('')}</ul>` : ''}</div>` : ''}
+  </div>`;
 }
 function holidayTodoCard(h, inHoliday = false) {
   const items = sortTodos(store.list('todos').filter((t) => t.listId === hol.holListId(h.id)));
@@ -1166,9 +1204,10 @@ function holidayTodoCard(h, inHoliday = false) {
     <ul class="items todo-list">${items.map(todoRow).join('') || '<p class="empty">No to-dos for this holiday yet.</p>'}</ul></section>`;
 }
 function todoRow(i) {
-  const late = i.due && i.due < today() && !i.done;
-  const chips = `${i.who ? whoChip(i.who, 'todo-edit', `data-id="${i.id}"`) : ''}${i.due ? `<button type="button" class="chip-sm ${late ? 'late' : ''}" data-act="todo-edit" data-id="${i.id}">📅 ${esc(dueLabel(i.due))}</button>` : ''}`;
-  return `<li class="item todo ${i.done ? 'done' : ''}"><input type="checkbox" class="tick" data-act="toggle-todo" data-id="${i.id}" ${i.done ? 'checked' : ''} aria-label="${esc(i.title)}"><span class="t"><button type="button" class="todo-title" data-act="todo-edit" data-id="${i.id}">${esc(i.title)}</button>${chips ? `<span class="chips-row">${chips}</span>` : ''}</span><button class="x" data-act="del-todo" data-id="${i.id}" aria-label="Delete ${esc(i.title)}">${icon('x', 18)}</button></li>`;
+  // Square check, title, who it is for, a due badge, and an arrow: the row opens the to-do (rename, date, delete).
+  const t = today(); const late = i.due && i.due < t && !i.done; const m = i.who ? member(i.who) : null;
+  const due = i.due ? `<span class="due-badge ${late || (i.due === t && !i.done) ? 'now' : ''}">${esc(late ? `Overdue · ${dueLabel(i.due)}` : i.due === t ? 'Due today' : dueLabel(i.due))}</span>` : '';
+  return `<li class="todo-row ${i.done ? 'done' : ''}"><input type="checkbox" class="tick sq" data-act="toggle-todo" data-id="${i.id}" ${i.done ? 'checked' : ''} aria-label="${esc(i.title)}"><button type="button" class="todo-main" data-act="todo-edit" data-id="${i.id}" aria-label="Edit ${esc(i.title)}"><span class="t"><span class="todo-title">${esc(i.title)}</span>${m ? `<span class="chips-row"><span class="todo-who" style="--c:${m.color}"><span class="dot"></span>${esc(m.name)}</span></span>` : ''}</span>${due}${icon('chevron', 16)}</button></li>`;
 }
 // Person picker: Anyone + everyone in the family.
 function personPicker(current, onPick) {
@@ -1307,7 +1346,7 @@ const PLUS_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="
 // Meals, Option 1 + Missing Items + ingredients per dish (Esti, Dec 19): This Week | Recipes | Shabbos, a dark
 // Tonight's Dinner hero, a Missing Items bar (what the week's planned meals need that isn't on Walmart or Grocery
 // yet, one tap sends it to Walmart), and every dish with its ingredients right under it (green = already on a list).
-const mealOnLists = () => { const s = new Set([...openOnList('walmart'), ...openOnList('grocery')]); return (ing) => s.has(glist.normName(glist.parseIng(ing).name)); };
+const mealOnLists = () => { const s = new Set(clists.foodLists(store.list('lists')).flatMap(([k]) => [...openOnList(k)])); return (ing) => s.has(glist.normName(glist.parseIng(ing).name)); };
 function weekDishes(start) {
   const out = [];
   for (let i = 0; i < 7; i++) { const day = addDays(start, i); for (const { p } of plannedOn(day, true)) for (const m of mealsOf(p)) out.push({ name: m.name, ingredients: ingOf([m]) }); }
@@ -1351,7 +1390,7 @@ function viewMealsBento() {
       : '<span>Tap to pick tonight’s dinner</span>' });
   const weekMiss = missingFor(weekDishes(s), has);
   const open = !!ui.missOpen;
-  const miss = xCard('Missing Items', `<div class="x-row x-miss"><span class="x-main"><b>${weekMiss.length ? `${weekMiss.length} item${weekMiss.length === 1 ? '' : 's'} missing` : 'Nothing missing'}</b><span class="x-s">${weekMiss.length ? 'Needed for this week’s meals, not on your Walmart or Grocery list yet' : 'Every ingredient for this week’s planned meals is on a list'}</span></span>${weekMiss.length ? `<button type="button" class="x-btn" data-act="meal-miss-send" data-scope="week">${icon('cart', 16)} Send to Walmart</button>` : ''}</div>
+  const miss = xCard('Missing Items', `<div class="x-row x-miss"><span class="x-main"><b>${weekMiss.length ? `${weekMiss.length} item${weekMiss.length === 1 ? '' : 's'} missing` : 'Nothing missing'}</b><span class="x-s">${weekMiss.length ? 'Needed for this week’s meals, not on any of your lists yet' : 'Every ingredient for this week’s planned meals is on a list'}</span></span>${weekMiss.length ? `<button type="button" class="x-btn" data-act="meal-miss-send" data-scope="week">${icon('cart', 16)} Send to ${esc(listName(clists.listName(shopList(), store.list('lists'))))}</button>` : ''}</div>
     ${weekMiss.length ? `<button type="button" class="x-link x-more" data-act="meal-miss-open" aria-expanded="${open}">${open ? 'Hide the list ▴' : `Show what’s missing ▾`}</button>${open ? `<div class="x-rows">${weekMiss.map((m) => `<div class="x-row"><span class="x-main"><span class="x-t">${esc(m.item)}</span><span class="x-s">for: ${esc(m.for.join(', '))}</span></span></div>`).join('')}</div>` : ''}` : ''}`,
     { right: xBadge(String(weekMiss.length), weekMiss.length ? 'rose' : 'good') });
   const legend = '<div class="x-legend"><span><span class="x-ing have">✓ on a list</span></span><span><span class="x-ing miss">missing</span></span></div>';
@@ -2297,7 +2336,7 @@ function quickAddGo(k) {
     // the List bubble opens the list tab used last (Grocery, Walmart, To-dos or one of hers), its add box focused
     const t = clists.resolveTab(localStorage.getItem('homebase.listTab') || ui.listTab || f.list, store.list('lists'));
     ui.listTab = t; ui.listOpen = true; localStorage.setItem('homebase.listTab', t);
-    const focus = t === 'grocery' ? f.focus : t === 'walmart' ? '#w-new' : t === 'todos' ? '.t-new' : '.list-add-in';
+    const focus = t === 'grocery' ? f.focus : t === 'todos' ? '.t-new' : '.list-add-in';
     if (route() !== 'lists') location.hash = '#/lists'; else rerender();
     setTimeout(() => { const i = document.querySelector(focus); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }, 120);
     return;
@@ -2556,14 +2595,15 @@ function whoButton() {
       ${open ? `<div class="who-pop" role="menu" aria-label="Show whose events">${[FAMILY, ...ms].map(row).join('')}<div class="who-foot"><button class="who-done" data-act="who-done">Done</button></div></div>` : ''}
     </div>`;
 }
-function sheet(html, onSubmit) {
+function sheet(html, onSubmit, bar = '') {
   const d = document.createElement('dialog');
   d.className = 'sheet';
-  d.innerHTML = `<form class="sheet-inner" method="dialog"><header class="editor-top"><button type="submit" class="icon-btn ed-back" value="cancel" formnovalidate aria-label="Close editor">${icon('chevron', 22)}</button><span class="hb-brand">${iconFilled('home', 20)} Home Base</span></header>${html}</form>`;
+  d.innerHTML = `<form class="sheet-inner${bar ? ' stack' : ''}" method="dialog">${bar ? `<header class="editor-top bar"><button type="button" class="ed-cancel" data-close>Cancel</button><h2>${esc(bar)}</h2><button type="submit" class="btn ed-save" value="save">Save</button></header>`
+    : `<header class="editor-top"><button type="button" class="icon-btn ed-back" data-close aria-label="Close editor">${icon('chevron', 22)}</button><span class="hb-brand">${iconFilled('home', 20)} Home Base</span></header>`}${html}</form>`;
   document.body.appendChild(d);
   const form = d.querySelector('form');
   d.addEventListener('close', () => d.remove());
-  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest?.('[data-close]')) d.close(); });
   form.addEventListener('submit', (e) => {
     const btn = e.submitter;
     if (btn && btn.value === 'cancel') return;
@@ -2968,63 +3008,68 @@ function addToListSheet(title, groups) {
 const noMatch = () => null;
 const SHOP_KEY = 'homebase.walmart.shopRun';
 // The run lives in localStorage (an Android reload when the Walmart app opens wiped sessionStorage, and the bar with it).
-function shopRun() {
-  let raw = null; try { raw = localStorage.getItem(SHOP_KEY); if (raw == null) { raw = sessionStorage.getItem(SHOP_KEY); if (raw != null) { localStorage.setItem(SHOP_KEY, raw); sessionStorage.removeItem(SHOP_KEY); } } } catch {}
-  return walmart.loadRun(raw);
-}
-function setShopRun(r) { try { if (r) localStorage.setItem(SHOP_KEY, JSON.stringify(r)); else localStorage.removeItem(SHOP_KEY); sessionStorage.removeItem(SHOP_KEY); } catch {} }
-// Back from the Walmart app: visible again (or reloaded after Android killed the tab) → Lists → Walmart, unless a sheet
-// is open, something is being typed, or the run is finished or stopped.
+// Back from the store's site or app: visible again (or reloaded after Android killed the tab) → Lists → that store
+// list, unless a sheet is open, something is being typed, or the run is finished or stopped.
 function wmMaybeReturn() {
   if (!store || ui.locked || document.visibilityState === 'hidden') return;
   let active = null; try { active = JSON.parse(localStorage.getItem(walmart.RUN_ACTIVE_KEY)); } catch {}
-  if (!active) return;
-  const st = wmRunState(); const ae = document.activeElement;
-  if (!walmart.shouldReturn({ active, now: Date.now(), openCount: st.open.length, allOpened: st.view.allOpened, sheetOpen: !!document.querySelector('dialog[open]'), inputFocused: !!(ae && ae !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)), onWalmartTab: route() === 'lists' && ui.listTab === 'walmart' })) return;
-  ui.listTab = 'walmart'; ui.listOpen = true; localStorage.setItem('homebase.listTab', 'walmart');
+  if (!active || !active.list) return;
+  const integration = shopstores.storeOf(store.get('lists', active.list)?.store); if (!integration) return;
+  const st = storeShoppingState(active.list, integration); const ae = document.activeElement;
+  if (!walmart.shouldReturn({ active, now: Date.now(), openCount: st.fresh.length, allOpened: !!st.view.allOpened, sheetOpen: !!document.querySelector('dialog[open]'), inputFocused: !!(ae && ae !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)), onWalmartTab: route() === 'lists' && ui.listOpen && ui.listTab === active.list })) return;
+  ui.listTab = active.list; ui.listOpen = true; localStorage.setItem('homebase.listTab', active.list);
   if (route() !== 'lists') location.hash = '#/lists'; else rerender();
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(wmMaybeReturn, 50); });
-window.addEventListener('pageshow', () => setTimeout(wmMaybeReturn, 50));
-function wmRunState() {
-  const open = store.list('grocery').filter((g) => onList(g, 'walmart') && !g.done);
-  const fresh = walmart.shopQueue(open, noMatch, walmart.cartUrl);
-  const run = walmart.reconcileRun(shopRun(), fresh, open.map((g) => g.id));
-  return { open, fresh, run, view: walmart.runView(run, fresh) };
+// The built-in Walmart list is retired (owner, Dec 20 2026: Walmart is a store integration like the others). Anything
+// still on it moves to a regular list named Walmart with the Walmart store chosen, so nothing is lost. Runs on load and
+// whenever another device syncs in old items.
+function migrateWalmartList() {
+  const mv = clists.walmartMove(store.list('lists'), store.list('grocery'), store.list('usuals'));
+  if (!mv) return;
+  if (mv.list) store.upsert('lists', mv.list);
+  for (const g of mv.items) store.upsert('grocery', g);
+  for (const u of mv.usuals) { store.remove('usuals', u.from); if (!store.get('usuals', u.to.id)) store.upsert('usuals', u.to); }
+  try {
+    const raw = localStorage.getItem(SHOP_KEY); if (raw) localStorage.setItem(storeRunKey(mv.target, { id: 'walmart' }), raw);
+    localStorage.removeItem(SHOP_KEY); sessionStorage.removeItem(SHOP_KEY);
+    for (const k of ['homebase.listTab', 'homebase.addTo']) if (localStorage.getItem(k) === 'walmart') localStorage.setItem(k, mv.target);
+  } catch {}
+  if (ui.listTab === 'walmart') ui.listTab = mv.target;
+  console.info('Home Base: moved', mv.items.length, 'Walmart item(s) to the Walmart store list');
 }
-function wmOpenStep(run) {
-  const { run: r2, step } = walmart.markNext(run); setShopRun(r2); if (!step) { rerender(); return; }
-  try { localStorage.setItem(walmart.RUN_ACTIVE_KEY, JSON.stringify({ at: Date.now() })); } catch {}
-  const at = Date.now(); for (const id of step.ids) { const g = store.get('grocery', id); if (g) store.upsert('grocery', { ...g, sentAt: at }); }
-  rerender(); openWalmart(step);
+// Where "send to the store" goes: the family's Walmart store list, else their first list with a store, else Groceries.
+function shopList() {
+  const ls = clists.customLists(store.list('lists')).filter((l) => shopstores.storeOf(l.store));
+  return (ls.find((l) => l.store === 'walmart') || ls[0] || { id: 'grocery' }).id;
 }
-function openWalmart(step) {
-  const url = step.kind === 'cart' ? step.url : walmart.searchUrl(step.q);
+function openStore(storeId, step) {
+  const url = step.kind === 'cart' ? step.url : shopstores.searchUrl(storeId, step.q);
   // noopener can return null even when the tab opens. Never replace Home Base.
   window.open(url, '_blank', 'noopener');
 }
-function viewWalmart() {
-  const items = store.list('grocery').filter((g) => onList(g, 'walmart'));
-  const open = items.filter((i) => !i.done); const done = items.filter((i) => i.done);
-  // The "Open next" bar stays whenever the Walmart list has open items (Esti, 2026-11-08 10:21 AM), pinned to the
-  // bottom above the menu bar (she picked "B" from the mockup). Before a run it is one "Shop on Walmart (N items)" pill
-  // (10:44 AM: Shop moved from the header into the bar); tapping it starts the run, Start over returns to it.
-  const rv = wmRunState().view; const pct = rv.show ? Math.round((rv.opened / Math.max(1, rv.total)) * 100) : 0;
-  return `<section class="card wm-card g-list${rv.show ? ' has-bar' : ''}">
-    ${rv.show && rv.shop ? `<div class="wm-run wm-bar shop" role="status"><span class="t"><span class="wm-bar-n">${open.length} ${open.length === 1 ? 'item' : 'items'} ready</span><b>Shop on Walmart</b></span><button class="btn small wm-pill" data-act="wm-shop">Start ›</button></div>` : ''}
-    ${rv.show && !rv.shop ? `<div class="wm-run wm-bar" role="status" aria-live="polite"><span class="t"><span class="wm-bar-n">${rv.allOpened ? `All ${rv.total} opened` : `${rv.opened} of ${rv.total} opened`}</span><b>${rv.allOpened ? 'Start over to open them again' : esc(rv.next.label)}</b></span><button class="btn small wm-pill" data-act="wm-next">${rv.allOpened ? 'Start over ›' : 'Open next ›'}</button>${rv.active ? `<button class="x" data-act="wm-stop" aria-label="Stop">${icon('x', 18)}</button>` : ''}<span class="wm-line" aria-hidden="true"><i style="width:${pct}%"></i></span></div>` : ''}
-    <form class="add-row" data-form="walmart"><label class="sr" for="w-new">Add Walmart item</label><input id="w-new" type="text" placeholder="Add an item" autocomplete="off" enterkeyhint="done"><button class="btn primary" type="submit">Add</button></form>
-    <ul class="g-items" style="margin-top:12px">${open.map(walmartRow).join('') || '<p class="empty">The Walmart list is empty.</p>'}</ul>
-    ${done.length ? `<div class="aisle"><div class="row"><h4 style="flex:1">Done (${done.length})</h4><button class="btn small ghost" data-act="clear-walmart">Clear</button></div><ul class="g-items">${done.map(walmartRow).join('')}</ul></div>` : ''}
-  </section>`;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(wmMaybeReturn, 50); });
+window.addEventListener('pageshow', () => setTimeout(wmMaybeReturn, 50));
+// The run's progress card (ring, "2 of 6 searches opened", "Next up: Bread") and its buttons, shared by Walmart and
+// her own store lists.
+function shopProgress(v) {
+  if (!v.show || v.shop) return '';
+  const pct = Math.round((v.opened / Math.max(1, v.total)) * 100);
+  return `<div class="shop-progress" role="status" aria-live="polite"><span class="shop-ring" style="--p:${pct}" aria-hidden="true"></span><span class="t"><b>${v.allOpened ? `All ${v.total} searches opened` : `${v.opened} of ${v.total} searches opened`}</b><small>${v.allOpened ? 'Start over to open them again' : `Next up: ${esc(v.next.label)}`}</small><span class="shop-line" aria-hidden="true"><i style="width:${pct}%"></i></span></span></div>`;
+}
+function shopActions(v, { name, start, next, restart, stop, attrs = '', tone = '', startHelp = '' }) {
+  if (!v.show) return '';
+  if (v.shop) return `<div class="shop-actions"><button type="button" class="btn shop-go ${tone}" data-act="${start}" ${attrs}>Start shopping</button><p class="shop-help">${esc(startHelp)}</p></div>`;
+  return `<div class="shop-actions">${v.allOpened ? '' : `<button type="button" class="btn shop-go ${tone}" data-act="${next}" ${attrs}>Open next</button>`}
+    <div class="shop-two"><button type="button" class="btn" data-act="${restart}" ${attrs}>${icon('refresh', 18)} Start over</button><button type="button" class="btn" data-act="${stop}" ${attrs}>${icon('x', 18)} Stop</button></div>
+    <p class="shop-help">Add products and check out on ${esc(name)}.</p></div>`;
 }
 // Walmart rows (Esti, 2026-11-08 11:01 AM): check circle, name, quantity; the only line under the name is a recipe's
 // "for: …" (no "opened in Walmart" date, no matched product). sentAt is still stored.
 function walmartRow(i) {
-  // Clean UI: check circle · name (+ amount) · optional quantity · the recipe "for:" line only. Swipe left to delete.
+  // Check circle · name (+ amount) · quantity · the recipe "for:" line only. Tap the name to edit; swipe left to delete.
   const q = i.qty || 1;
   return `<li class="g-swipe wm-item ${i.done ? 'done' : ''}" data-id="${esc(i.id)}"><button type="button" class="swipe-back" tabindex="-1" aria-label="Delete ${esc(i.name)}">Delete</button><div class="g-row swipe-front ${i.done ? 'done' : ''}"><button type="button" class="g-tick" data-act="toggle-grocery" data-id="${i.id}" role="checkbox" aria-checked="${!!i.done}" aria-label="${esc(i.name)}">${icon('check', 16)}</button>
-    <span class="g-main" style="cursor:default"><span class="g-name">${esc(i.name)}${i.amounts && i.amounts.length ? ` <span class="amt">${esc(glist.amountText(i.amounts))}</span>` : ''}</span>${glist.sourcesOf(i).length ? `<span class="g-for wm-src">for: ${esc(glist.sourcesText(glist.sourcesOf(i)))}</span>` : ''}</span>
+    <button type="button" class="g-main" data-act="grocery-item" data-id="${i.id}" aria-label="Edit ${esc(i.name)}"><span class="g-name">${esc(i.name)}${i.amounts && i.amounts.length ? ` <span class="amt">${esc(glist.amountText(i.amounts))}</span>` : ''}</span>${glist.sourcesOf(i).length ? `<span class="g-for wm-src">for: ${esc(glist.sourcesText(glist.sourcesOf(i)))}</span>` : ''}</button>
     ${i.done ? '' : `<span class="qty" role="group" aria-label="Quantity"><button class="x" data-act="wm-qty" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${q}</b><button class="x" data-act="wm-qty" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>`}</div></li>`;
 }
 
@@ -3074,10 +3119,6 @@ function storeShoppingState(list, integration) {
   const run = walmart.reconcileRun(saved, fresh, open.map((g) => g.id));
   return { fresh, run, view: walmart.runView(run, fresh) };
 }
-function storeShoppingBar(list, integration) {
-  const { view: v } = storeShoppingState(list, integration); if (!v.show) return '';
-  return `<div class="wm-run wm-bar${v.shop ? ' shop' : ''}" role="status"><span class="t"><span class="wm-bar-n">${v.shop ? `${v.total} items ready` : v.allOpened ? `All ${v.total} opened` : `${v.opened} of ${v.total} opened`}</span><b>${v.shop ? `Shop on ${esc(integration.name)}` : v.allOpened ? 'Start over to open them again' : esc(v.next.label)}</b></span><button type="button" class="btn small wm-pill" data-act="store-next" data-list="${esc(list)}">${v.shop ? 'Start ›' : v.allOpened ? 'Start over ›' : 'Open next ›'}</button>${!v.shop ? `<button type="button" class="x" data-act="store-stop" data-list="${esc(list)}" aria-label="Stop">${icon('x', 18)}</button>` : ''}</div>`;
-}
 function shopStoreNext(list) {
   const integration = shopstores.storeOf(store.get('lists', list)?.store); if (!integration) return;
   const st = storeShoppingState(list, integration); if (!st.view.show) return;
@@ -3085,11 +3126,12 @@ function shopStoreNext(list) {
   const { run, step } = walmart.markNext(st.run || walmart.newRun(st.fresh)); if (!step) return;
   try { localStorage.setItem(storeRunKey(list, integration), JSON.stringify(run)); } catch {}
   const at = Date.now(); for (const id of step.ids) { const g = store.get('grocery', id); if (g) store.upsert('grocery', { ...g, sentAt: at }); }
-  rerender(); window.open(shopstores.searchUrl(integration.id, step.q), '_blank', 'noopener');
+  try { localStorage.setItem(walmart.RUN_ACTIVE_KEY, JSON.stringify({ at: Date.now(), list })); } catch {}
+  rerender(); openStore(integration.id, step);
 }
 function stopStoreRun(list) {
   const integration = shopstores.storeOf(store.get('lists', list)?.store); if (!integration) return;
-  try { localStorage.removeItem(storeRunKey(list, integration)); } catch {} rerender();
+  try { localStorage.removeItem(storeRunKey(list, integration)); localStorage.removeItem(walmart.RUN_ACTIVE_KEY); } catch {} rerender();
 }
 // Up to 2, made with the + at the end of the Lists tabs; each works like Grocery. Synced to the family (store 'lists').
 function newListSheet() {
@@ -3112,12 +3154,12 @@ function newListSheet() {
   wireStorePicker(dialog);
 }
 function listMenuSheet(id) {
+  // Board 22 "Edit list": Cancel / Save on top, List name, Store integrations (open), and delete at the bottom.
   const l = store.get('lists', id); if (!l || l.deleted) return;
   const count = store.list('grocery').filter((g) => g.list === id).length;
-  const dialog = sheet(`<h2>Edit list</h2>
-    <label class="field">List name <input type="text" name="name" value="${esc(l.name)}" maxlength="${clists.NAME_MAX}" autocomplete="off" enterkeyhint="done" required></label>
+  const dialog = sheet(`<label class="field">List name <input type="text" name="name" value="${esc(l.name)}" maxlength="${clists.NAME_MAX}" autocomplete="off" enterkeyhint="done" required></label>
     ${storePicker(l.store)}
-    <div class="sheet-actions"><button class="btn danger" value="delete" formnovalidate>${icon('trash', 16)} Delete list</button><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
+    <button class="link-danger" value="delete" formnovalidate>Delete this list</button>`,
     (f, action) => {
       if (action === 'delete') {
         if (!confirm(`Delete “${l.name}”${count ? ` and its ${count} item${count > 1 ? 's' : ''}` : ''}? This can’t be undone.`)) return false;
@@ -3126,15 +3168,16 @@ function listMenuSheet(id) {
         for (const u of plan.usuals) store.remove('usuals', u);
         store.remove('lists', id);
         if (localStorage.getItem('homebase.addTo') === id) localStorage.setItem('homebase.addTo', 'grocery');
-        ui.listTab = 'grocery'; ui.listOpen = true; localStorage.setItem('homebase.listTab', 'grocery'); rerender();
+        ui.listTab = 'grocery'; ui.listOpen = false; localStorage.setItem('homebase.listTab', 'grocery'); rerender();
         toast(`Deleted “${l.name}”`); return;
       }
       const r = clists.renameList(l, f.get('name'), store.list('lists'));
       if (r.error) { toast(r.error); return false; }
       const next = shopstores.withStore(r.list, f.get('store'));
       if (next.name !== l.name || next.store !== l.store) { store.upsert('lists', next); toast('List saved'); }
-    });
+    }, 'Edit list');
   wireStorePicker(dialog);
+  dialog.querySelector('[data-integrations]').click();
 }
 // Long-press any of her list tabs → Rename / Delete (the tap that follows is swallowed).
 let listLongPressed = false; let listLp = null;
@@ -3292,7 +3335,7 @@ function bdContext() {
     today: today(), now: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
     weekday: now.toLocaleDateString('en-US', { weekday: 'long' }), family: String(store.doc.family?.name || '').slice(0, 60),
     members: members().filter((m) => m.name).slice(0, 20).map((m) => ({ id: m.id, name: String(m.name).slice(0, 40), role: m.role === 'kid' ? 'child' : 'parent' })),
-    lists: bdLists().slice(0, 8).map(([id, name]) => ({ id, name: String(name).slice(0, 40), store: id === 'walmart' ? 'Walmart' : (shopstores.storeOf(custom.find((l) => l.id === id)?.store)?.name || '') })),
+    lists: bdLists().slice(0, 8).map(([id, name]) => ({ id, name: String(name).slice(0, 40), store: shopstores.storeOf(custom.find((l) => l.id === id)?.store)?.name || '' })),
   };
 }
 // A reviewed action back in the assistant's own shape, so two answers can be merged and re-checked.
@@ -3589,7 +3632,23 @@ const actions = {
     if (el.dataset.custom && ui.listTab === el.dataset.v && route() === 'lists' && !el.classList.contains('list-row')) { listMenuSheet(el.dataset.v); return; }
     ui.listTab = el.dataset.v; ui.listOpen = true; localStorage.setItem('homebase.listTab', ui.listTab); if (route() !== 'lists') location.hash = '#/lists'; else rerender();
   },
-  'new-list': () => newListSheet(),
+  // On the Lists page, New list opens "Create a new list" right below the button; elsewhere it opens as a sheet.
+  'new-list': () => {
+    if (route() !== 'lists' || ui.listOpen) { newListSheet(); return; }
+    if (!ui.newList && !clists.canAddList(store.list('lists'))) { toast(`You can have up to ${clists.MAX_CUSTOM_LISTS} of your own lists`); return; }
+    ui.newList = !ui.newList; ui.newListStore = ''; ui.newListPicker = false; rerender(); if (ui.newList) document.getElementById('nl-name')?.focus();
+  },
+  'new-store-list': () => {
+    if (!clists.canAddList(store.list('lists'))) { toast(`You can have up to ${clists.MAX_CUSTOM_LISTS} of your own lists. Open one to choose its store.`); ui.listOpen = false; rerender(); return; }
+    ui.listOpen = false; ui.newList = true; ui.newListStore = ''; ui.newListPicker = false; rerender(); window.scrollTo(0, 0); document.getElementById('nl-name')?.focus();
+  },
+  'todo-done': () => { ui.todoDoneOpen = !ui.todoDoneOpen; rerender(); },
+  // Start over: every search is waiting again, and the run stays on screen.
+  'store-restart': (el) => {
+    const integration = shopstores.storeOf(store.get('lists', el.dataset.list)?.store); if (!integration) return;
+    const st = storeShoppingState(el.dataset.list, integration); if (!st.view.show) return;
+    try { localStorage.setItem(storeRunKey(el.dataset.list, integration), JSON.stringify(walmart.newRun(st.fresh))); } catch {} rerender();
+  },
   'lists-hub': () => { ui.listOpen = false; rerender(); window.scrollTo(0, 0); },
   'meal-day': (el) => { const cur = ui.mealDay === undefined ? today() : ui.mealDay; ui.mealDay = cur === el.dataset.day ? null : el.dataset.day; rerender(); },
   'store-next': (el) => shopStoreNext(el.dataset.list),
@@ -3598,21 +3657,7 @@ const actions = {
   'toggle-grocery': (el) => { const g = store.get('grocery', el.dataset.id); store.upsert('grocery', { ...g, done: !g.done }); },
   'del-grocery': (el) => store.remove('grocery', el.dataset.id),
   'clear-grocery': (el) => { const l = el.dataset.list || 'grocery'; for (const g of store.list('grocery').filter((x) => x.done && onList(x, l))) store.remove('grocery', g.id); },
-  'clear-walmart': () => { for (const g of store.list('grocery').filter((x) => x.done && onList(x, 'walmart'))) store.remove('grocery', g.id); },
   'wm-qty': (el) => { const g = store.get('grocery', el.dataset.id); if (!g) return; store.upsert('grocery', { ...g, qty: Math.max(1, Math.min(99, (g.qty || 1) + Number(el.dataset.v))) }); },
-  'wm-shop': () => {
-    const st = wmRunState();
-    if (!st.open.length) { toast('Add something to the Walmart list first'); return; }
-    wmOpenStep(walmart.newRun(st.fresh));
-  },
-  // Open next: continues the run; with no run (or after the last item) it starts one from the first open item.
-  'wm-next': () => {
-    const st = wmRunState(); if (!st.view.show) return;
-    if (st.view.allOpened) { actions['wm-stop'](); return; }   // Start over: back to the "Shop on Walmart" pill (Esti, Nov 8 10:44 AM)
-    wmOpenStep(!st.run ? walmart.newRun(st.fresh) : st.run);
-  },
-  'wm-stop': () => { setShopRun(null); try { localStorage.removeItem(walmart.RUN_ACTIVE_KEY); } catch {} rerender(); },
-
   'todo-who': (el) => { const key = el.dataset.list || 'main'; const d = todoDraft(key === 'main' ? '' : key); personPicker(d.who, (id) => { d.who = id; rerender(); }); },
   'todo-due': (el) => { try { el.showPicker(); } catch {} },
   'todo-due-clear': (el) => { const key = el.dataset.list || 'main'; todoDraft(key === 'main' ? '' : key).due = ''; rerender(); },
@@ -3623,7 +3668,7 @@ const actions = {
   'cal-pick': (el) => { ui.calDate = el.dataset.day; rerender(); },
   'home-who': (el) => { ui.homeWho = el.dataset.v; rerender(); },
   'home-shortcut': (el) => { const k = el.dataset.v; if (k === 'grocery') { ui.listTab = 'grocery'; ui.listOpen = true; localStorage.setItem('homebase.listTab', 'grocery'); } if (k === 'rewards') ui.taskSection = 'rewards'; else if (k === 'chores') ui.taskSection = 'tasks'; location.hash = el.getAttribute('href'); },
-  'home-open-list': () => { const wm = store.list('grocery').some((g) => !g.done && onList(g, 'walmart')); ui.listTab = wm ? 'walmart' : 'grocery'; ui.listOpen = true; localStorage.setItem('homebase.listTab', ui.listTab); location.hash = '#/lists'; },
+  'home-open-list': () => { const k = shopList(); const wm = store.list('grocery').some((g) => !g.done && onList(g, k)); ui.listTab = wm ? k : 'grocery'; ui.listOpen = true; localStorage.setItem('homebase.listTab', ui.listTab); location.hash = '#/lists'; },
   'cal-move': (el) => { const n = Number(el.dataset.v); ui.calDate = ui.calView === 'month' ? addMonths(ui.calDate, n) : addDays(ui.calDate, n * (ui.calView === 'week' ? 7 : ui.calView === 'agenda' ? 14 : 1)); rerender(); },
   'cal-today': () => { ui.calDate = today(); rerender(); },
   'goto-day': (el) => { ui.calDate = el.dataset.day; ui.calView = 'day'; rerender(); },
@@ -3643,8 +3688,9 @@ const actions = {
     else dishes = weekDishes(ui.mealWeek);
     const miss = missingFor(dishes, has);
     if (!miss.length) { toast('Nothing missing'); return; }
-    const k = addGrocery(miss.map((m) => ({ name: m.item, src: m.for.join(', ') })), '', 'walmart');
-    toast(k ? `🛒 Sent ${k} item${k > 1 ? 's' : ''} to the Walmart list` : 'Already on the Walmart list');
+    const to = shopList(); const phrase = clists.listPhrase(to, store.list('lists'));
+    const k = addGrocery(miss.map((m) => ({ name: m.item, src: m.for.join(', ') })), '', to);
+    toast(k ? `🛒 Sent ${k} item${k > 1 ? 's' : ''} to the ${phrase}` : `Already on the ${phrase}`);
   },
   'recipe-to-grocery': (el) => { const m = store.get('meals', el.dataset.meal); if (m) addToListSheet(m.name, [{ title: m.name, items: ingOf([m]) }]); },
   'meal-to-grocery': (el) => {
@@ -3875,7 +3921,15 @@ document.addEventListener('submit', async (e) => {
   if (!store) return;
   const form = e.target; const kind = form.dataset?.form; if (!kind) return;
   e.preventDefault();
-  if (kind === 'walmart') { const i = $('#w-new'); const v = i.value; i.value = ''; const names = v.split(/,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean); const n = addGrocery(names, '', 'walmart'); if (!n && v.trim()) toast('Already on the list'); $('#w-new')?.focus(); }
+  if (kind === 'new-list') {
+    const fd = new FormData(form); const r = clists.makeList(fd.get('name'), store.list('lists'), uid());
+    if (r.error) { toast(r.error); return; }
+    ui.newList = false; ui.newListStore = ''; ui.newListPicker = false; ui.listTab = r.list.id; ui.listOpen = true; localStorage.setItem('homebase.listTab', r.list.id);
+    store.upsert('lists', shopstores.withStore(r.list, fd.get('store')));
+    rerender(); window.scrollTo(0, 0); toast(`Made “${r.list.name}”`);
+    setTimeout(() => document.getElementById(`g-new-${r.list.id}`)?.focus(), 80);
+    return;
+  }
   if (kind === 'grocery') { const l = form.dataset.list || 'grocery'; const sel = l === 'grocery' ? '#g-new' : `#g-new-${CSS.escape(l)}`; const i = $(sel); const v = i.value; i.value = ''; const n = addGrocery(v.split(/,(?![^(]*\))/), '', l); if (!n && v.trim()) toast('Already on the list'); $(sel)?.focus(); }
   if (kind === 'todo') {
     const list = form.dataset.list || ''; const key = list || 'main';

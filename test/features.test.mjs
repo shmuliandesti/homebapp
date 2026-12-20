@@ -95,7 +95,7 @@ test('older data keeps working (1 recipe per meal, monthly without monthBy, no n
 test('v1.2 features are wired in', () => {
   const app = read('js/app.js');
   assert.ok(read('js/meals.js').includes("[['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack']]"));
-  for (const s of ['MAX_RECIPES = 10', 'Add all', 'homebase.meals.hiddenSlots', 'EYE_ICON', 'MORE_ICON', "NAV_DEFAULT = ['home', 'calendar', 'lists']", "['chores', icon('star'), 'Tasks']", 'wm-shop', 'Directions', 'Category', 'detectTime', 'evBg', 'monthlyOptions']) assert.ok(app.includes(s), 'app.js lacks ' + s);
+  for (const s of ['MAX_RECIPES = 10', 'Add all', 'homebase.meals.hiddenSlots', 'EYE_ICON', 'MORE_ICON', "NAV_DEFAULT = ['home', 'calendar', 'lists']", "['chores', icon('star'), 'Tasks']", 'store-next', 'Directions', 'Category', 'detectTime', 'evBg', 'monthlyOptions']) assert.ok(app.includes(s), 'app.js lacks ' + s);
   const css = read('styles.css');
   assert.ok(css.includes('[hidden] { display: none !important; }'), 'hidden attribute must win over display:grid (All day hides the times)');
   const wk = read('../src/lib/homebase-worker.server.js');
@@ -113,7 +113,8 @@ test('walmart short-link resolver only follows walmart hosts', async () => {
 
 test('Walmart list: Shop lives in the bottom bar, no per-item Walmart search button; Meals top is one tidy row (Nov 8)', () => {
   const app = read('js/app.js');
-  assert.ok(app.includes('<b>Shop on Walmart</b>') && app.includes('items\'} ready') && app.includes('data-act="wm-shop">Start ›'), 'the bar has Shop on Walmart + Start');
+  // Board 09 (Dec 20): Start shopping is one wide button under the list; a run shows the progress card, Open next, Start over and Stop.
+  assert.ok(app.includes(">Start shopping</button>") && app.includes("start: 'store-next'") && app.includes("next: 'store-next'") && app.includes("stop: 'store-stop'") && app.includes('searches opened'), 'Start shopping, Open next and Stop are on every store list (the built-in Walmart list was retired Dec 20)');
   assert.ok(!app.includes('class="btn primary wm-go"'), 'no Shop button in the header');
   assert.ok(!app.includes('class="wm-match'), 'no per-item Walmart search / product button');
   assert.ok(app.includes('placeholder="Add an item"'));
@@ -140,6 +141,7 @@ test('Grocery clean look B: aisle headers, Done (N) fold, every action still rea
   assert.ok(v.includes('placeholder="Add an item"') && !v.includes('…'), 'slim add pill, no ellipsis');
   assert.ok(v.includes('data-act="grocery-menu"') && body('groceryMenuSheet').includes('Sort by aisle'), 'by-aisle toggle in the ⋯ menu');
   const s = body('groceryItemSheet');
-  for (const k of ["value=\"aisle\"", 'move:', 'recipe:', 'value="del"', 'name="name"']) assert.ok(s.includes(k), 'item sheet: ' + k);
+  // Board 22 (Dec 20): Aisle and Move to list are pickers on the Edit item screen.
+  for (const k of ['name="aisle"', 'name="list"', 'recipe:', 'value="del"', 'name="name"']) assert.ok(s.includes(k), 'item sheet: ' + k);
   assert.ok(app.includes("'grocery-item':") && app.includes("'grocery-done':") && app.includes("'grocery-menu':"));
 });

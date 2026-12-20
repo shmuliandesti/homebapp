@@ -32,15 +32,15 @@ test('store integrations encode item searches and only accept supported stores',
   assert.equal(list.store, 'target');
 });
 
-test('Walmart shopping opens a separate tab without navigating Home Base, including on Android', () => {
+test('Store shopping (Walmart and every other store list) opens a separate tab without navigating Home Base, including on Android', () => {
   const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
-  const fn = app.match(/function openWalmart\(step\) \{[\s\S]*?\n\}/)[0];
+  const fn = app.match(/function openStore\(storeId, step\) \{[\s\S]*?\n\}/)[0];
   for (const userAgent of ['Desktop Chrome', 'Android Chrome']) {
     const calls = [];
     const location = { href: 'https://homebase.example/#/lists' };
-    const context = { walmart: wm, navigator: { userAgent }, location, window: { open: (...args) => { calls.push(args); return null; } } };
-    runInNewContext(fn + '; openWalmart({ kind: "search", q: "milk" }); openWalmart({ kind: "cart", url: "https://www.walmart.com/cart" });', context);
-    assert.deepEqual(calls, [[wm.searchUrl('milk'), '_blank', 'noopener'], ['https://www.walmart.com/cart', '_blank', 'noopener']]);
+    const context = { shopstores: shops, navigator: { userAgent }, location, window: { open: (...args) => { calls.push(args); return null; } } };
+    runInNewContext(fn + '; openStore("walmart", { kind: "search", q: "milk" }); openStore("walmart", { kind: "cart", url: "https://www.walmart.com/cart" }); openStore("target", { kind: "search", q: "milk" });', context);
+    assert.deepEqual(calls, [[wm.searchUrl('milk'), '_blank', 'noopener'], ['https://www.walmart.com/cart', '_blank', 'noopener'], [shops.searchUrl('target', 'milk'), '_blank', 'noopener']]);
     assert.equal(location.href, 'https://homebase.example/#/lists');
   }
 });
@@ -99,8 +99,10 @@ test('walmart auto-return: back to the Walmart tab within 2 hours, never interru
 });
 test('walmart: the run lives in localStorage and Stop clears the active run', async () => {
   const fs = await import('node:fs'); const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
-  assert.match(app, /localStorage\.setItem\(SHOP_KEY/); assert.ok(!/sessionStorage\.setItem\(SHOP_KEY/.test(app));
-  assert.match(app, /'wm-stop': \(\) => \{ setShopRun\(null\); try \{ localStorage\.removeItem\(walmart\.RUN_ACTIVE_KEY\)/);
+  // Dec 20 2026: one run per store list (storeRunKey); the old Walmart run key is carried over once, then removed.
+  assert.match(app, /localStorage\.setItem\(storeRunKey\(list, integration\), JSON\.stringify\(run\)\)/); assert.ok(!/sessionStorage\.setItem\(/.test(app));
+  assert.match(app, /localStorage\.removeItem\(storeRunKey\(list, integration\)\); localStorage\.removeItem\(walmart\.RUN_ACTIVE_KEY\)/);
+  assert.match(app, /localStorage\.setItem\(walmart\.RUN_ACTIVE_KEY, JSON\.stringify\(\{ at: Date\.now\(\), list \}\)\)/);
   assert.match(app, /addEventListener\('pageshow'/);
 });
 

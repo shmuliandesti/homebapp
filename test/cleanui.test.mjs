@@ -22,10 +22,10 @@ test('Meals missing items: only what is not on a list, one row per ingredient, w
 
 test('Meals page: tabs, dark tonight hero, missing-items bar with one-tap send to Walmart, ingredients under every dish', () => {
   const v = body('viewMealsBento');
-  for (const s of ["'This Week'", '`Recipes (', "'Shabbos'", 'Tonight’s Dinner', 'Missing Items', 'data-act="meal-miss-send"', 'Send to Walmart', 'meal-miss-open']) assert.ok(v.includes(s), s);
+  for (const s of ["'This Week'", '`Recipes (', "'Shabbos'", 'Tonight’s Dinner', 'Missing Items', 'data-act="meal-miss-send"', 'Send to ${', 'meal-miss-open']) assert.ok(v.includes(s), s);
   assert.ok(body('xDish').includes('xIngs(ings, has)'), 'each dish lists its ingredients');
   const send = app.slice(app.indexOf("'meal-miss-send':"), app.indexOf("'recipe-to-grocery':"));
-  assert.ok(send.includes('missingFor(dishes, has)') && send.includes(", '', 'walmart');"), 'send goes to the Walmart list');
+  assert.ok(send.includes('missingFor(dishes, has)') && send.includes('const to = shopList()') && send.includes(", '', to);"), 'send goes to the family store list (Walmart first), else Groceries');
 });
 
 test('Fun: one Filter button holds every filter; the count shows on the button', () => {

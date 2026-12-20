@@ -2509,3 +2509,129 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .bd-added li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; padding: 10px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--hairline); font-size: .92rem; }
 .bd-added.undone li { text-decoration: line-through; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .bd-orb.on .bd-ring.r2, .bd-think span { animation: none; } .bd-orb.on .bd-ring { transition: none; } }
+
+/* ================= Boards 19, 09, 22: Lists, Groceries, To-dos, store shopping, Edit list / Edit item ================= */
+.page-intro.has-more { position: relative; padding-right: 52px; }
+.intro-more { position: absolute; right: 0; top: 4px; width: 44px; height: 44px; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; color: var(--ink); cursor: pointer; }
+.intro-more:hover { background: var(--brand-soft); }
+.intro-more .svg-ic { fill: currentColor; }
+.lst.g-list { padding: 0; background: none; border: 0; box-shadow: none; }
+.lst { display: grid; gap: 14px; min-width: 0; }
+.lst > * { min-width: 0; margin: 0; }
+/* add pill: + · field · round terracotta + */
+.add-pill { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 8px 6px 16px; border: 1px solid var(--hairline); border-radius: 16px; background: var(--card); box-shadow: var(--shadow-card); }
+.add-pill .add-plus { flex: none; display: grid; color: var(--ink); }
+.add-pill input[type=text] { flex: 1; min-width: 0; border: 0; background: transparent; box-shadow: none; padding: 0 4px; min-height: 42px; font: inherit; font-size: 1rem; color: var(--ink); outline: none; }
+.add-pill:focus-within { border-color: var(--brand); }
+.add-pill .add-go { flex: none; width: 42px; height: 42px; border: 0; border-radius: 50%; background: var(--terra); color: var(--on-color); display: grid; place-items: center; cursor: pointer; }
+.add-pill .add-go .lic { color: var(--on-color); stroke: var(--on-color); }
+.add-pill .ic-btn { width: 38px; height: 38px; border: 0; background: transparent; border-radius: 50%; }
+.add-pill .ic-btn.on { background: var(--brand-soft); color: var(--brand-deep); }
+.todo-add { display: grid; gap: 8px; }
+/* section header: title left, "List options ›" right */
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.sec-head h2, .todo-sec h2, .lst .g-aisle h3 { margin: 0; font-family: var(--font-body, inherit); font-size: 1.12rem; font-weight: 700; color: var(--ink); letter-spacing: 0; text-transform: none; }
+.list-opt { appearance: none; border: 0; background: none; padding: 6px 0; min-height: 40px; display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: .95rem; font-weight: 500; color: var(--ink); cursor: pointer; text-decoration: none; }
+.list-opt .lic { color: var(--brand-deep); }
+.lst .g-usuals { margin: 0; gap: 8px; }
+.lst .g-usuals .pill { min-height: 40px; padding: 0 16px; border-radius: 999px; background: var(--chip-bg); font-size: .95rem; font-weight: 500; }
+/* grocery sections (board 19): bold aisle name, square checks, hairlines between sections */
+.gro-page .g-open { display: grid; gap: 0; border-top: 1px solid var(--hairline); }
+.gro-page .g-aisle { margin: 0; padding: 16px 0 6px; border-bottom: 1px solid var(--hairline); }
+.gro-page .g-aisle:last-child { border-bottom: 0; }
+.lst .g-aisle h3 { margin-bottom: 4px; }
+.lst .g-row { min-height: 54px; padding: 6px 4px; gap: 14px; border-bottom: 1px solid var(--hairline); background: transparent; }
+.lst .g-swipe .swipe-front { background: var(--bg); }
+.lst .g-items .g-swipe:last-child .g-row { border-bottom: 0; }
+.gro-page .g-tick { width: 24px; height: 24px; margin: 6px 0; border-radius: 6px; border: 1.5px solid var(--ink); }
+.gro-page .g-row.done .g-tick { background: var(--brand); border-color: var(--brand); }
+.lst .g-name { font-size: 1rem; font-weight: 500; }
+.lst .g-for { font-size: .84rem; }
+.g-badge { flex: none; padding: 3px 12px; border-radius: 999px; background: var(--chip-bg); color: var(--muted); font-size: .8rem; font-weight: 600; }
+.g-go { flex: none; display: grid; color: var(--muted); }
+/* Done (N) bar */
+.lst .g-done { margin: 0; border: 0; }
+.lst .g-done-toggle { min-height: 52px; padding: 0 18px; border-radius: 14px; background: var(--brand-soft); border: 1px solid var(--hairline); font-size: 1rem; font-weight: 500; color: var(--ink); text-transform: none; letter-spacing: 0; }
+.lst .g-done-toggle .g-chev { color: var(--ink); }
+.lst .g-done-list { margin-top: 6px; }
+/* note card under Groceries */
+.shop-info { appearance: none; width: 100%; display: flex; align-items: center; gap: 16px; padding: 14px 18px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--brand-soft); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.shop-info > .lic { flex: none; color: var(--brand-deep); }
+.shop-info b, .shop-info small { display: block; }
+.shop-info b { font-weight: 600; }
+.shop-info small { font-size: .86rem; color: var(--ink); margin-top: 2px; line-height: 1.4; }
+/* store shopping (boards 09 and 22) */
+.shop-page .list-seg { margin: 0; border-radius: 999px; padding: 4px; }
+.shop-page .list-seg button { border-radius: 999px; min-height: 40px; font-size: .98rem; font-weight: 500; color: var(--ink); }
+.shop-page .list-seg button[aria-pressed=true] { background: var(--brand-deep); color: var(--on-color); }
+.shop-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+.shop-add input[type=text] { min-height: 50px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--card); padding: 0 16px; font: inherit; font-size: 1rem; box-shadow: none; min-width: 0; }
+.shop-add .shop-add-btn { min-height: 50px; padding: 0 26px; border-radius: 16px; background: var(--brand); color: var(--on-color); font-size: 1.02rem; font-weight: 600; }
+.shop-page .sec-head { justify-content: flex-end; }
+.shop-page .sec-head > span:first-child:empty { display: none; }
+.shop-card { border: 1px solid var(--hairline); border-radius: 16px; background: var(--card); padding: 2px 10px; overflow: hidden; }
+.shop-card .g-swipe .swipe-front { background: var(--card); }
+.shop-card .g-aisle { margin: 0; }
+.shop-card .g-aisle h3 { font-size: .82rem; font-weight: 700; color: var(--muted); margin: 12px 4px 0; }
+.shop-card .g-aisle + .g-aisle { border-top: 1px solid var(--hairline); }
+.shop-card .empty { padding: 16px 6px; margin: 0; }
+.shop-page .g-tick { width: 26px; height: 26px; margin: 6px 0; border: 1.5px solid var(--muted); border-radius: 50%; }
+.shop-page .g-row.done .g-tick { background: var(--brand); border-color: var(--brand); }
+.shop-page .qty { border: 0; background: transparent; gap: 4px; }
+.shop-page .qty .x { width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--brand-soft); color: var(--ink); font-size: 1.2rem; line-height: 1; display: grid; place-items: center; cursor: pointer; }
+.shop-page .qty b { min-width: 26px; font-size: 1rem; font-weight: 500; }
+.shop-progress { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 16px; background: var(--brand-soft); }
+.shop-ring { flex: none; width: 46px; height: 46px; border-radius: 50%; background: conic-gradient(var(--brand-deep) calc(var(--p) * 1%), color-mix(in srgb, var(--brand) 30%, var(--card)) 0); -webkit-mask: radial-gradient(circle, transparent 15px, black 16px); mask: radial-gradient(circle, transparent 15px, black 16px); }
+.shop-progress .t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.shop-progress b { font-family: var(--font-head); font-size: 1.15rem; font-weight: 500; color: var(--ink); }
+.shop-progress small { font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }
+.shop-line { display: block; height: 6px; margin-top: 8px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 22%, var(--card)); overflow: hidden; }
+.shop-line i { display: block; height: 100%; border-radius: 999px; background: var(--brand); }
+.shop-actions { display: grid; gap: 8px; }
+.shop-actions .shop-go { width: 100%; min-height: 52px; border-radius: 999px; background: var(--brand); color: var(--on-color); font-size: 1.08rem; font-weight: 600; justify-content: center; }
+.shop-actions .shop-go.terra { background: var(--terra); border-radius: 14px; }
+.shop-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shop-two .btn { min-height: 46px; justify-content: center; gap: 8px; border-radius: 12px; background: var(--brand-soft); color: var(--ink); font-weight: 500; }
+.shop-two .btn .lic { color: var(--ink); }
+.shop-help { margin: 0; text-align: center; font-size: .86rem; color: var(--brand-deep); }
+.lst .custom-store-card { margin: 0; background: var(--card); }
+.lst .custom-store-choice > .lic:last-child { transform: rotate(90deg); }
+/* to-dos (board 19) */
+.todo-page { gap: 16px; }
+.todo-sec { display: grid; gap: 10px; }
+.todo-sec h2 small { font-size: .84rem; font-weight: 500; color: var(--muted); margin-left: 6px; }
+.todo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.todo-row { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 4px 6px 4px 14px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--card); }
+.todo-row .tick.sq { width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid var(--ink); }
+.todo-row .tick.sq:checked { background: var(--brand); border-color: var(--brand); }
+.todo-row .tick.sq:checked::after { font-size: .85rem; }
+.todo-main { appearance: none; flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 46px; border: 0; background: none; padding: 4px 6px 4px 12px; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.todo-main .t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.todo-main .todo-title { font-size: 1rem; font-weight: 500; overflow-wrap: anywhere; }
+.todo-main > .lic { flex: none; color: var(--muted); }
+.todo-row.done .todo-title { text-decoration: line-through; color: var(--muted); }
+.todo-who { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--muted); }
+.todo-who .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.due-badge { flex: none; padding: 4px 12px; border-radius: 999px; background: var(--chip-bg); color: var(--muted); font-size: .84rem; font-weight: 500; white-space: nowrap; }
+.due-badge.now { background: var(--terra-soft); color: var(--terra-ink); }
+.lst-rule { border: 0; border-top: 1px solid var(--hairline); margin: 2px 0; width: 100%; }
+/* Lists page: "Create a new list" card */
+.new-list-card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--hairline); border-radius: 16px; background: var(--card); min-width: 0; }
+.new-list-card h2 { margin: 0; font-family: var(--font-body, inherit); font-size: 1rem; font-weight: 500; }
+.new-list-card .nl-name { font-size: .92rem; font-weight: 500; }
+.new-list-card input[type=text] { min-height: 46px; border: 1px solid var(--hairline); border-radius: 12px; padding: 0 14px; font: inherit; background: var(--card); box-shadow: none; min-width: 0; width: 100%; }
+.new-list-card .page-action { margin: 0; }
+/* Edit list / Edit item (board 22): Cancel · title · Save, label above each field */
+.editor-top.bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 6px; }
+.editor-top.bar h2 { margin: 0; font-family: var(--font-body, inherit); font-size: 1.05rem; font-weight: 700; text-align: center; }
+.ed-cancel { justify-self: start; appearance: none; border: 0; background: none; min-height: 44px; padding: 0 4px; font: inherit; font-size: 1rem; color: var(--muted); cursor: pointer; }
+.editor-top.bar .ed-save { justify-self: end; min-height: 44px; padding: 0 20px; border-radius: 14px; background: var(--terra); color: var(--on-color); font-weight: 600; }
+.sheet-inner.stack > label.field:not(:has(textarea)) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 1rem; font-weight: 500; }
+.sheet-inner.stack > label.field:not(:has(textarea)) > :is(input, select) { min-height: 50px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--card); padding: 0 16px; font-size: 1rem; }
+.field-block { display: grid; gap: 8px; font-weight: 500; }
+.sheet-stack { display: grid; gap: 10px; margin-top: 10px; }
+.sheet-stack .btn { width: 100%; min-height: 52px; justify-content: center; border-radius: 14px; font-size: 1.05rem; font-weight: 600; }
+.sheet-stack .btn.primary { background: var(--terra); color: var(--on-color); }
+.sheet-stack .btn.remove { background: var(--surface-3); color: var(--bad-ink); }
+.link-danger { appearance: none; border: 0; background: none; min-height: 44px; font: inherit; font-size: 1rem; color: var(--bad-ink); cursor: pointer; justify-self: center; }
+.sheet-inner.stack > .field + .field:not([hidden]) { margin-top: 0; border-top: 0; }
