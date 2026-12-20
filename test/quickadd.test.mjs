@@ -40,7 +40,7 @@ test('quick add: the add flow each bubble opens', () => {
   assert.ok(app.includes('id="g-new"'));
   assert.ok(app.includes("quickAddItems({ features: ROUTES.map(([r]) => r).filter((r) => r !== 'home')"), 'every feature, not just the Menu Bar');
   assert.ok(app.includes('if (f.page)'), 'a page bubble opens its page');
-  assert.ok(app.includes("${r === 'home' && !simple ? quickAddHtml() : ''}"), 'Home shows the speed dial (not in Simple view)');
+  assert.ok(app.includes("${(r === 'home' || r === 'more') && !simple ? quickAddHtml() : ''}"), 'Home and More show the Add panel (not in Simple view)');
   assert.ok(app.includes('qaSortRendered()'), 're-sorted by the rendered widths');
 });
 

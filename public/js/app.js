@@ -304,34 +304,45 @@ function renderAuth(tab = 'welcome', msg = '') {
     ${banner}
       ${tab === 'start' ? `
       <form id="setup" class="grid">
-        <label class="field">Family name <input type="text" name="family" value="The Family" required></label>
-        <div class="grid two">
-          <label class="field">Parent 1 <input type="text" name="p1" value="Esti" required></label>
-          <label class="field">Parent 2 <input type="text" name="p2" placeholder="Name" value=""></label>
+        <div class="setup-step grid" data-step="1">
+          <label class="field">Family name <input type="text" name="family" value="The Family" required></label>
+          <label class="field">Family passcode <input type="password" name="pass" minlength="6" autocomplete="new-password" required placeholder="At least 6 characters"></label>
+          <label class="field">ZIP code <input type="text" name="zip" inputmode="numeric" autocomplete="postal-code" maxlength="10" placeholder="Enter ZIP code"></label>
+          <div class="auth-switches">
+            <label class="auth-switch"><span><b>Kosher / Jewish features</b><small>Optional</small></span><input type="checkbox" class="switch" name="kosher"></label>
+          </div>
+          <button class="btn primary welcome-btn" type="button" data-auth="step2"><span>Create family</span>${icon('chevron', 20)}</button>
         </div>
-        <div class="field"><span>Kids</span><div class="kids-edit" id="kids">${kidRow('', '3½')}${kidRow('', '1½')}</div>
-          <button type="button" class="btn small" data-auth="addkid">+ Add a child</button></div>
-        <label class="field">Family passcode <input type="password" name="pass" minlength="6" autocomplete="new-password" required placeholder="At least 6 characters">
-          <span class="small muted">You both use this to sign in on your phones and tablets. Pick something only you two know.</span></label>
-        <div class="auth-switches">
-          <label class="auth-switch"><span><b>Kosher / Jewish features</b><small>Optional · meat, dairy and pareve, Shabbos times, Jewish holidays</small></span><input type="checkbox" class="switch" name="kosher"></label>
-          <label class="auth-switch"><span><b>Sync between our devices</b><small>Encrypted with your passcode</small></span><input type="checkbox" class="switch" name="cloud" checked></label>
-          <label class="auth-switch"><span><b>Starter meals, chores &amp; rewards</b><small>A few examples to begin with</small></span><input type="checkbox" class="switch" name="sample" checked></label>
+        <div class="setup-step grid" data-step="2" hidden>
+          <div class="grid two">
+            <label class="field">Parent 1 <input type="text" name="p1" value="Esti" required></label>
+            <label class="field">Parent 2 <input type="text" name="p2" placeholder="Name" value=""></label>
+          </div>
+          <div class="field"><span>Kids</span><div class="kids-edit" id="kids">${kidRow('', '3½')}${kidRow('', '1½')}</div>
+            <button type="button" class="btn small" data-auth="addkid">+ Add a child</button></div>
+          <div class="auth-switches">
+            <label class="auth-switch"><span><b>Sync between our devices</b><small>Encrypted with your passcode</small></span><input type="checkbox" class="switch" name="cloud" checked></label>
+            <label class="auth-switch"><span><b>Starter meals, chores &amp; rewards</b><small>A few examples to begin with</small></span><input type="checkbox" class="switch" name="sample" checked></label>
+          </div>
+          <button class="btn primary welcome-btn" type="submit">Create Home Base</button>
+          <p class="note">You both use the passcode to sign in on your phones and tablets. Sync stores your family's data <b>encrypted with your passcode</b> — the server only ever sees scrambled data, and nobody (including us) can read it without the passcode. Lose the passcode and the synced copy can't be recovered, so keep it somewhere safe.</p>
         </div>
-        <button class="btn primary welcome-btn" type="submit">Create Home Base</button>
-        <p class="note">Sync stores your family's data <b>encrypted with your passcode</b> — the server only ever sees scrambled data, and nobody (including us) can read it without the passcode. Lose the passcode and the synced copy can't be recovered, so keep it somewhere safe.</p>
       </form>` : `
       <form id="join" class="grid">
         <label class="field">Family passcode <input type="password" name="pass" autocomplete="current-password" required></label>
         <button class="btn primary welcome-btn" type="submit">Open our Home Base</button>
         <p class="small muted">Use the passcode you chose when you set up Home Base on the first device.</p>
       </form>`}
-    <button type="button" class="auth-back-link" data-auth="tab" data-v="welcome">Back</button>
+    <button type="button" class="auth-back-link" data-auth="back">Back</button>
   </main>`;
   app.onclick = (e) => {
     const b = e.target.closest('[data-auth]'); if (!b) return;
     const a = b.dataset.auth;
     if (a === 'tab') renderAuth(b.dataset.v);
+    // Setup is two short screens: the family first (board 21), then who is in it.
+    const step = (n) => { app.querySelectorAll('.setup-step').forEach((x) => { x.hidden = x.dataset.step !== String(n); }); app.querySelector('.auth-form h1').textContent = n === 2 ? 'Who’s in the family' : 'Set up our family'; app.querySelector('.auth-form .lead').textContent = n === 2 ? 'Add the grown-ups and children.' : 'A few quick details to get started.'; window.scrollTo(0, 0); };
+    if (a === 'step2') { const f = $('#setup'); const bad = [f.family, f.pass].find((i) => !i.checkValidity()); if (bad) { bad.reportValidity(); return; } step(2); }
+    if (a === 'back') { const s2 = app.querySelector('.setup-step[data-step="2"]'); if (s2 && !s2.hidden) step(1); else renderAuth('welcome'); }
     if (a === 'addkid') $('#kids').insertAdjacentHTML('beforeend', kidRow());
     if (a === 'rmkid') b.closest('.row').remove();
   };
@@ -345,6 +356,7 @@ function renderAuth(tab = 'welcome', msg = '') {
       const names = f.getAll('kid').map(String); const ages = f.getAll('kidage').map(String);
       const kidList = names.map((n, i) => ({ name: n.trim() || `Kid ${i + 1}`, age: ages[i] || '' }));
       const doc = seedDoc({ family: String(f.get('family')), parents: [String(f.get('p1')), String(f.get('p2'))].filter((x) => x.trim()), kids: kidList, sample: !!f.get('sample'), kosher: !!f.get('kosher') });
+      const zip = String(f.get('zip') || '').trim(); if (zip) doc.family.zip = zip;
       doc.familyId = uid();
       let s;
       if (f.get('cloud')) {
@@ -462,7 +474,7 @@ function viewMore() {
   const label = { chores: 'Chores & rewards', holidays: k0 ? 'Holidays & zmanim' : 'Holidays' };
   const description = { calendar: 'Events and reminders', meals: 'Plans, recipes and leftovers', lists: 'Groceries, to-dos and custom lists', chores: 'Routines, stars and rewards', money: 'Your connected budget', holidays: k0 ? 'Dates, preparations and times' : 'Dates and preparations', fun: 'Family activities', sitter: 'Tonight’s guide and sharing' };
   const ic = { ...ROUTE_ICON, lists: 'list', chores: 'broom', sitter: 'users' };
-  return `<div class="more-page">${hearth.groupedMore(ROUTES.map(([k]) => k)).map(([group, keys]) => `<section class="more-section"><h2>${esc(group)}</h2><div class="more-links">${keys.map((k) => `<a class="more-entry" href="#/${k}"><span class="more-icon">${icon(ic[k], 24)}</span><span><b>${esc(label[k] || routeInfo(k)[2])}</b><small>${esc(description[k] || '')}</small></span>${icon('chevron', 18)}</a>`).join('')}</div></section>`).join('')}<a class="more-entry more-settings" href="#/settings"><span class="more-icon">${icon('settings', 24)}</span><span><b>Settings</b><small>Family, location, connections and backups</small></span>${icon('chevron', 18)}</a><button type="button" class="more-entry more-settings" data-act="brain-dump"><span class="more-icon">${icon('sparkles', 24)}</span><span><b>Brain dump</b><small>Type or speak; organize it into your lists and calendar</small></span>${icon('chevron', 18)}</button></div>`;
+  return `<div class="more-page">${hearth.groupedMore(ROUTES.map(([k]) => k)).map(([group, keys]) => `<section class="more-section"><h2>${esc(group)}</h2><div class="more-links">${keys.map((k) => `<a class="more-entry" href="#/${k}"><span class="more-icon">${icon(ic[k], 24)}</span><span><b>${esc(label[k] || routeInfo(k)[2])}</b><small>${esc(description[k] || '')}</small></span>${icon('chevron', 18)}</a>`).join('')}</div></section>`).join('')}<a class="more-entry more-settings" href="#/settings"><span class="more-icon">${icon('settings', 24)}</span><span><b>Settings</b><small>Family, location, connections and backups</small></span>${icon('chevron', 18)}</a><button type="button" class="more-entry more-settings" data-act="quick-add"><span class="more-icon">${icon('plus', 24)}</span><span><b>Add to Home Base</b><small>An event, task, grocery item, to-do and more</small></span>${icon('chevron', 18)}</button><button type="button" class="more-entry more-settings" data-act="brain-dump"><span class="more-icon">${icon('sparkles', 24)}</span><span><b>Brain dump</b><small>Type or speak; organize it into your lists and calendar</small></span>${icon('chevron', 18)}</button></div>`;
 }
 // ---- Warm Hearth: Simple view (per device) and the folded "today's details" on Home.
 const HOME_MORE_KEY = 'homebase.homeMore.v1';
@@ -471,7 +483,7 @@ const setSimple = (v) => { try { v ? localStorage.setItem(hearth.SIMPLE_KEY, v) 
 const route = () => { const r = location.hash.replace(/^#\/?/, '').split('/')[0] || 'home'; return r === 'wall' ? 'home' : r; };
 let lastRoute = null;
 // Approved previews: every page opens with a serif title and one calm line; a list opens as its own page.
-const TAGLINES = { more: 'All your family tools, neatly organized.', calendar: 'Plan the week, together.', lists: 'Keep everything in one place.', chores: 'Small steps, a calmer home.', meals: 'Simple meals for your week.', money: 'A clear view of your month.', holidays: 'Prepare with ease, celebrate with calm.', fun: 'Find your next day out.', sitter: 'Everything the sitter needs tonight.', settings: 'Make Home Base work for your family.' };
+const TAGLINES = { more: 'All your family tools, neatly organized.', calendar: 'Plan the week, together.', lists: 'Keep everything in one place.', chores: 'Small steps, a calmer home.', meals: 'Simple meals for your week.', money: 'A clearer picture for your home.', holidays: 'Prepare with ease, celebrate with calm.', fun: 'Find your next day out.', sitter: 'Everything the sitter needs tonight.', settings: 'Make Home Base work for your family.' };
 const LIST_TAGS = { grocery: 'Plan your next trip with ease.', walmart: 'Pickup and delivery, one item at a time.', todos: 'A calmer home, one step at a time.' };
 const listName = (l) => (l === 'Grocery' ? 'Groceries' : l);
 function pageIntro(r, titles, sub) {
@@ -489,7 +501,7 @@ function rerender() {
   // Keep anything typed but not yet saved (a sync from another device re-draws the screen).
   const typed = [...app.querySelectorAll('main input[type=text], main input[type=search], main input[type=number], main textarea')]
     .filter((i) => i.value !== i.defaultValue && (i.id || i.name)).map((i) => [i.id ? '#' + CSS.escape(i.id) : `${i.form?.dataset.form ? `form[data-form="${i.form.dataset.form}"] ` : ''}[name="${i.name}"]`, i.value]);
-  const titles = { more: 'More', home: 'Home Base', calendar: 'Calendar', lists: 'Lists', chores: ({ routines: 'Routines', rewards: 'Rewards' })[ui.taskSection] || 'Chores', meals: 'Meals', money: 'Money', holidays: 'Holidays', fun: 'Fun', sitter: 'Babysitter', settings: 'Settings' };
+  const titles = { more: 'More', home: 'Home Base', calendar: 'Calendar', lists: 'Lists', chores: ({ routines: 'Routines', rewards: 'Rewards' })[ui.taskSection] || 'Chores', meals: 'Meals', money: 'Money overview', holidays: 'Holidays', fun: 'Fun', sitter: 'Babysitter', settings: 'Settings' };
   setJewishNames(kosher());
   const sub = (() => { try { return pageSub(r); } catch { return ''; } })();   // Clean UI: every page has a one-line subtitle
   const simple = r === 'home' && !!simpleWho();   // Simple view: Home only, no Menu Bar or add buttons
@@ -509,10 +521,10 @@ function rerender() {
     </div>
   </div>
 
-  ${fab && !['calendar', 'chores'].includes(r) ? `<button class="fab" data-act="new-${fab}" aria-label="Add ${fab}">${icon('plus', 28)}</button>` : ''}${r === 'home' && !simple ? quickAddHtml() : ''}`;
+  ${fab && !['calendar', 'chores'].includes(r) ? `<button class="fab" data-act="new-${fab}" aria-label="Add ${fab}">${icon('plus', 28)}</button>` : ''}${(r === 'home' || r === 'more') && !simple ? quickAddHtml() : ''}`;
   for (const [sel, v] of typed) { const el = app.querySelector(sel); if (el && el.value === el.defaultValue) el.value = v; }
   updateSync();
-  if (r === 'home' && ui.quickAdd) qaSortRendered();
+  if ((r === 'home' || r === 'more') && ui.quickAdd) qaSortRendered();
   if (barX) { const b = app.querySelector('.fun-bar'); if (b) b.scrollLeft = barX; }
   if (r === 'lists') { const lt = app.querySelector('.list-tabs'); const on = lt?.querySelector('[aria-pressed="true"]'); if (lt && on && lt.scrollWidth > lt.clientWidth) { const l = on.offsetLeft - lt.offsetLeft; if (l < lt.scrollLeft || l + on.offsetWidth > lt.scrollLeft + lt.clientWidth) lt.scrollLeft = Math.max(0, l - 24); } listTabsFade(lt); }
   if (focusId) { const el = document.getElementById(focusId); if (el) el.focus(); }
@@ -524,6 +536,8 @@ function listTabsFade(lt) {
   lt.classList.toggle('fade-l', max > 1 && lt.scrollLeft > 2); lt.classList.toggle('fade-r', max > 1 && lt.scrollLeft < max - 2);
 }
 document.addEventListener('scroll', (e) => { if (e.target?.classList?.contains('list-tabs')) listTabsFade(e.target); }, true);
+// "My budgets" stays open while the screen re-draws (for example after a budget is saved).
+document.addEventListener('toggle', (e) => { if (e.target?.classList?.contains('money-budgets')) ui.budgetsOpen = e.target.open; }, true);
 function updateSync() {
   const el = $('#sync'); if (!el || !store) return;
   const cloud = store.adapter.kind === 'cloud';
@@ -757,12 +771,12 @@ function viewHomeCrisp() {
   const people = `<div class="home-people" role="group" aria-label="Today for">${[FAMILY, ...members()].map((m) => `<button type="button" data-act="home-who" data-v="${esc(m.id)}" aria-pressed="${person === m.id}"><span class="person-initial" aria-hidden="true">${esc(initials(m.name))}</span><span>${esc(m.name)}</span></button>`).join('')}</div>`;
   const dueTasks = rows.filter((x) => !x.done && choreview.cleanTime(x.c.time)).map((x) => { return { min: toMinS(choreview.cleanTime(x.c.time)), html: tRow(fmtTime(choreview.cleanTime(x.c.time)), 'var(--terra)', esc(x.c.title), `href="#/chores" title="${esc(x.k.name)}"`, 'a') }; });
   const dayRows = [...ahead.map((e) => ({ min: e.allDay ? -1 : toMinS(e.start), html: evRow(e, t) })), ...dueTasks].sort((a, b) => a.min - b.min);
-  const todayCard = `<section class="x-card hearth-today"><header class="x-head"><h2>${icon('leaf', 22)} Today</h2></header><div class="x-body">${dayRows.length ? dayRows.slice(0, 4).map((x) => x.html).join('') + (dayRows.length > 4 ? `<a class="x-link x-more" href="#/calendar">+${dayRows.length - 4} more →</a>` : '') : upRows}</div></section>`;
   const open = localStorage.getItem(HOME_MORE_KEY) === '1';
-  return `<div class="x-wrap wh-home"><div class="home-welcome">${people}<section class="wh-hello"><h1>${greeting()}${me() ? ', ' + esc(me().name) : ''}.</h1><p>A little clarity for your family.</p><span class="home-date">${esc(fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' }))}</span></section></div>
+  const todayCard = `<section class="x-card hearth-today"><header class="x-head"><h2>${icon('leaf', 22)} Today</h2><button type="button" class="see-all" data-act="home-more" aria-expanded="${open}">${open ? 'Show less' : 'See all'} ${icon('chevron', 16)}</button></header><div class="x-body">${dayRows.length ? dayRows.slice(0, 4).map((x) => x.html).join('') + (dayRows.length > 4 ? `<a class="x-link x-more" href="#/calendar">+${dayRows.length - 4} more →</a>` : '') : upRows}</div></section>`;
+  return `<div class="x-wrap wh-home"><div class="home-welcome">${people}<section class="wh-hello"><h1>${greeting()},</h1><p>A little clarity for your family.</p><span class="home-date">${esc(fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' }))}</span></section></div>
     ${alert ? `<div class="x-alert" role="status">${esc(alert)}</div>` : ''}${todayCard}
     <nav class="wh-tiles" aria-label="Daily essentials">${tiles}</nav>
-    <div class="home-secondary"><button type="button" class="wh-simple-link" data-act="quick-add" aria-label="${ui.quickAdd ? 'Close add menu' : 'Add'}" aria-expanded="${!!ui.quickAdd}">${icon('plus', 16)} Add</button><button type="button" class="wh-simple-link" data-act="simple-on">Simple view</button><button type="button" class="wh-simple-link" data-act="home-more" aria-expanded="${open}">${open ? 'Hide today’s details' : 'Today’s details'}</button></div>
+    <div class="home-secondary"><button type="button" class="wh-simple-link" data-act="simple-on">Simple view</button></div>
     ${open ? `<div class="wh-rest">${cards.filter((_, i) => i !== nTop - 1).join('')}${hcPlanCard()}${leftoversCard(true)}${datesCard()}</div>` : ''}</div>`;
 }
 // Simple view (Warm Hearth): for kids and anyone who wants less on screen. One person, a few very large cards:
@@ -914,23 +928,30 @@ function tasksBento(ks, shown, all, sel, t) {
   const nDone = all.filter((r) => r.done).length; const pct = all.length ? Math.round((nDone / all.length) * 100) : 0;
   const pills = whoRow('Whose tasks', 'chore-kid', 'v', [{ id: '', name: 'Everyone' }, ...ks], (m) => sel === m.id);
   const hero = `<section class="today-progress"><span class="tp-ic" aria-hidden="true">${icon('leaf', 28)}</span><div><h2>Today</h2><p>${nDone} of ${all.length} done</p>${xBar(pct)}</div></section>`;
-  const view = ui.taskSection === 'done' ? 'done' : ui.taskView || 'person';
-  const seg = xSeg('task-section', ui.taskSection || 'tasks', [['tasks', 'Tasks'], ['routines', 'Routines'], ['rewards', 'Rewards'], ['done', 'Done']], 'Chores view');
-  const grouping = ui.taskSection === 'rewards' || ui.taskSection === 'done' ? '' : `<div class="task-grouping">${xSeg('task-view', view, [['person', 'By person'], ['schedule', 'By schedule']], 'Group tasks')}</div>`;
-  const sorted = (rows) => { rows = hearth.taskRows(rows, ui.taskSection || 'tasks', (c) => choreview.stepsOf(c).length > 0); const { timed, anytime } = choreview.splitDay(rows); return [...timed, ...anytime]; };
-  let cards = '';
-  if (view === 'person') {
-    cards = shown.map((k) => { const rows = sorted(all.filter((r) => r.k.id === k.id && !r.done)); const doneN = all.filter((r) => r.k.id === k.id && r.done).length;
-      return xCard(k.name, rows.map((r) => xTaskRow(r, t, false)).join('') || `<p class="x-empty">${doneN ? 'All done for today 🎉' : 'No tasks today.'}</p>`, { right: xBadge(`${rows.length} open`, rows.length ? 'rose' : 'good') }); }).join('');
-  } else if (view === 'schedule') {
-    const open = all.filter((r) => !r.done); const tm = (r) => choreview.cleanTime(r.c.time);
-    const groups = [['Morning', (r) => tm(r) && tm(r) < '12:00'], ['Afternoon', (r) => tm(r) >= '12:00' && tm(r) < '17:00'], ['Evening', (r) => tm(r) >= '17:00'], ['Anytime today', (r) => !tm(r)]];
-    cards = groups.map(([l, f]) => { const rows = sorted(open.filter(f)); return rows.length ? xCard(l, rows.map((r) => xTaskRow(r, t, !sel)).join(''), { right: xBadge(`${rows.length} open`) }) : ''; }).join('') || xCard('Open', '<p class="x-empty">Nothing left today 🎉</p>');
+  const sec = ['routines', 'done'].includes(ui.taskSection) ? ui.taskSection : 'tasks';
+  const seg = xSeg('task-section', sec, [['tasks', 'Tasks'], ['routines', 'Routines'], ['done', 'Done']], 'Chores view');
+  const byTime = (rows) => { const { timed, anytime } = choreview.splitDay(rows); return [...timed, ...anytime]; };
+  const many = !sel && shown.length > 1;
+  const view = ui.taskView === 'schedule' ? 'schedule' : 'person';
+  const order = (rows) => (many && view === 'person' ? shown.flatMap((k) => byTime(rows.filter((r) => r.k.id === k.id))) : byTime(rows));
+  // The board's plain list: grouping is one small choice above it instead of a second row of tabs.
+  const sort = many && sec === 'tasks' ? `<div class="task-sort"><button type="button" data-act="task-view" data-v="${view === 'person' ? 'schedule' : 'person'}" aria-label="Sorted ${view === 'person' ? 'by person' : 'by time'}. Change">${view === 'person' ? 'By person' : 'By time'} ${icon('chevron', 14)}</button></div>` : '';
+  let list = '';
+  if (sec === 'tasks') {
+    const rows = order(all.filter((r) => !r.done));
+    list = `<section class="x-card task-list">${rows.map((r) => xTaskRow(r, t, many)).join('') || `<p class="x-empty">${nDone ? 'All done for today 🎉' : 'No tasks today.'}</p>`}</section>`;
+  } else if (sec === 'routines') {
+    const ds = doneSteps(t); const rows = order(all.filter((r) => choreview.stepsOf(r.c).length > 0));
+    list = rows.map(({ c, k, done }) => { const st = choreview.stepsOf(c); const isOn = (i) => done || ds.has(`${c.id}#${i}`); const n = st.filter((_, i) => isOn(i)).length; const emo = choreview.choreEmoji(c);
+      return `<section class="x-card routine-card"><button type="button" class="routine-head" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}"><span class="routine-ic" aria-hidden="true">${emo ? esc(emo) : icon('leaf', 26)}</span><span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${n} of ${st.length} completed${many ? ' · ' + esc(k.name) : ''}</span></span>${icon('chevron', 18)}</button>
+        ${st.map((x, i) => `<div class="x-row routine-step ${isOn(i) ? 'done' : ''}">${xCheck(`data-act="routine-step" data-id="${esc(c.id)}" data-step="${i}"${done ? ' disabled' : ''}`, isOn(i), `${x.title}${isOn(i) ? ', done' : ''}`)}<span class="x-main"><span class="x-t">${x.emoji ? esc(x.emoji) + ' ' : ''}${esc(x.title)}</span></span></div>`).join('')}
+        <button type="button" class="routine-all" data-act="toggle-chore" data-id="${esc(c.id)}" data-day="${t}">${done ? 'Undo routine' : 'Mark whole routine done'}</button></section>`; }).join('')
+      || '<section class="x-card task-list"><p class="x-empty">No routines today. A routine is a task with steps.</p></section>';
   } else {
-    const rows = sorted(all.filter((r) => r.done));
-    cards = xCard('Done Today', rows.map((r) => xTaskRow(r, t, !sel)).join('') || '<p class="x-empty">Nothing checked off yet today.</p>', { right: xBadge(`${rows.length} of ${all.length}`, 'good') });
+    const rows = byTime(all.filter((r) => r.done));
+    list = `<section class="x-card task-list">${rows.map((r) => xTaskRow(r, t, many)).join('') || '<p class="x-empty">Nothing checked off yet today.</p>'}</section>`;
   }
-  return `${pills}${ui.taskSection === 'rewards' ? seg : hero + seg + grouping + cards}`;
+  return `${pills}${hero}${seg}${sort}${list}`;
 }
 function viewChores() {
   const t = today();
@@ -944,11 +965,16 @@ function viewChores() {
   const others = shown.map((k) => choresNotToday(k.id, t)).join('');
   const isRw = ui.taskSection === 'rewards';
   const kidLinks = `<div class="kid-links">${(sel ? shown : ks).map((k) => `<button type="button" class="kid-mode-link" data-act="kid-mode" data-v="${esc(k.id)}">${sel ? 'Open Kid mode' : `Kid mode · ${esc(k.name)}`}</button>`).join('')}</div>`;
-  const starTiles = `<div class="star-tiles">${shown.map((k) => `<div class="star-tile"><span class="person-initial" aria-hidden="true">${esc(initials(k.name))}</span><b>${esc(k.name)}</b><span>${icon('star', 20)} ${starsOf(k.id)} star${starsOf(k.id) === 1 ? '' : 's'}</span></div>`).join('')}</div>`;
-  return `<div class="x-wrap">${tasksBento(ks, shown, all, sel, t)}
-    ${isRw ? starTiles + rewardsCard(shown, rewards) : `<button type="button" class="btn primary page-action" data-act="new-chore">${icon('plus', 20)} Add task</button>${kidLinks}
+  if (isRw) {
+    // Board 12: a star tile per child (tap one to see only theirs), then one card per reward.
+    const starTiles = `<div class="star-tiles" role="group" aria-label="Whose rewards">${ks.map((k) => `<button type="button" class="star-tile" data-act="chore-kid" data-v="${sel === k.id ? '' : esc(k.id)}" aria-pressed="${sel === k.id}"><span class="person-initial" aria-hidden="true">${esc(initials(k.name))}</span><b>${esc(k.name)}</b><span>${icon('star', 20)} ${starsOf(k.id)} star${starsOf(k.id) === 1 ? '' : 's'}</span></button>`).join('')}</div>`;
+    return `<div class="x-wrap pg-rewards">${starTiles}${rewardsCard(shown, rewards)}<a class="section-link" href="#/chores" data-act="task-section" data-v="tasks">${icon('broom', 20)} Chores and routines ${icon('chevron', 18)}</a></div>`;
+  }
+  const routines = ui.taskSection === 'routines';
+  return `<div class="x-wrap pg-chores">${tasksBento(ks, shown, all, sel, t)}
+    ${ui.taskSection === 'done' ? '' : `<button type="button" class="btn primary page-action" data-act="new-chore">${icon('plus', 20)} ${routines ? 'Add routine' : 'Add task'}</button>`}${kidLinks}
     ${others ? `<section class="card ch-list"><div class="ch-other" style="margin:0">${others}</div></section>` : ''}
-    <a class="section-link" href="#/chores" data-act="task-section" data-v="rewards">${icon('star', 20)} See rewards and stars ${icon('chevron', 18)}</a>`}</div>`;
+    <a class="section-link" href="#/chores" data-act="task-section" data-v="rewards">${icon('star', 20)} See rewards and stars ${icon('chevron', 18)}</a></div>`;
 }
 // Kid mode: full screen, one step at a time, big picture, "I did it!".
 function viewKidMode(k, t) {
@@ -983,18 +1009,19 @@ function rewardsCard(ks, rewards) {
   // Pick B (Esti, Nov 8): an initial bubble per kid the reward is for, with a ring that fills as stars are earned.
   const row = (r) => {
     const forKids = choreview.rewardKids(r, ks.map((k) => k.id)).map((id) => ks.find((k) => k.id === id));
-    return `<li class="ch-row rw-row">
-      <button type="button" class="ch-main" data-act="edit-reward" data-id="${r.id}" aria-label="Edit ${esc(r.title)}">${r.emoji ? `<span class="ch-emo">${esc(r.emoji)}</span>` : ''}<span class="rw-tt"><span class="ch-name">${esc(r.title)}</span><span class="rw-cost">⭐ ${r.cost} star${r.cost === 1 ? '' : 's'}</span></span></button>
-      <span class="rw-kids">${forKids.map((k) => { const have = starsOf(k.id); const pct = choreview.ringPct(have, r.cost); const ok = pct >= 100; return `<button type="button" class="rw-ring ${ok ? 'full' : ''}" data-act="redeem" data-id="${r.id}" data-kid="${k.id}" style="--c:${k.color};--p:${pct}" aria-label="${ok ? `${esc(k.name)} can get ${esc(r.title)}` : `${esc(k.name)} needs ${r.cost - have} more stars`}"><span>${esc(initials(k.name))}</span></button>`; }).join('')}</span>
-    </li>`;
+    const one = forKids.length === 1;
+    return `<section class="x-card reward-card">
+      <button type="button" class="reward-main" data-act="edit-reward" data-id="${r.id}" aria-label="Edit ${esc(r.title)}"><span class="reward-ic" aria-hidden="true">${r.emoji ? esc(r.emoji) : icon('star', 26)}</span><span class="x-main"><span class="x-t">${esc(r.title)}</span><span class="x-s">${r.cost} star${r.cost === 1 ? '' : 's'}</span></span></button>
+      <div class="reward-kids">${forKids.map((k) => { const have = starsOf(k.id); const pct = choreview.ringPct(have, r.cost); const ok = pct >= 100;
+        return ok ? `<button type="button" class="reward-redeem" data-act="redeem" data-id="${r.id}" data-kid="${k.id}" aria-label="${esc(k.name)} can get ${esc(r.title)}">${one ? 'Redeem' : `Redeem · ${esc(k.name)}`}</button>`
+          : `<button type="button" class="reward-progress" data-act="redeem" data-id="${r.id}" data-kid="${k.id}" aria-label="${esc(k.name)} needs ${r.cost - have} more stars"><span>${one ? '' : esc(k.name) + ' · '}${r.cost - have} more star${r.cost - have === 1 ? '' : 's'} to go</span>${xBar(pct)}</button>`; }).join('')}</div>
+    </section>`;
   };
   const red = (s) => { const k = member(s.kidId); return `<li class="ch-row done" style="--who:${k?.color || 'var(--muted)'}"><span class="rw-tt" style="flex:1;min-width:0"><span class="ch-name">${esc(s.note || 'Reward')}</span><span class="rw-cost">${esc(k?.name || '')} · ${-s.stars} stars · ${esc(fmtDate(s.date, { month: 'short', day: 'numeric' }))}</span></span><button type="button" class="rw-undo" data-act="undo-redeem" data-id="${s.id}" title="Give the stars back">Undo</button></li>`; };
-  return `<section class="card ch-list rw-list" style="margin-top:14px">
-    ${rewards.length ? `<ul class="g-items">${rewards.map(row).join('')}</ul>` : '<p class="empty">Add a reward the kids can save stars for.</p>'}
-    ${log.length ? `<div class="g-done"><button type="button" class="g-done-toggle" data-act="redeemed-open" aria-expanded="${open}"><span>Redeemed (${log.length})</span><span class="g-chev ${open ? 'up' : ''}" aria-hidden="true">${icon('chevron', 18)}</span></button>
-      ${open ? `<ul class="g-items">${log.map(red).join('')}</ul>` : ''}</div>` : ''}
-    <button type="button" class="ch-add" data-act="new-reward">${icon('plus', 20)}<span>Add a reward</span></button>
-  </section>`;
+  return `${rewards.length ? rewards.map(row).join('') : '<section class="x-card task-list"><p class="x-empty">Add a reward the kids can save stars for.</p></section>'}
+    <button type="button" class="btn primary page-action" data-act="new-reward">${icon('plus', 20)} Add reward</button>
+    ${log.length ? `<section class="x-card redeemed-card"><button type="button" class="g-done-toggle" data-act="redeemed-open" aria-expanded="${open}">${icon('clock', 20)}<span>Redeemed history (${log.length})</span><span class="g-chev ${open ? 'up' : ''}" aria-hidden="true">${icon('chevron', 18)}</span></button>
+      ${open ? `<ul class="g-items">${log.map(red).join('')}</ul>` : ''}</section>` : ''}`;
 }
 function choresNotToday(kidId, t) {
   const others = store.list('chores').filter((c) => c.kidId === kidId && !x15.choreOn(c, t));
@@ -1187,7 +1214,7 @@ function calDayCard(day, occ, jl, title) {
   const rows = [...js.map((j) => tRow(j.time || '', 'var(--shabbos)', esc(jLabel(j, false)), '', 'div')),
     ...evs.map((o) => tRow(o.allDay ? 'All day' : fmtTime(o.start), evColor(o), esc(o.title) + (o.recur && o.recur.freq !== 'none' ? ' <span class="rep" title="Repeats">↻</span>' : ''), `data-act="edit-event" data-id="${esc(o.id)}" data-on="${esc(o.on)}" title="${esc(whoNames(o))}"`))];
   return xCard(title, (rows.join('') || '<p class="x-empty">Free. Nothing planned.</p>') + `<button type="button" class="x-link x-more" data-act="new-event" data-day="${day}">+ Add to ${esc(fmtDate(day, { weekday: 'long' }))}</button>`,
-    { right: evs.length ? xBadge(`${evs.length} event${evs.length === 1 ? '' : 's'}`) : '', cls: 'day-card' });
+    { cls: 'day-card' });
 }
 function viewCalendarBento() {
   if (!['day', 'week', 'month', 'agenda'].includes(ui.calView)) ui.calView = 'month';
@@ -1200,7 +1227,7 @@ function viewCalendarBento() {
   const title = ui.calView === 'month' ? `${MONTHS[d.getMonth()]} ${d.getFullYear()}` : ui.calView === 'week' ? `${fmtDate(from, { month: 'short', day: 'numeric' })} – ${fmtDate(to, { month: 'short', day: 'numeric' })}` : ui.calView === 'agenda' ? `${fmtDate(from, { month: 'short', day: 'numeric' })} – ${fmtDate(to, { month: 'short', day: 'numeric' })}` : fmtDate(sel);
   const nav = `<div class="x-cal-nav"><button class="icon-btn" data-act="cal-move" data-v="-1" aria-label="Previous">‹</button><span class="title">${esc(title)}</span><button class="btn small" data-act="cal-today">Today</button><button class="icon-btn" data-act="cal-move" data-v="1" aria-label="Next">›</button></div>`;
   const seg = xSeg('cal-view', ui.calView === 'day' ? 'agenda' : ui.calView, [['month', 'Month'], ['week', 'Week'], ['agenda', 'Agenda']], 'Calendar view');
-  let body = '';
+  let body = ''; let after = '';
   if (ui.calView === 'month') {
     const month = d.getMonth();
     const weeks = [...Array(6)].map((_, w) => addDays(from, w * 7)).filter((ws, w) => w < 5 || parse(ws).getMonth() === month);
@@ -1211,17 +1238,9 @@ function viewCalendarBento() {
       const cls = [parse(day).getMonth() !== month ? 'other' : '', day === t ? 'today' : '', day === sel ? 'sel' : '', kosher() && (dow(day) === 6 || holy(day)) ? 'shab' : ''].join(' ');
       return `<button type="button" class="x-day ${cls}" data-act="cal-pick" data-day="${day}" aria-pressed="${day === sel}" aria-label="${esc(fmtDate(day))}: ${evs.length} event${evs.length === 1 ? '' : 's'}${jd ? ', Jewish holiday' : ''}"><span>${parse(day).getDate()}</span><span class="x-dots">${dots}${jd && !dots ? '<i style="--c:var(--shabbos)"></i>' : ''}</span></button>`;
     }).join('');
-    const grid = `<section class="x-card"><div class="x-grid" role="grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<div class="dh" aria-hidden="true">${x}</div>`).join('')}${cells}</div></section>`;
-    const next = addDays(sel, 1);
-    const selJ = jewishOn(jl, sel); const nxt = calDayItems(next, occ, jl); const cur = calDayItems(sel, occ, jl);
-    const par = selJ.find((j) => j.category === 'parashat'); const hl = selJ.find((j) => j.category === 'holiday');
-    const zt = selJ.find((j) => j.category === 'havdalah') || selJ.find((j) => j.category === 'candles');
-    const selVal = hl ? esc(hl.title) : par ? esc(par.title.replace(/^Parashat\s+/, 'Parshas ')) : `${cur.evs.length} event${cur.evs.length === 1 ? '' : 's'}`;
-    const selSub = zt ? esc(jLabel(zt).replace(/^\S+\s/, '')) : (hl || par) ? `${cur.evs.length} event${cur.evs.length === 1 ? '' : 's'}` : esc(fmtDate(sel, { weekday: 'long' }));
-    const firstNext = nxt.evs.find((o) => !o.allDay);
-    const tiles = `<div class="x-tiles">${xTile({ label: `Selected · ${fmtDate(sel, { month: 'short', day: 'numeric' })}`, value: selVal, sub: selSub, tag: 'div' })}
-      ${xTile({ label: next === addDays(t, 1) ? 'Tomorrow' : fmtDate(next, { weekday: 'long' }), value: `${nxt.evs.length} event${nxt.evs.length === 1 ? '' : 's'}`, sub: firstNext ? `Starts ${esc(fmtTime(firstNext.start))}` : nxt.js.length ? esc(jLabel(nxt.js[0])) : 'Free', attrs: `data-act="cal-pick" data-day="${next}"` })}</div>`;
-    body = calDayCard(sel, occ, jl, fmtDate(sel, { weekday: 'long', month: 'long', day: 'numeric' })) + `<details class="calendar-month" open><summary>Month at a glance</summary>${grid}</details>` + tiles;
+    const grid = `<section class="x-card cal-month-card">${nav}<div class="x-grid" role="grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<div class="dh" aria-hidden="true">${x}</div>`).join('')}${cells}</div></section>`;
+    body = calDayCard(sel, occ, jl, fmtDate(sel, { weekday: 'long', month: 'long', day: 'numeric' }));
+    after = grid;
   } else if (ui.calView === 'week') {
     body = viewCalendar({ bodyOnly: true });
   } else {
@@ -1230,7 +1249,7 @@ function viewCalendarBento() {
       return calDayCard(day, occ, jl, `${day === t ? 'Today · ' : ''}${fmtDate(day, { weekday: 'long', month: 'short', day: 'numeric' })}`); }).join('') || '<p class="x-empty">Nothing in the next two weeks.</p>';
   }
   const strip = `<div class="calendar-strip" role="group" aria-label="Choose day">${Array.from({length:7}, (_, i) => addDays(startOfWeek(sel), i)).map((day) => `<button type="button" data-act="cal-pick" data-day="${day}" aria-pressed="${day === sel}" aria-label="${esc(fmtDate(day))}"><small>${esc(fmtDate(day, {weekday:'short'}))}</small><b>${parse(day).getDate()}</b></button>`).join('')}</div>`;
-  return `<div class="x-wrap pg-cal">${calPeoplePills()}${seg}${nav}${strip}${body}<button type="button" class="btn primary page-action" data-act="new-event" data-day="${sel}">${icon('plus', 20)} Add event</button></div>`;
+  return `<div class="x-wrap pg-cal">${calPeoplePills()}${seg}${ui.calView === 'month' ? strip : nav}${body}<button type="button" class="btn primary page-action" data-act="new-event" data-day="${sel}">${icon('plus', 20)} Add event</button>${after}</div>`;
 }
 function viewCalendar(o = {}) {
   if (!o.bodyOnly) return viewCalendarBento();   // Clean UI: Option 2 (Compact Grid + Split)
@@ -2033,7 +2052,7 @@ function moneyActivity(snap, prov, csv) {
 function viewMoney() {
   const snap = ui.money;
   const mt = ui.moneyTab || 'categories';
-  const moneyTabs = xSeg('money-tab', mt, [['categories', 'Categories'], ['activity', 'Activity'], ['accounts', 'Accounts'], ['budgets', 'My budgets']], 'Money view');
+  const moneyTabs = xSeg('money-tab', mt === 'budgets' ? 'categories' : mt, [['categories', 'Categories'], ['activity', 'Activity'], ['accounts', 'Accounts']], 'Money view');
   const prov = activeBudget(); const demo = prov === 'demo';
   const pInfo = ba.providerOf(prov); const csv = pInfo?.how === 'csv';
   const wait = prov === 'ynab' ? ynab.nextRefreshIn() : ba.nextRefreshIn(prov);
@@ -2049,26 +2068,25 @@ function viewMoney() {
   return `${head}${ui.moneyErr ? `<div class="banner" role="alert">⚠︎ ${esc(ui.moneyErr)} Showing the last saved numbers.</div>` : ''}
   ${moneyKpis(snap)}
   ${moneyTabs}<div ${mt === 'activity' ? '' : 'hidden'}>${moneyActivity(snap, prov, csv)}</div>
+  <div class="money-sections" style="margin-top:2px;align-items:start">
+    <section class="x-card money-cats" ${mt === 'categories' || mt === 'budgets' ? '' : 'hidden'} aria-label="Categories">
+      ${snap.groups.map((g) => `<h3 class="money-group">${esc(g.name)}</h3>${g.categories.map((c) => {
+        const lvl = c.available < 0 ? 'over' : (c.budgeted > 0 && c.available > 0 && c.available < c.budgeted * 0.15 ? 'low' : '');
+        if (!c.budgeted) return `<div class="x-row cat-row"><span class="x-main"><span class="x-t">${esc(c.name)}</span><span class="x-s">Spent this month</span></span><span class="x-end avail" title="Spent">${money(-c.activity)}</span></div>`;
+        return `<div class="x-row cat-row"><span class="x-main"><span class="x-t">${esc(c.name)}</span><span class="x-s">${money(c.budgeted)} budget · ${money(-c.activity)} spent</span></span><span class="x-end avail ${lvl}" title="Available">${c.available < 0 ? `${money(-c.available)} over` : `${money(c.available)} left`}</span></div>`;
+      }).join('')}`).join('')}
+    </section>
+    <div class="grid" ${mt === 'accounts' ? '' : 'hidden'}>
+      <section class="card"><h2><span class="h-ic">${icon('bank', 20)}</span>Accounts<a class="see-all money-manage" href="#/settings" data-act="go-budget-apps">Manage connections</a></h2>${snap.accounts.map((a) => `<div class="txn"><span class="t"><b>${esc(a.name)}</b><span>${esc(a.type)}</span></span><span class="amt ${a.balance < 0 ? 'neg' : ''}">${money(a.balance)}</span></div>`).join('') || '<p class="empty">No accounts.</p>'}</section>
+    </div>
+  </div>
+  ${demo ? `<button type="button" class="btn primary page-action money-add" data-act="new-spend">${icon('plus', 20)} Add spending</button>` : ''}
   <details class="money-alerts"><summary>Assigned funds & alerts${low.length ? ` · ${low.length}` : ''}</summary>
   <p class="x-s" style="margin:-4px 2px 12px">${esc(L.ready)} · ${esc(monthName)}: <b class="${snap.readyToAssign < 0 ? 'amt neg' : ''}">${money(snap.readyToAssign)}</b> · ${esc(L.assigned)}: <b>${money(snap.budgeted)}</b></p>
   ${low.length ? `<section class="card" style="margin-top:14px"><h2><span class="h-ic">${icon('bell', 20)}</span>Heads up</h2><div class="grid" style="gap:6px">${low.map((c) => `<div class="alert ${c.level}"><span>${c.level === 'over' ? '🔴' : '🟠'}</span><span style="flex:1"><b>${esc(c.name)}</b> <span class="small muted">${esc(c.group)} · ${c.level === 'over' ? 'overspent' : 'under 15% left'}</span></span><span class="amt ${c.available < 0 ? 'neg' : ''}">${money(c.available)}</span></div>`).join('')}</div></section>` : ''}
   </details>
-  <div class="money-sections" style="margin-top:2px;align-items:start">
-    <section class="card" ${mt === 'categories' ? '' : 'hidden'}><h2><span class="h-ic">${icon('chart', 20)}</span>Categories</h2>
-      <div class="row small muted" style="justify-content:flex-end">Available</div>
-      ${snap.groups.map((g) => `<h3 style="margin:14px 0 2px;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)">${esc(g.name)}</h3>${g.categories.map((c) => {
-        const used = c.budgeted > 0 ? Math.min(100, Math.max(0, (-c.activity / c.budgeted) * 100)) : (c.activity < 0 ? 100 : 0);
-        const lvl = c.available < 0 ? 'over' : (c.budgeted > 0 && c.available > 0 && c.available < c.budgeted * 0.15 ? 'low' : '');
-        if (!c.budgeted) return `<div class="cat"><div class="top"><b>${esc(c.name)}</b><span class="avail" title="Spent">${money(-c.activity)}</span></div><div class="small muted">Spent this month</div></div>`;
-        return `<div class="cat"><div class="top"><b>${esc(c.name)}</b><span class="avail ${lvl}" title="Available">${money(c.available)}</span></div><div class="bar-track"><div class="bar-fill ${lvl}" style="width:${used.toFixed(0)}%"></div></div><div class="small muted">Assigned <span class="amt" style="font-weight:600">${money(c.budgeted)}</span> · Spent <span class="amt" style="font-weight:600">${money(-c.activity)}</span></div></div>`;
-      }).join('')}`).join('')}
-    </section>
-    <div class="grid" ${mt === 'accounts' ? '' : 'hidden'}>
-      <section class="card"><h2><span class="h-ic">${icon('bank', 20)}</span>Accounts</h2>${snap.accounts.map((a) => `<div class="txn"><span class="t"><b>${esc(a.name)}</b><span>${esc(a.type)}</span></span><span class="amt ${a.balance < 0 ? 'neg' : ''}">${money(a.balance)}</span></div>`).join('') || '<p class="empty">No accounts.</p>'}</section>
-    </div>
-  </div>
-  ${demo ? `<button type="button" class="btn primary page-action money-add" data-act="new-spend">${icon('plus', 20)} Add spending</button>` : ''}
-  <div ${mt === 'budgets' ? '' : 'hidden'}>${budgetsCard()}</div><a class="section-link" href="#/settings" data-act="go-budget-apps">${icon('wallet', 20)} Manage connections ${icon('chevron', 18)}</a>`;
+  <details class="money-alerts money-budgets" ${mt === 'budgets' || ui.budgetsOpen ? 'open' : ''}><summary>My budgets</summary>${budgetsCard()}</details>
+  <a class="section-link" href="#/settings" data-act="go-budget-apps">${icon('wallet', 20)} Manage connections ${icon('chevron', 18)}</a>`;
 }
 
 // ---------------------------------------------------------------- settings
@@ -2575,22 +2593,22 @@ function eventSheet(ev, on, prefill = null) {
   const recurring = r.freq !== 'none';
   const d = sheet(`
     <h2>${isNew ? 'Add event' : 'Edit event'}</h2><p class="sheet-sub">A few details and you’re set.</p>
-    <div class="field"><label for="ev-title">What</label>
+    <div class="field ev-title"><label for="ev-title">${icon('list', 20)}Title</label>
       <div class="hl-wrap"><div class="hl-back" aria-hidden="true"></div><input type="text" id="ev-title" name="title" value="${esc(ev.title)}" required placeholder="e.g. Dentist 3pm" autocomplete="off"></div>
       <div class="time-hit" hidden role="status"></div></div>
-    <div class="field"><span>Who</span>${whoPick(ev.who || [])}</div>
     <label class="field has-ic">${icon('calendar', 20)}Date <input type="date" name="date" value="${esc(ev.date)}" required></label>
-    <label class="check"><input type="checkbox" name="allDay" ${ev.allDay ? 'checked' : ''}> All day</label>
+    <label class="field has-ic ev-switch">${icon('clock', 20)}All day <input type="checkbox" name="allDay" ${ev.allDay ? 'checked' : ''}></label>
     <div class="grid two" data-times><label class="field has-ic">${icon('clock', 20)}Starts <input type="time" name="start" value="${esc(ev.start || '')}"></label><label class="field has-ic">${icon('clock', 20)}Ends <input type="time" name="end" value="${esc(ev.end || '')}"></label></div>
-    <label class="field has-ic">${icon('bell', 20)}Reminder <select name="remind">${x15.REMIND_OPTIONS.map(([v, l]) => `<option value="${v}" ${(Number(ev.remind) || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label class="field has-ic">${icon('refresh', 20)}Repeats <select name="freq">${repeatOptions(ev.date, r)}</select></label>
+    <div class="field ev-for"><span>${icon('users', 20)}For</span>${whoPick(ev.who || [])}</div>
+    <label class="field has-ic">${icon('refresh', 20)}Repeat <select name="freq">${repeatOptions(ev.date, r)}</select></label>
     <div class="field" data-weekly ${r.freq === 'weekly' ? '' : 'hidden'}><span>On</span>${daysPick(r.days && r.days.length ? r.days : [dow(ev.date)])}</div>
-    <label class="field has-ic" data-until ${recurring ? '' : 'hidden'}>${icon('calendar', 20)}Until (optional) <input type="date" name="until" value="${esc(r.until || '')}"></label>
+    <label class="field has-ic">${icon('bell', 20)}Reminder <select name="remind">${x15.REMIND_OPTIONS.map(([v, l]) => `<option value="${v}" ${(Number(ev.remind) || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="field has-ic" data-until ${recurring ? '' : 'hidden'}>${icon('calendar', 20)}Repeat ends <input type="date" name="until" value="${esc(r.until || '')}"></label>
     <label class="field">Notes <textarea name="notes">${esc(ev.notes || '')}</textarea></label>
     ${!isNew && recurring ? '<p class="small muted">Changes apply to every time this repeats.</p>' : ''}
     <div class="sheet-actions">
       ${!isNew ? (recurring ? `<button class="btn danger" value="delete-one" formnovalidate>Delete this day</button><button class="btn danger" value="delete" formnovalidate>Delete all</button>` : `<button class="btn danger" value="delete" formnovalidate>Delete</button>`) : ''}
-      <span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
+      <span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save event</button></div>`,
     (f, action) => {
       if (action === 'delete') { store.remove('events', ev.id); toast('Event deleted'); return; }
       if (action === 'delete-one') { store.upsert('events', { ...ev, exceptions: [...(ev.exceptions || []), on] }); toast('Removed for that day'); return; }
@@ -3413,6 +3431,13 @@ const actions = {
   'chore-kid': (el) => { ui.choreKid = el.dataset.v || ''; rerender(); },
   'task-section': (el) => { ui.taskSection = el.dataset.v; rerender(); },
   'task-view': (el) => { ui.taskView = el.dataset.v; rerender(); },
+  // A routine's steps can be ticked from the Routines list too (same rule as Kid mode: the last step earns the stars).
+  'routine-step': (el) => {
+    const t = today(); const id = el.dataset.id; const key = `${id}#${Number(el.dataset.step)}`; const c = store.get('chores', id); if (!c || choreDone(id, t)) return;
+    const ds = doneSteps(t); if (ds.has(key)) { ds.delete(key); saveSteps(t, ds); rerender(); return; }
+    ds.add(key); saveSteps(t, ds);
+    if (choreview.routineDone(c, ds)) { store.upsert('starLog', { id: `${id}|${t}`, kidId: c.kidId, choreId: id, date: t, stars: c.stars || 1 }); toast(`⭐ +${c.stars || 1}!`); } else rerender();
+  },
   'tx-all': () => { ui.txAll = !ui.txAll; rerender(); },
   'chore-done': () => { ui.choreDoneOpen = !ui.choreDoneOpen; rerender(); },
   'grocery-done': (el) => { const l = el.dataset.list || 'grocery'; ui.groceryDoneOpen = { ...(ui.groceryDoneOpen || {}), [l]: !(ui.groceryDoneOpen && ui.groceryDoneOpen[l]) }; rerender(); },

@@ -4,3 +4,15 @@
 - [x] Bring approved page previews into the original app: calm Home, grouped More, planning, shopping, family tools, settings, and focused editing screens.
 - [x] Verify original features, navigation and key add/edit/complete flows at phone and desktop sizes.
 - [ ] Confirm live nearby-store results when OpenStreetMap lookup becomes available; the picker safely shows all supported stores when lookup fails.
+
+# Final Warm Hearth build (boards 05-23 as the specification)
+- [x] Home (07): greeting, people, Today card with See all, six tiles, Simple view link only; Add moved to More.
+- [x] Calendar and event screen (11): week strip, day card, Add event, month card below; event rows Title, Date, Time, For, Repeat, Reminder.
+- [x] Chores, Routines, Rewards (12): three tabs, plain list with a sort choice, routine cards with steps, reward cards with Redeem and progress.
+- [x] Setup (21): family name, passcode, ZIP, Kosher first; "Who's in the family" second.
+- [x] Money (15): Money overview, three tabs, category rows; My budgets and alerts folded below.
+- [ ] Lists, Groceries, To-dos, store shopping, item editing (09, 19, 22): re-compare with boards and rebuild.
+- [ ] Meals, Recipes, Shabbos, Leftovers (13).
+- [ ] Holidays and Zmanim (14), Fun (16), Babysitter (17).
+- [ ] More, Settings, people, backups (08, 18, 23).
+- [ ] Merge the stacked style layers into one, then save a new set of side-by-side sheets to Files.

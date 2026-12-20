@@ -24,6 +24,15 @@ Checked so far on sheets 07, 11, 12, 15, 18 and 21:
 
 Sheets 05, 06, 08, 09, 13, 14, 16, 17, 19, 20, 22 and 23 get the same written check as the first step of their screen.
 
+## Owner's added requirements (Dec 20)
+
+1. Visual fidelity is a requirement. A screen is not done because its colors and fonts are right. Each screen is compared with its board on: overall proportions, section placement and order, card widths and heights, grid arrangement, margins and padding, type sizes, button size and position, menu placement, icons and their alignment, borders, corner rounding and shadows. The old screen organization must not remain underneath the new styling.
+2. No feature is lost. Every capability and workflow in 10-original-features-map.md stays reachable and working, even when a board does not show it.
+3. Data and logic are protected. No unnecessary change to database tables, stored family data, sign-in, permissions, encryption, sync, outside connections, business logic or existing action handlers. The screens are rebuilt around the working app.
+4. Each screen is checked side by side with its board at 390 x 844 and at 1280 x 1800, separately, and its differences are corrected before the next screen starts. The app is corrected, never the reference.
+5. The 187 tests are kept. They may be updated for new screen structure, never removed to make the run pass. Real workflows are exercised: create, edit, complete and delete items, family setup, shopping, calendar events, rewards, budget access, Kid mode, backup and restore, and every relocated feature.
+6. Done means: old layout replaced, all approved screens built, phone and desktop match their boards, every original feature reachable, family data intact, and the app works as a real product.
+
 ## Build order
 
 Each step ends with a fresh side-by-side of that screen against its board, at phone and desktop size, before moving on.
