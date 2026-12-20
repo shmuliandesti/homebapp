@@ -103,7 +103,24 @@ test('Kosher / Jewish features: on for existing families, off for new ones; past
   for (const to of Object.values(LEGACY_COLORS)) assert.ok(COLORS.includes(to));
   const { setJewishNames, DOW, DOW_LONG, fmtDate } = await imp('js/util.js');
   setJewishNames(false); assert.equal(DOW_LONG[6], 'Saturday'); assert.ok(!fmtDate('2026-11-07').includes('Shabbos'));
-  setJewishNames(true); assert.equal(DOW[6], 'Shabbos');
+  setJewishNames(true); assert.equal(DOW[6], 'Sat');
+});
+
+test('Jewish day labels: abbreviated Saturday has no added date; full names keep Shabbos', async () => {
+  const { setJewishNames, DOW, DOW_LONG, fmtDate } = await imp('js/util.js');
+  setJewishNames(true);
+  assert.equal(DOW[6], 'Sat');
+  assert.equal(DOW_LONG[6], 'Shabbos');
+  assert.equal(fmtDate('2026-12-26', { weekday: 'short' }), 'Sat');
+  assert.equal(fmtDate('2026-12-26', { weekday: 'long' }), 'Shabbos');
+  assert.match(fmtDate('2026-12-26', { weekday: 'long', month: 'long', day: 'numeric' }), /^Shabbos, .*26/);
+  assert.match(fmtDate('2026-12-26', { weekday: 'short', month: 'short', day: 'numeric' }), /^Sat.*26/);
+  assert.equal(fmtDate('2026-12-27', { weekday: 'short' }), 'Sun');
+  setJewishNames(false);
+  assert.equal(DOW[6], 'Sat');
+  assert.equal(DOW_LONG[6], 'Saturday');
+  assert.equal(fmtDate('2026-12-26', { weekday: 'long' }), 'Saturday');
+  setJewishNames(true);
 });
 
 test('app: wall mode is gone, colors come from CSS variables', async () => {

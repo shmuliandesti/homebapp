@@ -13,17 +13,18 @@ export const dow = (s) => parse(s).getDay();
 export const startOfWeek = (s) => addDays(s, -dow(s)); // Sunday-first, like a Jewish week
 export const startOfMonth = (s) => s.slice(0, 8) + '01';
 export const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
-export const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Shabbos'];
+export const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Shabbos'];
 // Settings → "Kosher / Jewish features": off = Saturday is called Saturday everywhere.
 let jewishNames = true;
-export function setJewishNames(on) { jewishNames = !!on; DOW[6] = on ? 'Shabbos' : 'Sat'; DOW_LONG[6] = on ? 'Shabbos' : 'Saturday'; }
+export function setJewishNames(on) { jewishNames = !!on; DOW[6] = 'Sat'; DOW_LONG[6] = on ? 'Shabbos' : 'Saturday'; }
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export function fmtDate(s, opts = { weekday: 'long', month: 'long', day: 'numeric' }) {
   const d = parse(s);
-  if (jewishNames && opts.weekday && d.getDay() === 6) {
+  if (jewishNames && opts.weekday === 'long' && d.getDay() === 6) {
+    if (!['year', 'month', 'day', 'era', 'dateStyle'].some((key) => opts[key] !== undefined)) return 'Shabbos';
     const rest = d.toLocaleDateString(undefined, { ...opts, weekday: undefined });
-    return (opts.weekday === 'short' ? 'Shabbos' : 'Shabbos') + ', ' + rest;
+    return 'Shabbos, ' + rest;
   }
   return d.toLocaleDateString(undefined, opts);
 }
