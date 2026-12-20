@@ -45,6 +45,25 @@ test('Store shopping (Walmart and every other store list) opens a separate tab w
   }
 });
 
+for (const [id, expected] of [
+  ['costco', 'https://www.costco.com/s?keyword=milk%20%26%20eggs'],
+  ['instacart', 'https://www.instacart.com/store/s?k=milk%20%26%20eggs'],
+  ['shipt', 'https://www.shipt.com/shop'],
+]) test(`${id}: store lists keep shopping progress and open a separate tab`, () => {
+  assert.equal(shops.searchUrl(id, ' milk & eggs '), expected);
+  assert.equal(shops.withStore({ id: 'cl-a' }, id).store, id);
+  const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const fn = app.match(/function openStore\(storeId, step\) \{[\s\S]*?\n\}/)[0];
+  const calls = [];
+  runInNewContext(fn + `;openStore('${id}', {kind:'search',q:'milk & eggs'});`, { shopstores: shops, window: { open: (...args) => calls.push(args) } });
+  assert.deepEqual(calls, [[expected, '_blank', 'noopener']]);
+  const queue = wm.shopQueue([{ id: 'a', name: 'milk', qty: 2 }, { id: 'b', name: 'eggs', qty: 1 }], () => null, wm.cartUrl);
+  const run = wm.markNext(wm.newRun(queue)).run;
+  assert.equal(wm.runView(run, queue).opened, 1);
+  assert.equal(wm.runView(run, queue).next.label, 'eggs');
+  assert.equal(wm.markNext(wm.newRun(queue)).step.q, 'milk');
+});
+
 const items = (names) => names.map((n, i) => ({ id: 'g' + i, name: n, qty: 1 }));
 const noMatch = () => null; const cart = () => 'https://walmart.example/cart';
 

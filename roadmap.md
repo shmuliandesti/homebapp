@@ -19,3 +19,5 @@
 
 # Requested Dec 20
 - [x] Remove the built-in Walmart list (Walmart stays available as a store integration); keep step-by-step shopping on every store-integration list; existing Walmart items move into a regular list named Walmart with the Walmart store chosen (owner confirmed).
+
+- [ ] Add Costco, Instacart and Shipt to store integrations with the existing step-by-step shopping controls.

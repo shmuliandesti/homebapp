@@ -1080,7 +1080,7 @@ function viewGrocery(list = 'grocery') {
     <div class="sec-head"><span></span>${optBtn}</div>${usualChips}
     <div class="shop-card g-open">${openHtml}</div>${doneHtml}
     <div class="custom-store-card"><span class="custom-store-caption">Store for this list</span><button type="button" class="custom-store-choice" data-act="list-more" data-id="${esc(list)}" aria-label="Change store integration">${integration ? `<span class="store-logo store-logo-${esc(integration.id)}" aria-hidden="true">${shopstores.storeIcon(integration.id)}</span><span>${esc(integration.name)}</span>` : `${icon('basket', 26)}<span>Choose a store</span>`}${icon('chevron', 18)}</button></div>
-    ${integration ? shopActions(sv, { name: integration.name, start: 'store-next', next: 'store-next', restart: 'store-restart', stop: 'store-stop', attrs: `data-list="${esc(list)}"`, tone: 'terra', startHelp: 'Opens each item in a separate tab.' }) : ''}
+    ${integration ? shopActions(sv, { name: integration.name, start: 'store-next', next: 'store-next', restart: 'store-restart', stop: 'store-stop', attrs: `data-list="${esc(list)}"`, tone: 'terra', startHelp: integration.manualSearch ? 'Opens Shipt in a separate tab. Search for the current item there.' : 'Opens each item in a separate tab.' }) : ''}
   </div>`;
 }
 function aisleSheet(g) {
@@ -1415,7 +1415,7 @@ function viewMeals() {
   const s = ui.mealWeek; const hidden = hiddenSlots();
   const hiddenNames = [...hidden].map((k) => k === 'holidays' ? 'Holiday meals' : slotLabel(k)).filter(Boolean);
   const xb = viewMealsBento(); const planning = !['recipes', 'leftovers'].includes(ui.mealTab);
-  return `${xb.top}${planning ? `<div class="meal-week-nav" role="group" aria-label="Week"><button type="button" data-act="meal-move" data-v="-7" aria-label="Previous week">${icon('chevron', 18, 'flip')}</button><button type="button" data-act="meal-this" aria-label="Go to this week">${esc(fmtDate(s, { month: 'short', day: 'numeric' }))} – ${esc(fmtDate(addDays(s, 6), { month: 'short', day: 'numeric' }))}</button><button type="button" data-act="meal-move" data-v="7" aria-label="Next week">${icon('chevron', 18)}</button></div>` : ''}
+  return `${xb.top}${planning ? `<div class="meal-week-nav" role="group" aria-label="Week"><button type="button" data-act="meal-move" data-v="-7" aria-label="Previous week">${icon('chevron-left', 18)}</button><button type="button" data-act="meal-this" aria-label="Go to this week">${esc(fmtDate(s, { month: 'short', day: 'numeric' }))} – ${esc(fmtDate(addDays(s, 6), { month: 'short', day: 'numeric' }))}</button><button type="button" data-act="meal-move" data-v="7" aria-label="Next week">${icon('chevron', 18)}</button></div>` : ''}
     ${hiddenNames.length ? `<p class="small muted">Hidden on this device: ${hiddenNames.map(esc).join(', ')} · <button class="linkish" data-act="meal-view">change</button></p>` : ''}
     ${xb.body}
     ${planning ? `<div class="meal-board-actions"><button type="button" class="meal-primary" data-act="week-to-grocery">${icon('plus', 28)}<span>Add week to list<small>Get everything you need</small></span></button><button type="button" class="meal-tool" data-act="meal-view">${icon('utensils', 24)}<span>Show meals<small>Choose which meals to show</small></span></button><button type="button" class="meal-tool" data-act="can-make">${icon('search', 24)}<span>What can I make?<small>Browse ideas</small></span></button></div>` : ''}${xb.details}`;
@@ -3069,7 +3069,7 @@ function walmartRow(i) {
 
 // ---------------------------------------------------------------- her own food lists (customlists.js)
 function storeChoiceRows(rows, selected) {
-  return rows.map((s) => `<label class="store-choice"><input type="radio" name="store" value="${esc(s.id)}" ${s.id === selected ? 'checked' : ''}><span class="store-logo store-logo-${esc(s.id)}" aria-hidden="true">${shopstores.storeIcon(s.id)}</span><span>${esc(s.name)}</span></label>`).join('');
+  return rows.map((s) => `<label class="store-choice"><input type="radio" name="store" value="${esc(s.id)}" ${s.id === selected ? 'checked' : ''}><span class="store-logo store-logo-${esc(s.id)}" aria-hidden="true">${shopstores.storeIcon(s.id)}</span><span>${esc(s.name)}${s.manualSearch ? '<small>Opens the shop; search each item there</small>' : ''}</span></label>`).join('');
 }
 function storePicker(selected = '') {
   return `<section class="store-integrations"><button type="button" class="store-integrations-toggle" data-integrations aria-expanded="false">${icon('basket', 24)}<span>Store integrations</span>${icon('chevron', 18)}</button>

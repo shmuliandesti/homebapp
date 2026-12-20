@@ -2062,6 +2062,14 @@ div.t-row { cursor: default; }
 .ingredient-status i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
 .ingredient-status.on-list { color: var(--brand-deep); }
 .ingredient-status.missing { color: var(--terra); }
+.recipe-view .ingredient-status.on-list { color: var(--brand-deep); }
+.recipe-view .meal-primary svg, .page-meals .meal-primary svg { color: inherit; }
+.page-meals .page-intro { text-align: center; }
+@media (max-width: 899px) {
+  .page-meals .meal-day-row { min-height: 48px; padding: 10px 14px; }
+  .page-meals .meal-week { gap: 7px; }
+  .page-meals .meal-primary { min-height: 64px; }
+}
 .recipe-edit { display: flex; align-items: center; gap: 14px; min-height: 60px; border: 0; border-radius: 12px; background: var(--card); padding: 16px; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .recipe-edit span { flex: 1; }
 .recipe-view .meal-primary { margin: 2px 0; }
@@ -2476,6 +2484,10 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .store-logo-target, .store-logo-giant-eagle { color: var(--store-red); }
 .store-logo-walmart { color: var(--wm-yellow); }
 .store-logo-kroger { color: var(--store-blue); }
+.store-logo-costco { color: var(--store-red); }
+.store-logo-instacart, .store-logo-shipt { color: var(--brand-deep); }
+.store-logo-instacart .store-wordmark { font-size: 9px; letter-spacing: -.3px; }
+.store-choice > span:last-child small { display: block; font-size: .74rem; color: var(--muted); }
 .store-wordmark { font-family: Arial, sans-serif; font-size: 13px; font-weight: 800; line-height: .85; letter-spacing: -.7px; text-align: center; }
 .store-logo-kroger .store-wordmark { font-size: 12px; }
 .store-local { cursor: default; }

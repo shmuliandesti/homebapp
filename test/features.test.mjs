@@ -120,7 +120,7 @@ test('Walmart list: Shop lives in the bottom bar, no per-item Walmart search but
   assert.ok(app.includes('placeholder="Add an item"'));
   for (const s of ['walmartMatchSheet', 'wmAutoMatch', 'wm-find', 'Save match', 'matched item']) assert.ok(!app.includes(s), 'matching removed: ' + s);
   assert.ok(app.includes('walmart.shopQueue(open, noMatch, walmart.cartUrl)'), 'Shop always opens searches');
-  for (const s of ['class="mt-switch"', 'data-act="meal-more"', 'data-act="week-to-grocery"', 'data-act="meal-library"', 'data-act="can-make"', 'data-act="meal-view"', 'data-act="meal-this"']) assert.ok(app.includes(s), s);
+  for (const s of ['class="meal-week-nav"', 'data-act="week-to-grocery"', 'data-act="meal-library"', 'data-act="can-make"', 'data-act="meal-view"', 'data-act="meal-this"']) assert.ok(app.includes(s), s);
 });
 
 test('Walmart rows: name and quantity, only a recipe "for:" line under it (Esti, Nov 8 11:01 AM)', () => {
