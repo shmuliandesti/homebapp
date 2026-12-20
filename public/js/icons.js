@@ -1,6 +1,10 @@
 // One line-icon set for the app's own UI (Lucide-style: 24px grid, 1.8 stroke, round caps, currentColor).
 // Content emojis the family picks (chores, people, ⭐ stars) stay emojis.
 const P = {
+  clipboard: '<rect x="5" y="4.5" width="14" height="16.5" rx="2.5"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>',
+  basket: '<path d="M3.5 10h17l-1.6 9a1.5 1.5 0 0 1-1.5 1.2H6.6A1.5 1.5 0 0 1 5.1 19ZM8.5 10 11 4M15.5 10 13 4M9.5 13.5V17M12 13.5V17M14.5 13.5V17"/>',
+  broom: '<path d="M19.5 3.5 13 11M10.2 9.4l4.4 4.4-1.2 1.4c-2.2 2.4-5.4 4.2-9 4.6 1.6-2.6 2-5.4 3.3-7.9ZM7.8 16.2l1.9 1.9M18.5 14.5v3M17 16h3"/>',
+  leaf: '<path d="M5 19C5 11 10 6 19 6c0 9-5 13.5-12 13M4.5 21c1-5 4-8.5 8.5-10.5"/>',
   home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>',
   calendar: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/>',
   'calendar-plus': '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18M12 13v5.5M9.25 15.75h5.5"/>',
@@ -62,6 +66,7 @@ export function icon(name, size = 24, cls = '') {
 // knock-out details drawn in the selected block's --sel-knock (styles.css, "selected Menu Bar tab").
 const FC = 'fill="currentColor"';
 const F = {
+  clipboard: `<rect ${FC} x="5" y="4.5" width="14" height="16.5" rx="2.5"/><path ${FC} d="M9 3h6v3H9z"/><path class="k" d="M9 11h6M9 15h4"/>`,
   home: `<path ${FC} d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5L12 3.6Z"/><path d="M3 10.5 12 3l9 7.5"/>`,
   calendar: `<rect ${FC} x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M16 2.5v4M8 2.5v4"/><path class="k" d="M3.9 10h16.2M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>`,
   cart: `<circle ${FC} cx="9" cy="20" r="1.6"/><circle ${FC} cx="18" cy="20" r="1.6"/><path ${FC} d="M6 7h15.5l-2.2 7.3a1.8 1.8 0 0 1-1.7 1.3H9.3a1.8 1.8 0 0 1-1.8-1.4Z"/><path d="M2.5 3h2.6l2.4 11.2"/>`,

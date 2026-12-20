@@ -37,10 +37,10 @@ export function eventFor(ev, personId) {
 /** Daily shortcuts link to existing sections, never duplicate their records. */
 export const HOME_SHORTCUTS = [
   ['calendar', 'Calendar', 'calendar', 'calendar'],
-  ['chores', 'Chores', 'star', 'chores'],
-  ['grocery', 'Groceries', 'cart', 'lists'],
+  ['chores', 'Chores', 'broom', 'chores'],
+  ['grocery', 'Groceries', 'basket', 'lists'],
   ['meals', 'Meals', 'utensils', 'meals'],
-  ['lists', 'Lists', 'list', 'lists'],
+  ['lists', 'Lists', 'clipboard', 'lists'],
   ['rewards', 'Rewards', 'star', 'chores'],
 ];
 
