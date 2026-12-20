@@ -10,6 +10,7 @@ import { STD_SLOTS, CUSTOM_IDS, LEGACY_LABELS, daySlots, customSlots, isHolidayS
 import * as wplan from './plan.js';
 import { quickAddItems, sortBySize } from './quickadd.js';
 import * as clists from './customlists.js';
+import * as shopstores from './shopstores.js';
 import { toggleWho, eventShown, whoLabel, initialOf } from './whofilter.js';
 import * as cv from './calview.js';
 import * as hol from './holidays.js';
@@ -924,6 +925,7 @@ const onList = (g, list) => (g.list || 'grocery') === list;
 // list: 'grocery', or the id of one of her custom lists (same screen, its own items and usuals).
 function viewGrocery(list = 'grocery') {
   const own = list !== 'grocery';
+  const integration = shopstores.storeOf(store.get('lists', list)?.store);
   const items = store.list('grocery').filter((g) => onList(g, list));
   const open = items.filter((i) => !i.done);
   const done = items.filter((i) => i.done);
@@ -933,7 +935,8 @@ function viewGrocery(list = 'grocery') {
   const inId = own ? `g-new-${list}` : 'g-new';
   const doneOpen = !!(ui.groceryDoneOpen && ui.groceryDoneOpen[list]);
   // Clean look (Esti's pick B, Nov 8): slim add pill, aisle headers, plain rows, checked items fold into "Done (N)".
-  return `<section class="card g-list">
+  return `<section class="card g-list${integration && open.length ? ' has-bar' : ''}">
+    ${integration ? storeShoppingBar(list, integration) : ''}
     <div class="g-top"><form class="g-add" data-form="grocery" data-list="${esc(list)}"><label class="sr" for="${esc(inId)}">Add ${own ? esc(clists.listName(list, store.list('lists'))) : 'grocery'} item</label><button class="g-add-btn" type="submit" aria-label="Add">${icon('plus', 20)}</button><input ${own ? `id="${esc(inId)}"` : 'id="g-new"'} class="list-add-in" type="text" placeholder="Add an item" autocomplete="off" enterkeyhint="done"></form>
       <button type="button" class="g-menu" data-act="grocery-menu" data-list="${esc(list)}" aria-label="List options">⋯</button></div>
     ${usuals.length ? `<div class="chips scroll g-usuals" aria-label="Usuals">${usuals.map((u) => `<button type="button" class="pill" data-act="usual-add" data-id="${esc(u.id)}">${icon('plus', 14)} ${esc(u.name)}</button>`).join('')}</div>` : ''}
@@ -2880,8 +2883,8 @@ function wmOpenStep(run) {
 }
 function openWalmart(step) {
   const url = step.kind === 'cart' ? step.url : walmart.searchUrl(step.q);
-  if (/Android/i.test(navigator.userAgent)) { location.href = walmart.appIntent(url); return; }
-  const w = window.open(url, '_blank', 'noopener'); if (!w) location.href = url;
+  // noopener can return null even when the tab opens. Never replace Home Base.
+  window.open(url, '_blank', 'noopener');
 }
 function viewWalmart() {
   const items = store.list('grocery').filter((g) => onList(g, 'walmart'));
@@ -2909,29 +2912,88 @@ function walmartRow(i) {
 }
 
 // ---------------------------------------------------------------- her own food lists (customlists.js)
+function storePicker(selected = '') {
+  return `<button type="button" class="btn ghost" data-integrations aria-expanded="false">Integrations${shopstores.storeOf(selected) ? ' · ' + esc(shopstores.storeOf(selected).name) : ''}</button>
+    <div data-store-options hidden><p class="small muted" data-store-location></p><label class="field">Food store <select name="store" aria-label="Food store"><option value="">No integration</option>${shopstores.STORES.map((s) => `<option value="${s.id}" ${s.id === selected ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label><p class="small muted">Open each item as a search in a new tab. Add products and check out on the store’s website.</p></div>`;
+}
+function wireStorePicker(dialog) {
+  let loaded = false;
+  dialog.querySelector('[data-integrations]').addEventListener('click', (e) => {
+    const panel = dialog.querySelector('[data-store-options]'); panel.hidden = !panel.hidden;
+    e.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
+    if (!panel.hidden && !loaded) { loaded = true; loadStoreChoices(dialog); }
+  });
+}
+async function loadStoreChoices(dialog) {
+  const zip = String(store.doc.family.zip || '').trim();
+  const note = dialog.querySelector('[data-store-location]');
+  note.textContent = zip ? `Finding supported stores within 15 miles of ${zip} from Settings…` : 'Add your ZIP code in Settings to find nearby stores. All supported stores are shown below.';
+  if (!zip) return;
+  try {
+    const geoResponse = await fetch('/api/fun/geo?zip=' + encodeURIComponent(zip));
+    const geo = await geoResponse.json(); if (!geoResponse.ok || !geo.ok) throw new Error();
+    const response = await fetch(`/api/fun/stores?lat=${encodeURIComponent(geo.lat)}&lon=${encodeURIComponent(geo.lon)}`);
+    const data = await response.json(); if (!response.ok || !data.ok) throw new Error();
+    if (!dialog.isConnected) return;
+    const nearby = shopstores.nearbyStores(data.stores); const ids = new Set(nearby.map((s) => s.id));
+    const select = dialog.querySelector('[name=store]'); const selected = select.value;
+    const options = (rows) => rows.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+    select.innerHTML = `<option value="">No integration</option>${nearby.length ? `<optgroup label="Nearby · within 15 miles">${options(nearby)}</optgroup>` : ''}<optgroup label="Other supported stores">${options(shopstores.STORES.filter((s) => !ids.has(s.id)))}</optgroup>`;
+    select.value = selected;
+    note.textContent = nearby.length ? `Nearby ${geo.label || zip} · from OpenStreetMap. Check delivery or pickup on the store’s website.` : `No supported stores found within 15 miles of ${zip}. Other supported stores are listed below.`;
+  } catch { if (dialog.isConnected) note.textContent = `Couldn’t check stores near ${zip}. All supported stores are shown below; try reopening Integrations later.`; }
+}
+const storeRunKey = (list, integration) => `homebase.store.shopRun:${list}:${integration.id}`;
+function storeShoppingState(list, integration) {
+  const open = store.list('grocery').filter((g) => onList(g, list) && !g.done);
+  const fresh = walmart.shopQueue(open, noMatch, walmart.cartUrl);
+  let saved = null; try { saved = walmart.loadRun(localStorage.getItem(storeRunKey(list, integration))); } catch {}
+  const run = walmart.reconcileRun(saved, fresh, open.map((g) => g.id));
+  return { fresh, run, view: walmart.runView(run, fresh) };
+}
+function storeShoppingBar(list, integration) {
+  const { view: v } = storeShoppingState(list, integration); if (!v.show) return '';
+  return `<div class="wm-run wm-bar${v.shop ? ' shop' : ''}" role="status"><span class="t"><span class="wm-bar-n">${v.shop ? `${v.total} items ready` : v.allOpened ? `All ${v.total} opened` : `${v.opened} of ${v.total} opened`}</span><b>${v.shop ? `Shop on ${esc(integration.name)}` : v.allOpened ? 'Start over to open them again' : esc(v.next.label)}</b></span><button type="button" class="btn small wm-pill" data-act="store-next" data-list="${esc(list)}">${v.shop ? 'Start ›' : v.allOpened ? 'Start over ›' : 'Open next ›'}</button>${!v.shop ? `<button type="button" class="x" data-act="store-stop" data-list="${esc(list)}" aria-label="Stop">${icon('x', 18)}</button>` : ''}</div>`;
+}
+function shopStoreNext(list) {
+  const integration = shopstores.storeOf(store.get('lists', list)?.store); if (!integration) return;
+  const st = storeShoppingState(list, integration); if (!st.view.show) return;
+  if (st.view.allOpened) { stopStoreRun(list); return; }
+  const { run, step } = walmart.markNext(st.run || walmart.newRun(st.fresh)); if (!step) return;
+  try { localStorage.setItem(storeRunKey(list, integration), JSON.stringify(run)); } catch {}
+  const at = Date.now(); for (const id of step.ids) { const g = store.get('grocery', id); if (g) store.upsert('grocery', { ...g, sentAt: at }); }
+  rerender(); window.open(shopstores.searchUrl(integration.id, step.q), '_blank', 'noopener');
+}
+function stopStoreRun(list) {
+  const integration = shopstores.storeOf(store.get('lists', list)?.store); if (!integration) return;
+  try { localStorage.removeItem(storeRunKey(list, integration)); } catch {} rerender();
+}
 // Up to 2, made with the + at the end of the Lists tabs; each works like Grocery. Synced to the family (store 'lists').
 function newListSheet() {
   const rows = store.list('lists');
   if (!clists.canAddList(rows)) { toast(`You can have up to ${clists.MAX_CUSTOM_LISTS} of your own lists`); return; }
-  sheet(`<h2><span class="h-ic">${icon('utensils', 20)}</span>New list</h2>
+  const dialog = sheet(`<h2><span class="h-ic">${icon('utensils', 20)}</span>New list</h2>
     <p class="small muted" style="margin:-6px 0 0">A food list that works like Grocery: add from meals and recipes, usuals, aisles. Everyone in the family sees it. You can have ${clists.MAX_CUSTOM_LISTS}.</p>
     <label class="field">Name <input type="text" name="name" maxlength="${clists.NAME_MAX}" placeholder="e.g. Shabbos, Sushi orders" autocomplete="off" enterkeyhint="done" required></label>
+    ${storePicker()}
     <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Make list</button></div>`,
     (f) => {
       const r = clists.makeList(f.get('name'), store.list('lists'), uid());
       if (r.error) { toast(r.error); return false; }
-      store.upsert('lists', r.list);
+      store.upsert('lists', shopstores.withStore(r.list, f.get('store')));
       ui.listTab = r.list.id; localStorage.setItem('homebase.listTab', r.list.id);
       if (route() !== 'lists') location.hash = '#/lists'; else rerender();
       toast(`Made “${r.list.name}”`);
       setTimeout(() => document.getElementById(`g-new-${r.list.id}`)?.focus(), 80);
     });
+  wireStorePicker(dialog);
 }
 function listMenuSheet(id) {
   const l = store.get('lists', id); if (!l || l.deleted) return;
   const count = store.list('grocery').filter((g) => g.list === id).length;
-  sheet(`<h2><span class="h-ic">${icon('utensils', 20)}</span>${esc(l.name)}</h2>
+  const dialog = sheet(`<h2><span class="h-ic">${icon('utensils', 20)}</span>${esc(l.name)}</h2>
     <label class="field">Rename <input type="text" name="name" value="${esc(l.name)}" maxlength="${clists.NAME_MAX}" autocomplete="off" enterkeyhint="done" required></label>
+    ${storePicker(l.store)}
     <div class="sheet-actions"><button class="btn danger" value="delete" formnovalidate>${icon('trash', 16)} Delete list</button><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
     (f, action) => {
       if (action === 'delete') {
@@ -2946,8 +3008,10 @@ function listMenuSheet(id) {
       }
       const r = clists.renameList(l, f.get('name'), store.list('lists'));
       if (r.error) { toast(r.error); return false; }
-      if (r.list.name !== l.name) { store.upsert('lists', r.list); toast(`Renamed to “${r.list.name}”`); }
+      const next = shopstores.withStore(r.list, f.get('store'));
+      if (next.name !== l.name || next.store !== l.store) { store.upsert('lists', next); toast('List saved'); }
     });
+  wireStorePicker(dialog);
 }
 // Long-press any of her list tabs → Rename / Delete (the tap that follows is swallowed).
 let listLongPressed = false; let listLp = null;
@@ -3323,6 +3387,8 @@ const actions = {
     ui.listTab = el.dataset.v; localStorage.setItem('homebase.listTab', ui.listTab); if (route() !== 'lists') location.hash = '#/lists'; else rerender();
   },
   'new-list': () => newListSheet(),
+  'store-next': (el) => shopStoreNext(el.dataset.list),
+  'store-stop': (el) => stopStoreRun(el.dataset.list),
   'list-more': (el) => listMenuSheet(el.dataset.id),
   'toggle-grocery': (el) => { const g = store.get('grocery', el.dataset.id); store.upsert('grocery', { ...g, done: !g.done }); },
   'del-grocery': (el) => store.remove('grocery', el.dataset.id),
@@ -3457,8 +3523,10 @@ function zmanimSheet(day) {
     <div id="zm-body" aria-live="polite"><p class="muted">Loading zmanim…</p></div>
     <p class="small muted zm-foot" id="zm-loc"></p>`, () => false);
   d.classList.add('zm-sheet'); d.setAttribute('aria-labelledby', 'zm-h'); d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
-  let cur = day; let seq = 0;
+  let cur = day; let seq = 0; let highlightTimer;
+  d.addEventListener('close', () => clearTimeout(highlightTimer));
   const draw = async () => {
+    clearTimeout(highlightTimer);
     const my = ++seq; const isToday = cur === today();
     d.querySelector('#zm-h').textContent = isToday ? 'Today’s zmanim' : 'Zmanim';
     d.querySelector('#zm-sub').textContent = fmtDate(cur, { weekday: 'long', month: 'short', day: 'numeric' });
@@ -3468,11 +3536,17 @@ function zmanimSheet(day) {
     if (!z) { d.querySelector('#zm-body').innerHTML = '<p class="muted">Couldn’t load zmanim right now.</p>'; return; }
     if (z.heb) d.querySelector('#zm-sub').textContent = `${fmtDate(cur, { weekday: 'long', month: 'short', day: 'numeric' })} · ${z.heb.en}`;
     const rows = zm.buildZmanim(z.times, z.items, cur);
-    const nx = isToday ? zm.nextIndex(rows, Date.now()) : -1;
-    const row = (r) => { const i = rows.indexOf(r); return `<li class="zm-row ${i === nx ? 'next' : ''} ${r.special ? 'special' : ''}" ${i === nx ? 'aria-current="time"' : ''}>
+    const renderRows = () => {
+    if (my !== seq || !d.isConnected) return;
+    const now = Date.now(); const nx = isToday ? zm.nextIndex(rows, now) : -1;
+    const row = (r) => { const i = rows.indexOf(r); return `<li class="zm-row ${zm.isUpcoming(r, now) ? 'upcoming' : 'passed'} ${i === nx ? 'next' : ''} ${r.special ? 'special' : ''}" ${i === nx ? 'aria-current="time"' : ''}>
         <span class="t"><b>${esc(r.label)}</b>${r.sub || i === nx ? `<span>${i === nx ? '<span class="zm-next">Next</span> ' : ''}${esc(r.sub)}</span>` : ''}</span><span class="zm-time">${esc(r.time)}</span></li>`; };
     d.querySelector('#zm-body').innerHTML = rows.length ? zm.grouped(rows).map((gr) => `<h3 class="zm-group">${esc(gr.title)}</h3><ul class="zm-list">${gr.rows.map(row).join('')}</ul>`).join('')
       : '<p class="muted">No zmanim for this day.</p>';
+    const nextAt = Math.min(...rows.filter((r) => zm.isUpcoming(r, now)).map((r) => Date.parse(r.at)));
+    if (Number.isFinite(nextAt)) highlightTimer = setTimeout(renderRows, Math.min(nextAt - now + 1, 2147483647));
+    };
+    renderRows();
     d.querySelector('#zm-loc').textContent = z.location ? `${z.location} · from Hebcal` : 'From Hebcal';
   };
   d.querySelectorAll('[data-zm]').forEach((b) => b.addEventListener('click', () => { cur = zm.shiftDay(cur, Number(b.dataset.zm)); draw(); }));

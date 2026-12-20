@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ZMANIM, HAVDALAH, buildZmanim, grouped, nextIndex, clock, shiftDay, addMin } from '../public/js/zmanim.js';
+import { ZMANIM, HAVDALAH, buildZmanim, grouped, nextIndex, isUpcoming, clock, shiftDay, addMin } from '../public/js/zmanim.js';
+
+test('zmanim highlighting: only times still ahead are upcoming, including special times', () => {
+  const now = Date.parse('2026-12-20T12:00:00-05:00');
+  assert.equal(isUpcoming({ at: '2026-12-20T11:59:00-05:00', special: true }, now), false);
+  assert.equal(isUpcoming({ at: '2026-12-20T12:00:00-05:00' }, now), false);
+  assert.equal(isUpcoming({ at: '2026-12-20T12:01:00-05:00' }, now), true);
+  assert.equal(isUpcoming({ at: '2026-12-19T20:00:00-05:00', special: true }, now), false);
+  assert.equal(isUpcoming({ at: '2026-12-21T06:00:00-05:00' }, now), true);
+});
 
 // Hebcal's answer for Cleveland 44118 on Friday 2026-11-06 / Shabbos 2026-11-07 (trimmed)
 const T = { alotHaShachar: '2026-11-07T05:41:00-05:00', misheyakir: '2026-11-07T06:06:00-05:00', sunrise: '2026-11-07T07:05:00-05:00',

@@ -713,8 +713,10 @@ button.set-row:focus-visible, label.set-row:focus-within { outline: none; backgr
 .zm-row .t { flex: 1; min-width: 0; display: grid; }
 .zm-row .t > span { font-size: .8rem; color: var(--muted); }
 .zm-time { font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.zm-row.special { background: var(--shabbos-day); }
-.zm-row.special .zm-time { color: var(--shabbos); }
+.zm-row.upcoming { background: var(--brand-soft); }
+.zm-row.special.upcoming { background: var(--shabbos-day); }
+.zm-row.special.upcoming .zm-time { color: var(--shabbos); }
+.zm-row.passed { background: var(--card); }
 .zm-row.next { background: var(--brand-soft); box-shadow: inset 3px 0 0 var(--brand); }
 .zm-row.next b, .zm-row.next .zm-time { color: var(--brand-deep); }
 .zm-row .zm-next { color: var(--brand-ink); }

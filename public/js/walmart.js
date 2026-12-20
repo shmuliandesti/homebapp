@@ -72,7 +72,14 @@ export function reconcileRun(run, fresh, openIds) {
   if (!run) return null;
   const open = new Set(openIds); const freshCart = fresh.find((s) => s.kind === 'cart');
   const kept = run.queue.map((s) => ({ ...s, ids: s.ids.filter((id) => open.has(id)) })).filter((s) => s.ids.length)
-    .map((s) => (s.kind === 'cart' && freshCart && s.ids.length !== freshCart.ids.length && !s.opened ? { ...freshCart, opened: false } : s));
+    .map((s) => {
+      if (s.kind === 'cart' && freshCart && s.ids.length !== freshCart.ids.length && !s.opened) return { ...freshCart, opened: false };
+      if (s.kind === 'search' && !s.opened) {
+        const current = fresh.find((f) => f.kind === 'search' && f.ids.some((id) => s.ids.includes(id)));
+        if (current) return { ...s, q: current.q, label: current.label };
+      }
+      return s;
+    });
   const covered = new Set(kept.flatMap((s) => s.ids));
   for (const s of fresh) { const ids = s.ids.filter((id) => !covered.has(id)); if (ids.length) { kept.push({ ...s, ids, opened: false }); ids.forEach((id) => covered.add(id)); } }
   return kept.length ? { ...run, queue: kept } : null;

@@ -297,6 +297,19 @@ async function funSearch(env, cats, lat, lon, r) {
   return { places: dedupePlaces(cats.flatMap((c) => got[c] || []), lat, lon, r), sources, errors: errs.length ? errs : undefined, pending };
 }
 export async function handleFun(url, env) {
+  if (url.pathname === '/api/fun/stores') {
+    const lat = Number(url.searchParams.get('lat')), lon = Number(url.searchParams.get('lon'));
+    if (!url.searchParams.has('lat') || !url.searchParams.has('lon') || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return json({ ok: false, error: 'Valid location required' }, 400);
+    const query = `[out:json][timeout:7];(nwr[shop=supermarket](around:24140,${lat},${lon});nwr[shop=department_store](around:24140,${lat},${lon}););out center tags 150;`;
+    for (const endpoint of OVERPASS) try {
+      const response = await fetch(endpoint, { method: 'POST', body: 'data=' + encodeURIComponent(query), headers: { 'content-type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(8000) });
+      if (!response.ok) continue;
+      const data = await response.json();
+      const stores = (data.elements || []).slice(0, 150).map((p) => ({ name: String(p.tags?.brand || p.tags?.name || '').slice(0, 120), mi: milesBetween(lat, lon, p.lat ?? p.center?.lat, p.lon ?? p.center?.lon) })).filter((p) => p.name && Number.isFinite(p.mi) && p.mi <= 15).sort((a, b) => a.mi - b.mi);
+      return new Response(JSON.stringify({ ok: true, stores }), { headers: { ...JSON_HEADERS, 'cache-control': 'private, max-age=600' } });
+    } catch {}
+    return json({ ok: false, error: 'Nearby store lookup is unavailable' }, 502);
+  }
   if (url.pathname === '/api/fun/geo') {
     const zip = String(url.searchParams.get('zip') || '').replace(/[^0-9]/g, '').slice(0, 5);
     if (zip.length !== 5) return json({ ok: false, error: 'zip required' }, 400);

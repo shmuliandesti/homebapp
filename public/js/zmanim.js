@@ -79,6 +79,7 @@ export function grouped(rows) { return GROUPS.map(([g, title]) => ({ g, title, r
 export function nextIndex(rows, now = Date.now()) {
   return rows.findIndex((r) => Date.parse(r.at) > now);
 }
+export const isUpcoming = (row, now = Date.now()) => Date.parse(row.at) > now;
 
 /** "YYYY-MM-DD" ± n days (UTC-safe). */
 export function shiftDay(day, n) {

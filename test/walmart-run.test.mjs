@@ -1,6 +1,49 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as wm from '../public/js/walmart.js';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import * as shops from '../public/js/shopstores.js';
+import { handleFun } from '../src/lib/homebase-worker.server.js';
+
+test('nearby store choices include only supported chains found by location', () => {
+  assert.deepEqual(shops.nearbyStores([{ name: 'Walmart Supercenter' }, { name: 'Giant Eagle' }, { name: 'Unknown Grocery' }]).map((s) => s.id), ['walmart', 'giant-eagle']);
+  assert.deepEqual(shops.nearbyStores([]), []);
+});
+test('nearby store lookup validates location and restricts results to 15 miles', async (t) => {
+  assert.equal((await handleFun(new URL('https://homebase.example/api/fun/stores?lat=999&lon=0'), {})).status, 400);
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.match(decodeURIComponent(options.body), /around:24140,41,-81/);
+    return Response.json({ elements: [{ tags: { name: 'Target' }, lat: 41, lon: -81 }, { tags: { name: 'Walmart' }, lat: 40, lon: -81 }] });
+  });
+  const response = await handleFun(new URL('https://homebase.example/api/fun/stores?lat=41&lon=-81'), {});
+  assert.deepEqual((await response.json()).stores, [{ name: 'Target', mi: 0 }]);
+});
+
+test('store integrations encode item searches and only accept supported stores', () => {
+  assert.equal(shops.searchUrl('target', ' milk & eggs '), 'https://www.target.com/s?searchTerm=milk%20%26%20eggs');
+  assert.equal(shops.searchUrl('walmart', 'milk'), wm.searchUrl('milk'));
+  assert.equal(shops.searchUrl('unknown', 'milk'), '');
+  const list = { id: 'cl-a', name: 'Food', store: 'target' };
+  assert.deepEqual(shops.withStore(list, 'walmart'), { ...list, store: 'walmart' });
+  assert.deepEqual(shops.withStore(list, ''), { id: 'cl-a', name: 'Food', store: '' });
+  assert.equal(shops.searchUrl('giant-eagle', 'milk'), 'https://www.gianteagle.com/grocery/search?q=milk');
+  assert.equal(shops.searchUrl('kroger', 'eggs'), 'https://www.kroger.com/search?query=eggs');
+  assert.equal(list.store, 'target');
+});
+
+test('Walmart shopping opens a separate tab without navigating Home Base, including on Android', () => {
+  const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const fn = app.match(/function openWalmart\(step\) \{[\s\S]*?\n\}/)[0];
+  for (const userAgent of ['Desktop Chrome', 'Android Chrome']) {
+    const calls = [];
+    const location = { href: 'https://homebase.example/#/lists' };
+    const context = { walmart: wm, navigator: { userAgent }, location, window: { open: (...args) => { calls.push(args); return null; } } };
+    runInNewContext(fn + '; openWalmart({ kind: "search", q: "milk" }); openWalmart({ kind: "cart", url: "https://www.walmart.com/cart" });', context);
+    assert.deepEqual(calls, [[wm.searchUrl('milk'), '_blank', 'noopener'], ['https://www.walmart.com/cart', '_blank', 'noopener']]);
+    assert.equal(location.href, 'https://homebase.example/#/lists');
+  }
+});
 
 const items = (names) => names.map((n, i) => ({ id: 'g' + i, name: n, qty: 1 }));
 const noMatch = () => null; const cart = () => 'https://walmart.example/cart';
@@ -27,6 +70,14 @@ test('walmart Open next: done items drop out, items added mid-run are appended',
   assert.deepEqual(run.queue.map((s) => [s.label, s.opened]), [['milk', true], ['bread', false], ['apples', false]]);
   assert.equal(wm.runView(run, fresh).next.label, 'bread');
   assert.equal(wm.reconcileRun(run, [], []), null, 'no open items → no run');
+});
+test('shopping Open next uses renamed pending items without reopening completed steps', () => {
+  const open = items(['milk', 'eggs']);
+  const run = wm.markNext(wm.newRun(wm.shopQueue(open, noMatch, cart))).run;
+  const fresh = wm.shopQueue(open.map((g) => ({ ...g, name: g.name === 'eggs' ? 'bread' : 'oat milk' })), noMatch, cart);
+  const updated = wm.reconcileRun(run, fresh, open.map((g) => g.id));
+  assert.deepEqual(updated.queue.map((s) => [s.q, s.opened]), [['milk', true], ['bread', false]]);
+  assert.equal(wm.markNext(updated).step.label, 'bread');
 });
 test('walmart Open next: stored safely in localStorage shape, old sessionStorage shape still reads', () => {
   assert.equal(wm.loadRun('not json'), null); assert.equal(wm.loadRun(null), null); assert.equal(wm.loadRun('{"queue":5}'), null);
