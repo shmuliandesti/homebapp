@@ -280,19 +280,28 @@ function bannersHtml() {
 }
 
 // ---------------------------------------------------------------- auth / setup
-function renderAuth(tab = 'start', msg = '') {
+function renderAuth(tab = 'welcome', msg = '') {
   const kidRow = (name = '', age = '') => `<div class="row"><input type="text" name="kid" placeholder="Child's name" value="${esc(name)}" aria-label="Child's name"><input type="text" name="kidage" placeholder="Age" value="${esc(age)}" style="max-width:84px" aria-label="Age"><button type="button" class="x" data-auth="rmkid" aria-label="Remove child">${icon('x', 18)}</button></div>`;
-  app.innerHTML = `
-  <main class="auth" id="main">
-    <div class="card">
-      <div class="logo-mark" aria-hidden="true">🏡</div>
-      <h1>Home Base</h1>
-      <p class="lead">Our family's calendar, chores, meals and budget — in one calm place.</p>
-      <div class="seg full" role="group" aria-label="Get started">
-        <button type="button" data-auth="tab" data-v="start" aria-pressed="${tab === 'start'}">Set up our family</button>
-        <button type="button" data-auth="tab" data-v="join" aria-pressed="${tab === 'join'}">Join on this device</button>
-      </div>
-      ${msg ? `<div class="banner" role="alert">${esc(msg)}</div>` : ''}
+  const brand = `<span class="auth-brand">${iconFilled('home', 24)}<span>Home Base</span></span>`;
+  const art = `<svg class="welcome-art" viewBox="0 0 280 170" aria-hidden="true"><path class="wa-bg" d="M0 170a140 140 0 0 1 280 0z"/><g class="wa-leaf"><path d="M52 150c-10-18-12-38-4-56 12 14 16 36 4 56zM52 150c-16-6-26-18-30-34 16 4 28 16 30 34z"/><path d="M228 150c10-18 12-38 4-56-12 14-16 36-4 56zM228 150c16-6 26-18 30-34-16 4-28 16-30 34z"/></g><g class="wa-house"><path d="M96 92v62h88V92"/><path d="M84 98l56-54 56 54"/></g><path class="wa-heart" d="M140 134c-14-9-21-17-21-25 0-7 5-12 11-12 4 0 8 2 10 6 2-4 6-6 10-6 6 0 11 5 11 12 0 8-7 16-21 25z"/></svg>`;
+  const banner = msg ? `<div class="banner" role="alert">${esc(msg)}</div>` : '';
+  const top = `<header class="auth-top"><button type="button" class="auth-back" data-auth="tab" data-v="welcome">${icon('chevron', 20)}<span>Back</span></button>${brand}</header>`;
+  app.innerHTML = tab === 'welcome' ? `
+  <main class="auth auth-welcome" id="main">
+    <header class="auth-top">${brand}</header>
+    ${art}
+    <h1>Welcome to<br>Home Base</h1>
+    <p class="lead">One calm place for family life.</p>
+    ${banner}
+    <button type="button" class="btn primary welcome-btn" data-auth="tab" data-v="start"><span>Set up our family</span>${icon('chevron', 20)}</button>
+    <button type="button" class="btn welcome-btn outline" data-auth="tab" data-v="join"><span>Join on this device</span>${icon('chevron', 20)}</button>
+    <p class="welcome-foot">Keep everyday family life organized and in sync.</p>
+  </main>` : `
+  <main class="auth auth-form" id="main">
+    ${top}
+    <h1>${tab === 'start' ? 'Set up our family' : 'Join on this device'}</h1>
+    <p class="lead">${tab === 'start' ? 'A few quick details to get started.' : 'Enter your family passcode to open Home Base here.'}</p>
+    ${banner}
       ${tab === 'start' ? `
       <form id="setup" class="grid">
         <label class="field">Family name <input type="text" name="family" value="The Family" required></label>
@@ -304,18 +313,20 @@ function renderAuth(tab = 'start', msg = '') {
           <button type="button" class="btn small" data-auth="addkid">+ Add a child</button></div>
         <label class="field">Family passcode <input type="password" name="pass" minlength="6" autocomplete="new-password" required placeholder="At least 6 characters">
           <span class="small muted">You both use this to sign in on your phones and tablets. Pick something only you two know.</span></label>
-        <label class="check"><input type="checkbox" name="cloud" checked> Sync between our devices (encrypted)</label>
-        <label class="check"><input type="checkbox" name="sample" checked> Add starter meals, chores &amp; rewards</label>
-        <label class="check"><input type="checkbox" name="kosher"> Kosher / Jewish features <span class="small muted">(meat · dairy · pareve, Shabbos times, Jewish holidays)</span></label>
-        <button class="btn primary" type="submit">Create Home Base</button>
+        <div class="auth-switches">
+          <label class="auth-switch"><span><b>Kosher / Jewish features</b><small>Optional · meat, dairy and pareve, Shabbos times, Jewish holidays</small></span><input type="checkbox" class="switch" name="kosher"></label>
+          <label class="auth-switch"><span><b>Sync between our devices</b><small>Encrypted with your passcode</small></span><input type="checkbox" class="switch" name="cloud" checked></label>
+          <label class="auth-switch"><span><b>Starter meals, chores &amp; rewards</b><small>A few examples to begin with</small></span><input type="checkbox" class="switch" name="sample" checked></label>
+        </div>
+        <button class="btn primary welcome-btn" type="submit">Create Home Base</button>
         <p class="note">Sync stores your family's data <b>encrypted with your passcode</b> — the server only ever sees scrambled data, and nobody (including us) can read it without the passcode. Lose the passcode and the synced copy can't be recovered, so keep it somewhere safe.</p>
       </form>` : `
       <form id="join" class="grid">
         <label class="field">Family passcode <input type="password" name="pass" autocomplete="current-password" required></label>
-        <button class="btn primary" type="submit">Open our Home Base</button>
+        <button class="btn primary welcome-btn" type="submit">Open our Home Base</button>
         <p class="small muted">Use the passcode you chose when you set up Home Base on the first device.</p>
       </form>`}
-    </div>
+    <button type="button" class="auth-back-link" data-auth="tab" data-v="welcome">Back</button>
   </main>`;
   app.onclick = (e) => {
     const b = e.target.closest('[data-auth]'); if (!b) return;
@@ -490,7 +501,7 @@ function rerender() {
     <div class="content">
       <header class="topbar">
         ${r === 'home' ? '' : r === 'lists' && ui.listOpen ? `<a class="back" href="#/lists" data-act="lists-hub" aria-label="Back to Lists">${icon('chevron', 22)}</a>` : `<a class="back" href="#/home" aria-label="Back to Home">${icon('chevron', 22)}</a>`}
-        <a class="hb-brand" href="#/home">${icon('home', 22)}<span>Home Base</span></a>
+        <a class="hb-brand" href="#/home">${iconFilled('home', 22)}<span>Home Base</span></a>
         <span class="sync" id="sync"></span>
         <a class="icon-btn set-link" href="#/settings" title="Settings" aria-label="Settings" data-act="settings-home">${icon('settings', 22)}<span>Settings</span></a>
       </header>
@@ -538,7 +549,8 @@ function xTile({ label, value, sub = '', on = false, cls = '', vcls = '', attrs 
 }
 const xSeg = (act, cur, items, label = '') => `<div class="x-seg" role="group" aria-label="${esc(label)}">${items.map(([v, l]) => `<button type="button" data-act="${act}" data-v="${esc(v)}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
 const xBar = (pct, tone = '') => `<div class="x-bar ${tone}" role="presentation"><i style="width:${Math.max(0, Math.min(100, Math.round(pct || 0)))}%"></i></div>`;
-const tRow = (time, color, title, attrs = '', tag = 'button') => `<${tag}${tag === 'button' ? ' type="button"' : ''} class="t-row" ${attrs}><span class="t-time">${esc(time)}</span><span class="t-dot" style="--c:${color}" aria-hidden="true"></span><span class="t-title">${title}</span>${tag === 'div' ? '' : icon('chevron', 18)}</${tag}>`;
+const clock = (s) => String(s).replace(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i, (_, h, m, ap) => `${h}:${m || '00'} ${ap.toUpperCase()}`);
+const tRow = (time, color, title, attrs = '', tag = 'button') => `<${tag}${tag === 'button' ? ' type="button"' : ''} class="t-row" ${attrs}><span class="t-time">${esc(clock(time))}</span><span class="t-dot" style="--c:${color}" aria-hidden="true"></span><span class="t-title">${title}</span>${tag === 'div' ? '' : icon('chevron', 18)}</${tag}>`;
 const whoRow = (label, act, attr, list, on) => `<div class="home-people who-row" role="group" aria-label="${label}">${list.map((m) => `<button type="button" data-act="${act}" data-${attr}="${esc(m.id)}" aria-pressed="${on(m)}"><span class="person-initial" aria-hidden="true">${esc(initials(m.name))}</span><span>${esc(m.name)}</span></button>`).join('')}</div>`;
 const xCheck = (attrs, on, label) => `<button type="button" class="x-check" ${attrs} aria-pressed="${!!on}" aria-label="${esc(label)}">${icon('check', 14)}</button>`;
 const kindBadge = (k) => (k && kosher() ? xBadge(k, k) : '');
@@ -2245,7 +2257,10 @@ const qaItems = () => quickAddItems({ features: ROUTES.map(([r]) => r).filter((r
 function quickAddHtml() {
   const open = !!ui.quickAdd;
   return `${open ? `<div class="qa-dim" data-act="quick-add" aria-hidden="true"></div>
-    <div class="qa-stack" role="menu" aria-label="Add">${qaItems().map((x, i) => `<button class="qa-pill" role="menuitem" data-act="qa-go" data-k="${x.k}" style="--i:${i}"><span class="qa-lbl">${esc(x.label)}</span><span class="qa-ic">${icon(x.icon, 20)}</span></button>`).join('')}</div>` : ''}
+    <section class="qa-sheet" aria-label="Add to Home Base"><span class="qa-grab" aria-hidden="true"></span><h2>Add to Home Base</h2><p>Capture it now, sort it later.</p>
+    <div class="qa-stack" role="menu" aria-label="Add">${qaItems().map((x, i) => `<button class="qa-pill" role="menuitem" data-act="qa-go" data-k="${x.k}" style="--i:${i}"><span class="qa-lbl">${esc(x.label)}</span><span class="qa-ic">${icon(x.icon, 24)}</span></button>`).join('')}</div>
+    <button type="button" class="qa-brain" data-act="qa-brain"><span class="qa-mic" aria-hidden="true">${icon('mic', 22)}</span><span><b>Brain dump</b><small>Type or say it all; Home Base sorts it.</small></span>${icon('chevron', 18)}</button>
+    <button type="button" class="qa-close" data-act="quick-add">Close</button></section>` : ''}
     `;
 }
 // Widest bubble on top, narrowest at the bottom by the + (Esti, 11:14 AM). quickAddItems sorts by label length;
@@ -2525,7 +2540,7 @@ function whoButton() {
 function sheet(html, onSubmit) {
   const d = document.createElement('dialog');
   d.className = 'sheet';
-  d.innerHTML = `<form class="sheet-inner" method="dialog"><header class="editor-top"><span class="hb-brand">${icon('home', 20)} Home Base</span><button type="submit" class="icon-btn" value="cancel" formnovalidate aria-label="Close editor">${icon('x', 20)}</button></header>${html}</form>`;
+  d.innerHTML = `<form class="sheet-inner" method="dialog"><header class="editor-top"><button type="submit" class="icon-btn ed-back" value="cancel" formnovalidate aria-label="Close editor">${icon('chevron', 22)}</button><span class="hb-brand">${iconFilled('home', 20)} Home Base</span></header>${html}</form>`;
   document.body.appendChild(d);
   const form = d.querySelector('form');
   d.addEventListener('close', () => d.remove());
@@ -2559,18 +2574,18 @@ function eventSheet(ev, on, prefill = null) {
   const r = ev.recur || { freq: 'none', days: [] };
   const recurring = r.freq !== 'none';
   const d = sheet(`
-    <h2>${isNew ? 'New event' : 'Edit event'}</h2>
+    <h2>${isNew ? 'Add event' : 'Edit event'}</h2><p class="sheet-sub">A few details and you’re set.</p>
     <div class="field"><label for="ev-title">What</label>
       <div class="hl-wrap"><div class="hl-back" aria-hidden="true"></div><input type="text" id="ev-title" name="title" value="${esc(ev.title)}" required placeholder="e.g. Dentist 3pm" autocomplete="off"></div>
       <div class="time-hit" hidden role="status"></div></div>
     <div class="field"><span>Who</span>${whoPick(ev.who || [])}</div>
-    <label class="field">Date <input type="date" name="date" value="${esc(ev.date)}" required></label>
+    <label class="field has-ic">${icon('calendar', 20)}Date <input type="date" name="date" value="${esc(ev.date)}" required></label>
     <label class="check"><input type="checkbox" name="allDay" ${ev.allDay ? 'checked' : ''}> All day</label>
-    <div class="grid two" data-times><label class="field">Starts <input type="time" name="start" value="${esc(ev.start || '')}"></label><label class="field">Ends <input type="time" name="end" value="${esc(ev.end || '')}"></label></div>
-    <label class="field">Reminder <select name="remind">${x15.REMIND_OPTIONS.map(([v, l]) => `<option value="${v}" ${(Number(ev.remind) || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label class="field">Repeats <select name="freq">${repeatOptions(ev.date, r)}</select></label>
+    <div class="grid two" data-times><label class="field has-ic">${icon('clock', 20)}Starts <input type="time" name="start" value="${esc(ev.start || '')}"></label><label class="field has-ic">${icon('clock', 20)}Ends <input type="time" name="end" value="${esc(ev.end || '')}"></label></div>
+    <label class="field has-ic">${icon('bell', 20)}Reminder <select name="remind">${x15.REMIND_OPTIONS.map(([v, l]) => `<option value="${v}" ${(Number(ev.remind) || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="field has-ic">${icon('refresh', 20)}Repeats <select name="freq">${repeatOptions(ev.date, r)}</select></label>
     <div class="field" data-weekly ${r.freq === 'weekly' ? '' : 'hidden'}><span>On</span>${daysPick(r.days && r.days.length ? r.days : [dow(ev.date)])}</div>
-    <label class="field" data-until ${recurring ? '' : 'hidden'}>Until (optional) <input type="date" name="until" value="${esc(r.until || '')}"></label>
+    <label class="field has-ic" data-until ${recurring ? '' : 'hidden'}>${icon('calendar', 20)}Until (optional) <input type="date" name="until" value="${esc(r.until || '')}"></label>
     <label class="field">Notes <textarea name="notes">${esc(ev.notes || '')}</textarea></label>
     ${!isNew && recurring ? '<p class="small muted">Changes apply to every time this repeats.</p>' : ''}
     <div class="sheet-actions">
@@ -3176,7 +3191,7 @@ function viewSitter() {
   const len = ui.sitLen || 'tonight'; const l = links[0];
   const steps = sitSteps(); const bed = sit.splitSteps(steps).timed.find((s) => /bed|lights|sleep/i.test(s.text));
   const hero = `<section class="card sitter-duration"><h2>${icon('calendar', 22)} Sharing duration</h2><small class="muted">Babysitter Briefing · ${l ? 'Ready' : 'Not shared yet'}</small>${l ? `<p>Turns off ${esc(sit.fmtUntil(l.expiresAt))}</p><div class="sitter-link-actions"><button type="button" class="x-link" data-act="sit-send" data-id="${esc(l.id)}">Copy sitter link →</button><button type="button" class="x-link" data-act="sit-preview" data-id="${esc(l.id)}">Preview view</button><button type="button" class="x-link" data-act="sit-off" data-id="${esc(l.id)}">Turn off now</button></div>` : `<div class="sitter-lengths" role="group" aria-label="How long">${sit.LENGTHS.map(([k, n]) => `<button type="button" data-act="sit-len" data-v="${k}" aria-pressed="${len === k}"><span class="length-radio" aria-hidden="true"></span>${n}</button>`).join('')}</div>`}</section>`;
-  const sched = xCard('Tonight’s Schedule', sitScheduleRows(steps, true) + `<div class="row" style="gap:14px;flex-wrap:wrap"><button type="button" class="x-link x-more" data-act="sit-step">+ Add a step</button><button type="button" class="x-link x-more" data-act="sit-fill">+ From bedtime routines</button></div>`,
+  const sched = xCard('Tonight’s guide', sitScheduleRows(steps, true) + `<div class="row" style="gap:14px;flex-wrap:wrap"><button type="button" class="x-link x-more" data-act="sit-step">+ Add a step</button><button type="button" class="x-link x-more" data-act="sit-fill">+ From bedtime routines</button></div>`,
     { right: bed ? xBadge(`Bedtime ${choreview.fmtTime(bed.time).t}`, 'rose') : '' });
   return `<div class="x-wrap sitter-layout">${hero}${sched}<div class="sitter-info-grid">${sitContactsCard(info, true)}${sitHouseCard(info, true)}</div>${l ? '' : `<button type="button" class="btn primary page-action" data-act="sit-make">Make sitter guide</button>`}
     <p class="small muted" style="margin:4px 2px 0">🔒 The babysitter sees only this page, nothing else in Home Base. Changes here update the link.</p></div>`;
@@ -3550,6 +3565,7 @@ const actions = {
   'meal-view': () => mealViewSheet(),
   'meal-more': () => { ui.mealMore = !ui.mealMore; rerender(); },
   'quick-add': () => { ui.quickAdd = !ui.quickAdd; rerender(); },
+  'qa-brain': () => { ui.quickAdd = false; rerender(); brainDumpSheet(); },
   'qa-go': (el) => quickAddGo(el.dataset.k),
   'nav-pill': (el) => {
     const k = el.dataset.v; const on = navBar().includes(k); const res = toggleNav(navBar(), k, !on);
