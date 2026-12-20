@@ -20,3 +20,21 @@ export function withStore(list, id) {
   next.store = storeOf(id) ? id : '';
   return next;
 }
+// Keep unconnected local shops visible without inventing a product-search URL.
+export function otherNearbyStores(places) {
+  const known = new Set(nearbyStores(places).map((s) => s.name.toLowerCase()));
+  const seen = new Set();
+  return (places || []).filter((p) => {
+    const name = String(p.name || '').trim().toLowerCase();
+    if (!name || !Number.isFinite(p.mi) || p.mi < 0 || p.mi > 15 || seen.has(name)) return false;
+    if ([...known].some((k) => name === k || name.startsWith(k + ' '))) return false;
+    seen.add(name); return true;
+  }).sort((a, b) => a.mi - b.mi);
+}
+export function storeIcon(id) {
+  if (id === 'target') return '<svg viewBox="0 0 32 32" width="30" height="30"><circle cx="16" cy="16" r="14" fill="currentColor"/><circle cx="16" cy="16" r="9" fill="white"/><circle cx="16" cy="16" r="5" fill="currentColor"/></svg>';
+  if (id === 'walmart') return '<svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M16 3v6m0 14v6M4.7 9.5l5.2 3m12.2 7l5.2 3M4.7 22.5l5.2-3m12.2-7l5.2-3"/></svg>';
+  if (id === 'giant-eagle') return '<span class="store-wordmark">giant<br>eagle</span>';
+  if (id === 'kroger') return '<span class="store-wordmark">Kroger</span>';
+  return '';
+}

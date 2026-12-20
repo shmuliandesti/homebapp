@@ -3028,9 +3028,15 @@ function walmartRow(i) {
 }
 
 // ---------------------------------------------------------------- her own food lists (customlists.js)
+function storeChoiceRows(rows, selected) {
+  return rows.map((s) => `<label class="store-choice"><input type="radio" name="store" value="${esc(s.id)}" ${s.id === selected ? 'checked' : ''}><span class="store-logo store-logo-${esc(s.id)}" aria-hidden="true">${shopstores.storeIcon(s.id)}</span><span>${esc(s.name)}</span></label>`).join('');
+}
 function storePicker(selected = '') {
-  return `<button type="button" class="btn ghost" data-integrations aria-expanded="false">Integrations${shopstores.storeOf(selected) ? ' · ' + esc(shopstores.storeOf(selected).name) : ''}</button>
-    <div data-store-options hidden><p class="small muted" data-store-location></p><label class="field">Food store <select name="store" aria-label="Food store"><option value="">No integration</option>${shopstores.STORES.map((s) => `<option value="${s.id}" ${s.id === selected ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label><p class="small muted">Open each item as a search in a new tab. Add products and check out on the store’s website.</p></div>`;
+  return `<section class="store-integrations"><button type="button" class="store-integrations-toggle" data-integrations aria-expanded="false">${icon('basket', 24)}<span>Store integrations</span>${icon('chevron', 18)}</button>
+    <div data-store-options hidden><div class="store-location">${icon('pin', 24)}<div><b>Using ZIP from Settings</b><p class="small muted" data-store-location>We’ll use your saved ZIP code to suggest supported stores.</p></div></div>
+    <div data-store-choices><b>Supported stores</b><p class="small muted">Choose a store to use with this list.</p><div class="store-choice-list" role="group" aria-label="Supported stores">${storeChoiceRows(shopstores.STORES, selected)}</div></div>
+    <label class="store-choice store-none"><input type="radio" name="store" value="" ${!shopstores.storeOf(selected) ? 'checked' : ''}><span>No integration</span></label>
+    <p class="small muted">Opens each item in a separate tab at the selected store. Store sites handle product selection and checkout.</p></div></section>`;
 }
 function wireStorePicker(dialog) {
   let loaded = false;
@@ -3043,7 +3049,7 @@ function wireStorePicker(dialog) {
 async function loadStoreChoices(dialog) {
   const zip = String(store.doc.family.zip || '').trim();
   const note = dialog.querySelector('[data-store-location]');
-  note.textContent = zip ? `Finding supported stores within 15 miles of ${zip} from Settings…` : 'Add your ZIP code in Settings to find nearby stores. All supported stores are shown below.';
+  note.textContent = zip ? `Finding stores within 15 miles of ${zip} from Settings…` : 'Add your ZIP code in Settings to find nearby stores. Supported stores are shown below.';
   if (!zip) return;
   try {
     const geoResponse = await fetch('/api/fun/geo?zip=' + encodeURIComponent(zip));
@@ -3052,12 +3058,12 @@ async function loadStoreChoices(dialog) {
     const data = await response.json(); if (!response.ok || !data.ok) throw new Error();
     if (!dialog.isConnected) return;
     const nearby = shopstores.nearbyStores(data.stores); const ids = new Set(nearby.map((s) => s.id));
-    const select = dialog.querySelector('[name=store]'); const selected = select.value;
-    const options = (rows) => rows.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
-    select.innerHTML = `<option value="">No integration</option>${nearby.length ? `<optgroup label="Nearby · within 15 miles">${options(nearby)}</optgroup>` : ''}<optgroup label="Other supported stores">${options(shopstores.STORES.filter((s) => !ids.has(s.id)))}</optgroup>`;
-    select.value = selected;
-    note.textContent = nearby.length ? `Nearby ${geo.label || zip} · from OpenStreetMap. Check delivery or pickup on the store’s website.` : `No supported stores found within 15 miles of ${zip}. Other supported stores are listed below.`;
-  } catch { if (dialog.isConnected) note.textContent = `Couldn’t check stores near ${zip}. All supported stores are shown below; try reopening Integrations later.`; }
+    const selected = dialog.querySelector('[name=store]:checked')?.value || '';
+    const other = shopstores.STORES.filter((s) => !ids.has(s.id));
+    const local = shopstores.otherNearbyStores(data.stores);
+    dialog.querySelector('[data-store-choices]').innerHTML = `${nearby.length ? `<b>Nearby supported stores</b><p class="small muted">Choose a store to use with this list.</p><div class="store-choice-list" role="group" aria-label="Nearby supported stores">${storeChoiceRows(nearby, selected)}</div>` : ''}${local.length ? `<b class="store-group-title">Other nearby stores</b><div class="store-choice-list" role="list" aria-label="Other nearby stores">${local.map((s) => `<div class="store-choice store-local" role="listitem"><span class="store-logo" aria-hidden="true">${icon('basket', 26)}</span><span>${esc(s.name)}<small>${s.mi.toFixed(1)} miles · Shopping integration unavailable</small></span></div>`).join('')}</div>` : ''}<b class="store-group-title">${nearby.length ? 'Other supported stores' : 'Supported stores'}</b><div class="store-choice-list" role="group" aria-label="Other supported stores">${storeChoiceRows(other, selected)}</div>`;
+    note.textContent = nearby.length || local.length ? `Near ${geo.label || zip} · within 15 miles. Store locations from OpenStreetMap; check pickup or delivery on the store’s website.` : `No stores found within 15 miles of ${zip}. Supported stores are listed below.`;
+  } catch { if (dialog.isConnected) note.textContent = `Couldn’t check stores near ${zip}. Supported stores are shown below; try reopening Integrations later.`; }
 }
 const storeRunKey = (list, integration) => `homebase.store.shopRun:${list}:${integration.id}`;
 function storeShoppingState(list, integration) {

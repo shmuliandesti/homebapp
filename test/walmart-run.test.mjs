@@ -110,3 +110,10 @@ test('walmart bar: before a run it is the Shop pill; a run turns it into Open ne
   const run = wm.markNext(wm.newRun(fresh)).run;
   assert.equal(wm.runView(run, fresh).shop, false, 'a run: the Open next bar');
 });
+
+
+test('nearby unconnected grocery shops remain visible, deduplicated and within 15 miles', () => {
+  const places = [{ name: 'Walmart Supercenter', mi: 1 }, { name: 'Local Grocery', mi: 3 }, { name: 'local grocery', mi: 4 }, { name: 'Corner Market', mi: 2 }, { name: 'Far Grocery', mi: 16 }, { name: 'Missing distance' }];
+  assert.deepEqual(shops.otherNearbyStores(places).map((p) => p.name), ['Corner Market', 'Local Grocery']);
+  assert.equal(shops.searchUrl('Local Grocery', 'milk'), '', 'unconnected shops never get a made-up integration');
+});
