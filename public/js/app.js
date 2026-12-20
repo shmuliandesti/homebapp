@@ -1885,10 +1885,10 @@ function holidayTodoInner(h) {
   return `${todoForm(hol.holListId(h.id))}<ul class="items todo-list">${items.map(todoRow).join('') || '<p class="small muted" style="margin:6px 0 0">No to-dos yet. They also show on the Lists page.</p>'}</ul>`;
 }
 // Adults / Kids counts on each holiday meal (Esti, 2026-11-08: "Each meal for holidays should allow for adult guest
-// and child guest count"). Each blank = "–"; the first + sets 1; typed counts work too.
+// and child guest count"). Empty counts display 0; the first + sets 1; typed counts work too.
 function guestStepper(act, data, g, lbl, name, word) {
   const w = word.toLowerCase();
-  return `<span class="stepper hm-guests" role="group" aria-label="${word} for ${esc(lbl)}"><span class="hm-cl" aria-hidden="true">${word}</span><button type="button" class="x" data-act="${act}" ${data} data-v="-1" aria-label="Fewer ${w} for ${esc(lbl)}" ${g ? '' : 'disabled'}>−</button><input type="number" inputmode="numeric" min="1" max="${hol.MAX_MEAL_GUESTS}" class="hm-gin" name="${esc(name)}" data-act="${act}-set" ${data} value="${g || ''}" placeholder="–" aria-label="${word} for ${esc(lbl)}"><button type="button" class="x" data-act="${act}" ${data} data-v="1" aria-label="More ${w} for ${esc(lbl)}">+</button></span>`;
+  return `<span class="stepper hm-guests" role="group" aria-label="${word} for ${esc(lbl)}"><span class="hm-cl" aria-hidden="true">${word}</span><button type="button" class="x" data-act="${act}" ${data} data-v="-1" aria-label="Fewer ${w} for ${esc(lbl)}" ${g ? '' : 'disabled'}>−</button><input type="number" inputmode="numeric" min="0" max="${hol.MAX_MEAL_GUESTS}" class="hm-gin" name="${esc(name)}" data-act="${act}-set" ${data} value="${g ?? 0}" placeholder="0" aria-label="${word} for ${esc(lbl)}"><button type="button" class="x" data-act="${act}" ${data} data-v="1" aria-label="More ${w} for ${esc(lbl)}">+</button></span>`;
 }
 function holidayMealRow(day, p, h) {
   // Layout (Esti, 2026-11-08: "Put the food underneath the meal name and the guest count to the right of the meal name"):
@@ -3784,7 +3784,7 @@ document.addEventListener('change', async (e) => {
   if (a === 'set-simple') { setSimple(el.value); toast(el.value ? 'Simple view is on for Home' : 'Simple view is off'); rerender(); }
   if (a === 'set-me') { session.parentId = el.value; setSession(session); rerender(); }
   if (a === 'ynab-demo') { ynab.setMode(el.checked ? 'demo' : 'live'); loadMoney(); }
-  if (a === 'meal-guests-set') { const p = planFor(el.dataset.day, el.dataset.slot); if (p) store.upsert('mealPlan', hol.withCount(p, el.dataset.k === 'kids' ? 'kids' : 'adults', hol.parseGuests(el.value))); return; }
+  if (a === 'meal-guests-set') { const p = planFor(el.dataset.day, el.dataset.slot); const count = hol.parseGuests(el.value); el.value = String(count ?? 0); if (p) store.upsert('mealPlan', hol.withCount(p, el.dataset.k === 'kids' ? 'kids' : 'adults', count)); return; }
   if (a === 'nav-toggle') {
     const k = el.value; const res = toggleNav(navBar(), k, el.checked);
     if (res.refused) { el.checked = true; toast(NAV_HINT); return; }

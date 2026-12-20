@@ -1,5 +1,6 @@
 import test from 'node:test';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import * as hol from '../public/js/holidays.js';
 import { copyHoliday, scaleIng } from '../public/js/extras.js';
@@ -135,4 +136,20 @@ test('holiday meal card layout: name + steppers on row 1, food on row 2; stepper
   assert.ok(top > 0 && counts > top && food > counts, 'steppers sit in the top row, food after it');
   assert.ok(!row.includes('hm-gt'), 'no duplicate 👥 line');
   assert.match(app, /a === 'pick-meal' && e\.target\.closest\('\.hm-counts'\)\) return;/);
+});
+
+ test('holiday meal empty adults and kids display zero without changing saved counts', () => {
+  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const start = app.indexOf('function guestStepper(');
+  const fn = app.slice(start, app.indexOf('\n}', start) + 2);
+  const render = vm.runInNewContext(`(${fn})`, { hol, esc: String });
+  for (const word of ['Adults', 'Kids']) {
+    for (const count of [null, undefined, 0]) {
+      const html = render('meal-guests', '', count, 'Dinner', word.toLowerCase(), word);
+      assert.match(html, /value="0" placeholder="0"/);
+      assert.match(html, /min="0"/);
+      assert.match(html, /data-v="-1"[^>]*disabled/);
+    }
+    assert.match(render('meal-guests', '', 3, 'Dinner', word.toLowerCase(), word), /value="3"/);
+  }
 });
