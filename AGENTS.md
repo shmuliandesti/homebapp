@@ -35,3 +35,4 @@ use the editor.
 - `src/routes/index.tsx` only stands in for the old `index.html`, and `src/routes/api/$.ts` only passes `/api/*` to the original server code with `public.vaults` as its storage. Why: keeps the original code unchanged.
 - Tailwind (`src/styles.css`) is not loaded on any page. Why: its resets would change the original look.
 - The original tests are in `test/` and run with `bun run test:homebase` (Node's test runner, not vitest).
+- AI features call the Lovable AI Gateway SDK from their own server route (`src/routes/api/brain.ts` with `src/lib/*.server.ts`), not from the original server code, and the route accepts only a family whose vault exists. Why: the key stays on the server and only synced families can spend AI usage.

@@ -89,3 +89,62 @@ export function speechText(parts) {
   }
   return out.join(' ');
 }
+
+// ---------------------------------------------------------------- assistant plan
+// The Brain dump assistant (the server's AI) answers with a reply and proposed actions. Nothing it
+// says is trusted as is: cleanPlan keeps only what Home Base can really add, with real dates, times,
+// people and lists, so the preview the family confirms is exactly what gets saved.
+const ISO_RX = /^\d{4}-\d{2}-\d{2}$/;
+const HM_RX = /^([01]\d|2[0-3]):[0-5]\d$/;
+const tidy = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+export const validDate = (s) => ISO_RX.test(String(s)) && iso(fromIso(String(s))) === String(s);
+export const validTime = (s) => HM_RX.test(String(s));
+export const KIND_LABEL = { shopping: 'Shopping', event: 'Calendar', todo: 'To-do' };
+// An event with a start but no end lasts an hour (never past midnight).
+export function endOf(start) {
+  const [h, m] = String(start).split(':').map(Number); const t = h * 60 + m + 60;
+  return t >= 24 * 60 ? '23:59' : `${pad(Math.floor(t / 60))}:${pad(t % 60)}`;
+}
+export function cleanItems(list) {
+  const out = []; const seen = new Set();
+  for (const x of Array.isArray(list) ? list : []) {
+    const n = tidy(x, 60); const k = n.toLowerCase();
+    if (!n || seen.has(k)) continue;
+    seen.add(k); out.push(cap(n)); if (out.length >= 40) break;
+  }
+  return out;
+}
+// ctx: { today, memberIds: [id], listIds: [id] }
+export function cleanAction(a, ctx) {
+  if (!a || typeof a !== 'object') return null;
+  const members = new Set(ctx.memberIds || []);
+  const who = (Array.isArray(a.who) ? a.who : []).filter((id) => members.has(id));
+  if (a.kind === 'shopping' || a.kind === 'grocery') {
+    const items = cleanItems(a.items);
+    if (!items.length) return null;
+    const list = (ctx.listIds || []).includes(a.list_id ?? a.list) ? (a.list_id ?? a.list) : 'grocery';
+    return { kind: 'shopping', items, list };
+  }
+  const title = cap(tidy(a.title, 120));
+  if (!title) return null;
+  if (a.kind === 'event') {
+    const start = validTime(a.start) ? a.start : '';
+    const end = start && validTime(a.end) && a.end > start ? a.end : '';
+    return { kind: 'event', title, date: validDate(a.date) ? a.date : ctx.today, start, end, allDay: !start, who: who.length ? [...new Set(who)] : ['family'] };
+  }
+  if (a.kind === 'todo') return { kind: 'todo', title, due: validDate(a.date ?? a.due) ? (a.date ?? a.due) : '', who: who[0] || '' };
+  return null;
+}
+export function cleanPlan(raw, ctx) {
+  const actions = [];
+  for (const r of raw && Array.isArray(raw.actions) ? raw.actions.slice(0, 30) : []) {
+    const a = cleanAction(r, ctx); if (!a) continue;
+    const same = a.kind === 'shopping' && actions.find((x) => x.kind === 'shopping' && x.list === a.list);
+    if (same) same.items = cleanItems([...same.items, ...a.items]); else actions.push(a);
+  }
+  return {
+    reply: tidy(raw && raw.reply, 240) || (actions.length ? 'Got it! Here’s what I put together.' : 'I couldn’t find anything to add in that.'),
+    closing: tidy(raw && raw.closing, 160) || (actions.length ? 'Does everything look right?' : 'Want to try again?'),
+    actions,
+  };
+}

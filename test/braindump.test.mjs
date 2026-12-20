@@ -36,3 +36,39 @@ test('Android repeats the growing sentence: keep the last version only', () => {
   assert.equal(bd.speechText(['need milk', 'call mom']), 'need milk call mom');
   assert.equal(bd.speechText(['drive to doctor', 'drive to']), 'drive to doctor');
 });
+
+// ---- the assistant: what it proposes is checked before the family sees it
+const ctx = { today: '2026-12-20', memberIds: ['m1', 'm2'], listIds: ['grocery', 'walmart', 'cl-1'] };
+test('assistant plan: the owner example becomes three separate things', () => {
+  const p = bd.cleanPlan({ reply: 'Got it! I’ve organized that into three things for you.', closing: 'Does everything look right?', actions: [
+    { kind: 'shopping', title: 'Milk and eggs', items: ['milk', 'eggs'], list_id: 'walmart', date: '', start: '', end: '', who: [] },
+    { kind: 'event', title: 'Harrison’s dentist appointment', items: [], list_id: '', date: '2026-12-22', start: '16:00', end: '', who: ['m1'] },
+    { kind: 'todo', title: 'make lasagna', items: [], list_id: '', date: '', start: '', end: '', who: [] },
+  ] }, ctx);
+  assert.equal(p.reply, 'Got it! I’ve organized that into three things for you.');
+  assert.deepEqual(p.actions, [
+    { kind: 'shopping', items: ['Milk', 'Eggs'], list: 'walmart' },
+    { kind: 'event', title: 'Harrison’s dentist appointment', date: '2026-12-22', start: '16:00', end: '', allDay: false, who: ['m1'] },
+    { kind: 'todo', title: 'Make lasagna', due: '', who: '' },
+  ]);
+});
+test('assistant plan: unknown lists, people, dates and times never reach the preview', () => {
+  const p = bd.cleanPlan({ actions: [
+    { kind: 'shopping', items: ['Bread', 'bread', ' '], list_id: 'costco' },
+    { kind: 'shopping', items: ['Jam'], list_id: 'nope' },
+    { kind: 'event', title: 'Party', date: '2026-02-31', start: '25:00', end: '09:00', who: ['stranger'] },
+    { kind: 'todo', title: '', date: '2026-12-21' },
+    { kind: 'delete-everything', title: 'x' },
+    { kind: 'shopping', items: [] },
+  ] }, ctx);
+  assert.deepEqual(p.actions, [
+    { kind: 'shopping', items: ['Bread', 'Jam'], list: 'grocery' },
+    { kind: 'event', title: 'Party', date: '2026-12-20', start: '', end: '', allDay: true, who: ['family'] },
+  ]);
+  assert.equal(bd.cleanPlan(null, ctx).actions.length, 0);
+  assert.equal(bd.cleanPlan({ actions: [] }, ctx).closing, 'Want to try again?');
+});
+test('assistant plan: an event without an end lasts an hour, never past midnight', () => {
+  assert.equal(bd.endOf('16:00'), '17:00');
+  assert.equal(bd.endOf('23:30'), '23:59');
+});

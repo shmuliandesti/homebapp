@@ -474,7 +474,7 @@ function viewMore() {
   const label = { chores: 'Chores & rewards', holidays: k0 ? 'Holidays & zmanim' : 'Holidays' };
   const description = { calendar: 'Events and reminders', meals: 'Plans, recipes and leftovers', lists: 'Groceries, to-dos and custom lists', chores: 'Routines, stars and rewards', money: 'Your connected budget', holidays: k0 ? 'Dates, preparations and times' : 'Dates and preparations', fun: 'Family activities', sitter: 'Tonight’s guide and sharing' };
   const ic = { ...ROUTE_ICON, lists: 'list', chores: 'broom', sitter: 'users' };
-  return `<div class="more-page">${hearth.groupedMore(ROUTES.map(([k]) => k)).map(([group, keys]) => `<section class="more-section"><h2>${esc(group)}</h2><div class="more-links">${keys.map((k) => `<a class="more-entry" href="#/${k}"><span class="more-icon">${icon(ic[k], 24)}</span><span><b>${esc(label[k] || routeInfo(k)[2])}</b><small>${esc(description[k] || '')}</small></span>${icon('chevron', 18)}</a>`).join('')}</div></section>`).join('')}<a class="more-entry more-settings" href="#/settings"><span class="more-icon">${icon('settings', 24)}</span><span><b>Settings</b><small>Family, location, connections and backups</small></span>${icon('chevron', 18)}</a><button type="button" class="more-entry more-settings" data-act="quick-add"><span class="more-icon">${icon('plus', 24)}</span><span><b>Add to Home Base</b><small>An event, task, grocery item, to-do and more</small></span>${icon('chevron', 18)}</button><button type="button" class="more-entry more-settings" data-act="brain-dump"><span class="more-icon">${icon('sparkles', 24)}</span><span><b>Brain dump</b><small>Type or speak; organize it into your lists and calendar</small></span>${icon('chevron', 18)}</button></div>`;
+  return `<div class="more-page">${hearth.groupedMore(ROUTES.map(([k]) => k)).map(([group, keys]) => `<section class="more-section"><h2>${esc(group)}</h2><div class="more-links">${keys.map((k) => `<a class="more-entry" href="#/${k}"><span class="more-icon">${icon(ic[k], 24)}</span><span><b>${esc(label[k] || routeInfo(k)[2])}</b><small>${esc(description[k] || '')}</small></span>${icon('chevron', 18)}</a>`).join('')}</div></section>`).join('')}<a class="more-entry more-settings" href="#/settings"><span class="more-icon">${icon('settings', 24)}</span><span><b>Settings</b><small>Family, location, connections and backups</small></span>${icon('chevron', 18)}</a><button type="button" class="more-entry more-settings" data-act="quick-add"><span class="more-icon">${icon('plus', 24)}</span><span><b>Add to Home Base</b><small>An event, task, grocery item, to-do and more</small></span>${icon('chevron', 18)}</button><button type="button" class="more-entry more-settings" data-act="brain-dump"><span class="more-icon">${icon('sparkles', 24)}</span><span><b>Brain dump</b><small>Tap, talk, and Home Base sorts it out</small></span>${icon('chevron', 18)}</button></div>`;
 }
 // ---- Warm Hearth: Simple view (per device) and the folded "today's details" on Home.
 const HOME_MORE_KEY = 'homebase.homeMore.v1';
@@ -2278,7 +2278,7 @@ function quickAddHtml() {
   return `${open ? `<div class="qa-dim" data-act="quick-add" aria-hidden="true"></div>
     <section class="qa-sheet" aria-label="Add to Home Base"><span class="qa-grab" aria-hidden="true"></span><h2>Add to Home Base</h2><p>Capture it now, sort it later.</p>
     <div class="qa-stack" role="menu" aria-label="Add">${qaItems().map((x, i) => `<button class="qa-pill" role="menuitem" data-act="qa-go" data-k="${x.k}" style="--i:${i}"><span class="qa-lbl">${esc(x.label)}</span><span class="qa-ic">${icon(x.icon, 24)}</span></button>`).join('')}</div>
-    <button type="button" class="qa-brain" data-act="qa-brain"><span class="qa-mic" aria-hidden="true">${icon('mic', 22)}</span><span><b>Brain dump</b><small>Type or say it all; Home Base sorts it.</small></span>${icon('chevron', 18)}</button>
+    <button type="button" class="qa-brain" data-act="qa-brain"><span class="qa-mic" aria-hidden="true">${icon('mic', 22)}</span><span><b>Brain dump</b><small>Tap, talk, and Home Base sorts it all out.</small></span>${icon('chevron', 18)}</button>
     <button type="button" class="qa-close" data-act="quick-add">Close</button></section>` : ''}
     `;
 }
@@ -3279,110 +3279,182 @@ async function renderSitterView() {
   app.addEventListener('click', (e) => { const b = e.target.closest('[data-sitck]'); if (!b) return; const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.closest('.x-row, .ch-row').classList.toggle('done', on); });
 }
 // ---------------------------------------------------------------- brain dump
-// Esti, Nov 9: a quick button on every page opens a pop-up chat; what you type is sorted into
-// Grocery, the Calendar and To-dos, each reply with Undo. Plain rules (no AI), so it can misfile.
-const BD_EMO = { grocery: '🛒', todo: '✅', event: '📅' };
-function bdOpts() { return { today: today(), aisleOf: guessAisle, detectTime, stripTime, names: store.list('members').map((m) => ({ id: m.id, name: m.name })).filter((m) => m.name) }; }
+// Brain dump is an assistant: tap the mic and talk (or type). The server's AI understands the whole
+// message and proposes actions; they are shown for review and nothing is saved until the family
+// taps "Confirm and add everything". Speech is never shown as a transcript.
+const BD_IC = { shopping: 'basket', event: 'calendar', todo: 'check' };
+const bdLists = () => clists.foodLists(store.list('lists'));
+const bdListName = (id) => (bdLists().find(([k]) => k === id) || ['', 'Grocery'])[1];
+const bdDay = (d) => fmtDate(d, { weekday: 'long', month: 'long', day: 'numeric' });
+function bdContext() {
+  const now = new Date(); const custom = clists.customLists(store.list('lists'));
+  return {
+    today: today(), now: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+    weekday: now.toLocaleDateString('en-US', { weekday: 'long' }), family: String(store.doc.family?.name || '').slice(0, 60),
+    members: members().filter((m) => m.name).slice(0, 20).map((m) => ({ id: m.id, name: String(m.name).slice(0, 40), role: m.role === 'kid' ? 'child' : 'parent' })),
+    lists: bdLists().slice(0, 8).map(([id, name]) => ({ id, name: String(name).slice(0, 40), store: id === 'walmart' ? 'Walmart' : (shopstores.storeOf(custom.find((l) => l.id === id)?.store)?.name || '') })),
+  };
+}
+// A reviewed action back in the assistant's own shape, so two answers can be merged and re-checked.
+const bdRaw = (a) => (a.kind === 'shopping' ? { ...a, list_id: a.list } : a.kind === 'todo' ? { ...a, date: a.due, who: a.who ? [a.who] : [] } : { ...a, who: a.who.filter((x) => x !== 'family') });
+const bdCleanCtx = () => ({ today: today(), memberIds: members().map((m) => m.id), listIds: bdLists().map(([k]) => k) });
+const bdWho = (ids) => ids.map((id) => (id === 'family' ? 'Everyone' : member(id)?.name)).filter(Boolean).join(', ');
+function bdLines(a) {
+  if (a.kind === 'shopping') return [a.items.join(', '), `${bdListName(a.list)} list`];
+  if (a.kind === 'event') return [a.title, `${bdDay(a.date)} · ${a.allDay ? 'All day' : clock(fmtTime(a.start)) + (a.end ? ' – ' + clock(fmtTime(a.end)) : '')}${a.who.length ? ' · ' + bdWho(a.who) : ''}`];
+  return [a.title, `${a.due ? 'Due ' + bdDay(a.due) : 'No due date'}${a.who ? ' · ' + bdWho([a.who]) : ''}`];
+}
+// Saves one confirmed action with the same store calls the rest of Home Base uses.
 function bdApply(a) {
-  if (a.kind === 'grocery') {
+  if (a.kind === 'shopping') {
     const before = new Set(store.list('grocery').map((g) => g.id));
-    addGrocery(a.items, '', 'grocery');
-    const ids = store.list('grocery').filter((g) => !before.has(g.id)).map((g) => g.id);
-    return { ids: ids.map((id) => ['grocery', id]), text: ids.length ? `Added ${a.items.join(', ')} to Grocery` : `${a.items.join(', ')} already on Grocery` };
+    addGrocery(a.items, '', a.list || 'grocery');
+    return store.list('grocery').filter((g) => !before.has(g.id)).map((g) => ['grocery', g.id]);
   }
   if (a.kind === 'event') {
-    const end = a.end || (() => { const m = toMin(a.start) + 60; return `${String(Math.min(23, Math.floor(m / 60))).padStart(2, '0')}:${m >= 24 * 60 ? '59' : String(m % 60).padStart(2, '0')}`; })();
-    const ev = store.upsert('events', { title: a.title, date: a.date, start: a.start, end, allDay: false, who: a.who, recur: { freq: 'none', days: [] } });
-    return { ids: [['events', ev.id]], text: `Calendar: ${a.title}, ${fmtDate(a.date, { weekday: 'short', month: 'short', day: 'numeric' })} ${fmtTime(a.start)}` };
+    const ev = store.upsert('events', { title: a.title, date: a.date, start: a.allDay ? '' : a.start, end: a.allDay ? '' : (a.end || bd.endOf(a.start)), allDay: !!a.allDay, who: a.who, recur: { freq: 'none', days: [] } });
+    return [['events', ev.id]];
   }
-  const t = store.upsert('todos', { title: a.title, who: '', due: a.due || '', done: false });
-  return { ids: [['todos', t.id]], text: `To-do: ${a.title}${a.due ? `, ${fmtDate(a.due, { weekday: 'short', month: 'short', day: 'numeric' })}` : ''}` };
+  const t = store.upsert('todos', { title: a.title, who: a.who || '', due: a.due || '', done: false });
+  return [['todos', t.id]];
 }
-function bdBubbles() {
-  return (ui.bdLog || []).map((m, i) => m.me ? `<div class="bd-me">${esc(m.text)}</div>`
-    : `<div class="bd-it${m.undone ? ' undone' : ''}"><span class="bd-emo" aria-hidden="true">${m.emo}</span><span class="bd-tx">${esc(m.text)}</span>${m.undone ? '<span class="bd-un">Undone</span>' : `<button type="button" class="bd-undo" data-bdundo="${i}">Undo</button>`}</div>`).join('')
-    || '<p class="bd-hint">Type, or hold the mic and talk. Everything on your mind, all at once. I\'ll put each thing in Grocery, the Calendar or To-dos.<br><span>e.g. “need milk and eggs, call the dentist Tues, Miri play date Thurs 4pm”</span></p>';
+function bdEditHtml(a) {
+  const whoSel = (cur) => `<label class="bd-f"><span>For</span><select name="bd-who"><option value="">Anyone</option>${members().map((m) => `<option value="${esc(m.id)}" ${m.id === cur ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`;
+  if (a.kind === 'shopping') return `<label class="bd-f"><span>Items</span><textarea name="bd-items" rows="2" aria-label="Items, separated by commas">${esc(a.items.join(', '))}</textarea></label>
+    <label class="bd-f"><span>List</span><select name="bd-list">${bdLists().map(([k, n]) => `<option value="${esc(k)}" ${k === a.list ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+  if (a.kind === 'event') return `<label class="bd-f"><span>Title</span><input type="text" name="bd-title" value="${esc(a.title)}" maxlength="120"></label>
+    <label class="bd-f"><span>Date</span><input type="date" name="bd-date" value="${esc(a.date)}"></label>
+    <div class="bd-f2"><label class="bd-f"><span>Starts</span><input type="time" name="bd-start" value="${esc(a.start)}"></label><label class="bd-f"><span>Ends</span><input type="time" name="bd-end" value="${esc(a.end)}"></label></div>
+    <p class="bd-fnote">Leave the times empty for an all-day event.</p>
+    <div class="bd-f bd-fwho"><span>For</span>${whoPick(a.who)}</div>`;
+  return `<label class="bd-f"><span>Title</span><input type="text" name="bd-title" value="${esc(a.title)}" maxlength="120"></label>
+    <label class="bd-f"><span>Due</span><input type="date" name="bd-date" value="${esc(a.due)}"></label>${whoSel(a.who)}`;
+}
+function bdCardHtml(a, i, editing) {
+  const [main, sub] = bdLines(a);
+  return `<article class="bd-card bd-k-${a.kind}${editing ? ' editing' : ''}" data-bdcard="${i}" aria-label="${bd.KIND_LABEL[a.kind]}: ${esc(main)}">
+    <div class="bd-card-top"><span class="bd-card-ic" aria-hidden="true">${icon(BD_IC[a.kind], 20)}</span><span class="bd-card-t"><small>${bd.KIND_LABEL[a.kind]}</small><b>${esc(main)}</b><span>${esc(sub)}</span></span></div>
+    ${editing ? `<div class="bd-edit">${bdEditHtml(a)}<div class="bd-edit-act"><button type="button" class="btn small primary" data-bd="edit-done" data-i="${i}">Done</button><button type="button" class="btn small ghost" data-bd="edit-cancel">Cancel</button></div></div>`
+    : `<div class="bd-card-act"><button type="button" data-bd="edit" data-i="${i}">${icon('edit', 16)} Edit</button><button type="button" data-bd="remove" data-i="${i}">${icon('trash', 16)} Remove</button></div>`}
+  </article>`;
+}
+const BD_ERR = {
+  sync: 'The assistant works once family sync is on. Turn it on in Settings, then come back.',
+  unclear: 'I didn’t catch that. Tap the microphone and try again.',
+  'too long': 'That was a lot at once. Try it in two shorter parts.',
+  credits: 'The assistant is out of AI credits right now. Nothing was added.',
+  busy: 'The assistant is busy. Give it a moment and try again.',
+  offline: 'I couldn’t reach the assistant. Check the internet and try again.',
+  mic: 'Home Base needs the microphone. Allow it for this site in your browser settings, or type instead.',
+  nomic: 'I couldn’t find a microphone on this device. You can type instead.',
+};
+function bdStageHtml(S) {
+  const typeBox = `<div class="bd-type"><label class="sr" for="bd-text">Type what’s on your mind</label><textarea id="bd-text" name="dump" rows="2" placeholder="Type everything on your mind…" enterkeyhint="send"></textarea><button class="bd-send" value="save" aria-label="Send">${icon('send', 22)}</button></div>`;
+  const micBtn = (label, cls = '') => `<button type="button" class="bd-orb ${cls}" data-bd="mic" aria-label="${label}"><span class="bd-ring" aria-hidden="true"></span><span class="bd-ring r2" aria-hidden="true"></span><span class="bd-orb-core">${icon('mic', 40)}</span></button>`;
+  if (S.phase === 'listening') return `<div class="bd-center">${micBtn('Stop, I’m done talking', 'on')}<h3>Listening…</h3><p>Talk naturally. Tap the microphone when you’re done.</p><button type="button" class="bd-link" data-bd="cancel-rec">Cancel</button></div>`;
+  if (S.phase === 'thinking') return `<div class="bd-center"><div class="bd-think" role="status" aria-label="Working on it"><span></span><span></span><span></span></div><h3>Working on it…</h3><p>Sorting everything into the right places.</p></div>`;
+  if (S.phase === 'review') {
+    const n = S.plan.actions.length;
+    return `<div class="bd-review"><div class="bd-say"><span class="bd-avatar" aria-hidden="true">${icon('home', 18)}</span><p>${esc(S.plan.reply)}</p></div>
+      ${n ? `<div class="bd-cards">${S.plan.actions.map((a, i) => bdCardHtml(a, i, S.editing === i)).join('')}</div><p class="bd-closing">${esc(S.plan.closing)}</p>` : `<p class="bd-closing">${esc(S.plan.closing)}</p>`}
+      ${S.err ? `<p class="bd-err" role="alert">${esc(S.err)}</p>` : ''}
+      <div class="bd-actions">${n ? `<button type="button" class="btn primary bd-confirm" data-bd="confirm" ${S.editing >= 0 ? 'disabled' : ''}>${icon('check', 20)} Confirm and add everything</button>` : ''}
+        <div class="bd-actions-row"><button type="button" class="btn" data-bd="more">${icon('mic', 18)} ${n ? 'Add more' : 'Try again'}</button><button type="button" class="btn ghost" data-bd="close">Cancel</button></div></div></div>`;
+  }
+  if (S.phase === 'done') return `<div class="bd-center bd-done"><span class="bd-tick" aria-hidden="true">${icon('check', 36)}</span><h3>All set!</h3><p>${S.undone ? 'Undone. Nothing was kept.' : `I added ${S.added.length === 1 ? 'that' : `those ${S.added.length} things`} to Home Base.`}</p>
+      <ul class="bd-added${S.undone ? ' undone' : ''}">${S.added.map((x) => `<li><span aria-hidden="true">${icon(BD_IC[x.kind], 16)}</span>${esc(x.text)}</li>`).join('')}</ul>
+      <div class="bd-actions"><button type="button" class="btn primary" data-bd="close">Done</button><div class="bd-actions-row"><button type="button" class="btn" data-bd="restart">${icon('mic', 18)} Add more</button>${S.undone ? '' : '<button type="button" class="btn ghost" data-bd="undo">Undo</button>'}</div></div></div>`;
+  return `<div class="bd-center">${micBtn('Start talking')}<h3>${S.err ? 'Let’s try that again' : 'Tap and tell me what’s on your mind'}</h3>
+    <p${S.err ? ' class="bd-err" role="alert"' : ''}>${esc(S.err || 'Groceries, appointments, things to do. Say it all at once and I’ll sort it out.')}</p>
+    ${S.typing ? typeBox : '<button type="button" class="bd-link" data-bd="type">Prefer to type?</button>'}</div>`;
 }
 function brainDumpSheet() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const d0 = sheet(`<div class="bd-head"><h2>Brain dump</h2><button type="button" class="x" value="cancel" data-bdclose aria-label="Close">${icon('x', 20)}</button></div>
-    <div class="bd-log" aria-live="polite">${bdBubbles()}</div>
-    <div class="bd-bar"><textarea name="dump" rows="1" placeholder="Type or talk" aria-label="Brain dump" enterkeyhint="send"></textarea>
-      <button type="button" class="bd-mic" data-bdmic aria-label="Hold to talk">${icon('mic', 20)}</button>
-      <button class="bd-send" value="save" aria-label="Send">${icon('send', 22)}</button></div>`,
-    (f) => {
-      const v = String(f.get('dump') || '').trim(); if (!v) return false;
-      const acts = bd.sortDump(v, bdOpts());
-      (ui.bdLog ||= []).push({ me: true, text: v });
-      if (!acts.length) ui.bdLog.push({ emo: '🤔', text: 'Not sure where that goes. Try one thing per line.', ids: [], undone: true });
-      for (const a of acts) { const r = bdApply(a); ui.bdLog.push({ emo: BD_EMO[a.kind], text: r.text, ids: r.ids }); }
-      if (ui.bdLog.length > 40) ui.bdLog = ui.bdLog.slice(-40);
-      const fm = d0.querySelector('form'); fm.dump.value = ''; paint(); return false;
-    });
-  d0.classList.add('bd-sheet');
-  const paint = () => { const l = d0.querySelector('.bd-log'); l.innerHTML = bdBubbles(); l.scrollTop = l.scrollHeight; };
+  const S = { phase: 'idle', typing: false, plan: null, keep: [], editing: -1, err: '', added: [], undone: false };
+  let closed = false; let rec = null; let stream = null; let audio = null; let raf = 0; let dropped = false; let reqNo = 0;
+  const d0 = sheet(`<div class="bd-head"><h2>Brain dump</h2><button type="button" class="x" data-bd="close" aria-label="Close">${icon('x', 20)}</button></div><div class="bd-stage" aria-live="polite"></div>`,
+    (f) => { const v = String(f.get('dump') || '').trim(); if (v && S.phase === 'idle') ask({ text: v }); return false; });
+  d0.classList.add('bd-sheet', 'bd-ai');
+  const stage = d0.querySelector('.bd-stage');
+  const paint = () => { stage.innerHTML = bdStageHtml(S); stage.dataset.phase = S.phase; if (S.typing && S.phase === 'idle') stage.querySelector('#bd-text')?.focus(); };
+  const stopMeter = () => { cancelAnimationFrame(raf); try { audio?.close(); } catch {} audio = null; };
+  const stopStream = () => { stopMeter(); stream?.getTracks().forEach((t) => t.stop()); stream = null; };
+  const fail = (code) => { S.phase = S.keep.length ? 'review' : 'idle'; if (S.keep.length) S.plan = { ...S.plan, actions: S.keep }; S.err = BD_ERR[code] || 'Something went wrong on my side. Nothing was added. Please try again.'; if (code === 'mic' || code === 'nomic') S.typing = true; paint(); };
+  async function ask(body) {
+    if (session?.mode !== 'cloud' || !session.vaultId) return fail('sync');
+    const my = ++reqNo; S.phase = 'thinking'; S.err = ''; paint();
+    const fd = new FormData(); fd.append('context', JSON.stringify(bdContext()));
+    if (body.audio) fd.append('audio', body.audio, `speech.${/mp4/.test(body.audio.type) ? 'mp4' : /ogg/.test(body.audio.type) ? 'ogg' : 'webm'}`); else fd.append('text', body.text);
+    let res; let data = null;
+    try { res = await fetch('/api/brain', { method: 'POST', headers: { 'x-homebase-vault': session.vaultId }, body: fd }); data = await res.json(); } catch { if (!closed && my === reqNo) fail('offline'); return; }
+    if (closed || my !== reqNo) return;
+    if (!res.ok || !data || !data.ok) return fail((data && data.error) || 'server');
+    const plan = bd.cleanPlan(data.plan, bdCleanCtx());
+    if (S.keep.length) plan.actions = bd.cleanPlan({ actions: [...S.keep, ...plan.actions].map(bdRaw) }, bdCleanCtx()).actions;
+    S.plan = plan; S.keep = []; S.editing = -1; S.phase = 'review'; paint();
+  }
+  async function listen() {
+    if (session?.mode !== 'cloud' || !session.vaultId) return fail('sync');
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return fail('nomic');
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { return fail(e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError') ? 'nomic' : 'mic'); }
+    if (closed) return stopStream();
+    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+    const chunks = []; dropped = false;
+    try { rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); } catch { stopStream(); return fail('nomic'); }
+    const mine = rec;
+    mine.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    mine.onstop = () => { stopStream(); if (rec === mine) rec = null; if (dropped || closed) return; ask({ audio: new Blob(chunks, { type: mine.mimeType || mime || 'audio/webm' }) }); };
+    mine.start(); S.phase = 'listening'; S.err = ''; paint();
+    // The rings follow the voice, and a pause after talking ends the recording by itself.
+    const t0 = Date.now(); let spoke = 0; let quiet = 0;
+    try {
+      audio = new (window.AudioContext || window.webkitAudioContext)(); const an = audio.createAnalyser(); an.fftSize = 512;
+      audio.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.fftSize);
+      const tick = () => {
+        if (rec !== mine || mine.state !== 'recording') return;
+        an.getByteTimeDomainData(buf); let sum = 0; for (const v of buf) { const x = (v - 128) / 128; sum += x * x; }
+        const lvl = Math.min(1, Math.sqrt(sum / buf.length) * 6);
+        stage.querySelector('.bd-orb')?.style.setProperty('--lvl', lvl.toFixed(2));
+        const now = Date.now();
+        if (lvl > 0.12) { spoke = spoke || now; quiet = 0; } else if (spoke && !quiet) quiet = now;
+        if ((spoke && quiet && now - quiet > 2600 && now - t0 > 2000) || now - t0 > 120000) { mine.stop(); return; }
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    } catch { /* no level meter: the tap still ends it */ }
+  }
+  const stopRec = (drop) => { dropped = drop; if (rec && rec.state !== 'inactive') rec.stop(); else stopStream(); };
+  const readEdit = (i) => {
+    const a = S.plan.actions[i]; const q = (n) => stage.querySelector(`[name="${n}"]`); const ctx = bdCleanCtx();
+    const raw = a.kind === 'shopping' ? { kind: 'shopping', items: q('bd-items').value.split(/[,\n]/), list_id: q('bd-list').value }
+      : a.kind === 'event' ? { kind: 'event', title: q('bd-title').value, date: q('bd-date').value || a.date, start: q('bd-start').value, end: q('bd-end').value, who: [...stage.querySelectorAll('[name=who]:checked')].map((x) => x.value).filter((x) => x !== 'family') }
+        : { kind: 'todo', title: q('bd-title').value, date: q('bd-date').value, who: q('bd-who').value ? [q('bd-who').value] : [] };
+    const next = bd.cleanAction(raw, ctx);
+    if (!next) { toast(a.kind === 'shopping' ? 'Add at least one item, or remove this card' : 'Give it a title, or remove this card'); return false; }
+    S.plan.actions[i] = next; return true;
+  };
+  const ACT = {
+    close: () => d0.close(),
+    type: () => { S.typing = true; paint(); },
+    mic: () => { if (S.phase === 'listening') stopRec(false); else if (S.phase === 'idle') listen(); },
+    'cancel-rec': () => { stopRec(true); S.phase = S.keep.length ? 'review' : 'idle'; if (S.keep.length) S.keep = []; paint(); },
+    edit: (i) => { S.editing = i; paint(); stage.querySelector('.bd-edit input, .bd-edit textarea')?.focus(); },
+    'edit-cancel': () => { S.editing = -1; paint(); },
+    'edit-done': (i) => { if (readEdit(i)) { S.editing = -1; paint(); } },
+    remove: (i) => { S.plan.actions.splice(i, 1); S.editing = -1; if (!S.plan.actions.length) { S.plan.reply = 'Okay, I took those off.'; S.plan.closing = 'Nothing is left to add.'; } paint(); },
+    more: () => { S.keep = S.plan.actions.slice(); S.err = ''; S.phase = 'idle'; paint(); if (!S.typing) listen(); },
+    restart: () => { S.plan = null; S.keep = []; S.added = []; S.undone = false; S.err = ''; S.phase = 'idle'; paint(); },
+    confirm: () => {
+      if (S.phase !== 'review' || S.editing >= 0 || !S.plan.actions.length) return;
+      S.added = S.plan.actions.map((a) => { const [main, sub] = bdLines(a); return { kind: a.kind, text: `${main} · ${sub}`, ids: bdApply(a) }; });
+      S.plan = null; S.undone = false; S.phase = 'done'; paint();
+    },
+    undo: () => { for (const x of S.added) for (const [c, id] of x.ids) store.remove(c, id); S.undone = true; paint(); },
+  };
+  stage.parentElement.addEventListener('click', (e) => { const b = e.target.closest('[data-bd]'); if (!b || b.disabled) return; const f = ACT[b.dataset.bd]; if (f) f(Number(b.dataset.i)); });
+  stage.addEventListener('keydown', (e) => { if (e.target.id === 'bd-text' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const fm = d0.querySelector('form'); fm.requestSubmit(fm.querySelector('.bd-send')); } });
+  d0.addEventListener('close', () => { closed = true; stopRec(true); });
+  if (session?.mode !== 'cloud' || !session.vaultId) { S.err = BD_ERR.sync; }
   paint();
-  const fm = d0.querySelector('form');
-  fm.dump.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fm.requestSubmit(fm.querySelector('.bd-send')); } });
-  d0.querySelector('[data-bdclose]').addEventListener('click', () => d0.close());
-  d0.querySelector('.bd-log').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-bdundo]'); if (!b) return;
-    const m = ui.bdLog[Number(b.dataset.bdundo)]; if (!m || m.undone) return;
-    for (const [c, id] of m.ids) store.remove(c, id);
-    m.undone = true; paint();
-  });
-  // Hold-to-talk (Esti, Nov 9, pick A, like WhatsApp): hold the mic and talk, let go = add it, slide left = cancel.
-  const mic = d0.querySelector('[data-bdmic]'); const bar = d0.querySelector('.bd-bar');
-  const MIC_ERR = {
-    'not-allowed': 'Home Base needs the mic. In Chrome tap ⋮ › Settings › Site settings › Microphone, and allow ' + location.hostname + '.',
-    'service-not-allowed': 'Voice typing is off for this browser. Use the mic on your keyboard for now.',
-    'audio-capture': 'Another app is using the mic. Close it and try again.',
-    network: 'Voice needs the internet. Check the connection and try again.',
-    'language-not-supported': 'Voice typing isn’t set up on this phone. Use the mic on your keyboard for now.',
-  };
-  let rec = null; let st = null; let tick = null;
-  const recUi = (on) => {
-    bar.classList.toggle('recording', on); mic.classList.toggle('on', on);
-    let r = bar.querySelector('.bd-rec');
-    if (!on) { r?.remove(); clearInterval(tick); return; }
-    if (!r) { r = document.createElement('div'); r.className = 'bd-rec'; r.innerHTML = '<span class="bd-live" aria-live="polite"></span><span class="bd-dot"></span><span class="bd-sec">0:00</span><span class="bd-slide">‹ Slide to cancel</span>'; bar.prepend(r); }
-    clearInterval(tick); tick = setInterval(() => { const s = Math.floor((Date.now() - st.t0) / 1000); r.querySelector('.bd-sec').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 250);
-  };
-  const finish = (cancel) => {
-    if (!st) return; const s = st; s.cancel = s.cancel || cancel; s.ended = true;
-    recUi(false);
-    try { cancel ? rec.abort() : rec.stop(); } catch {}
-    if (cancel) { toast('Canceled'); st = null; }
-  };
-  mic.addEventListener('contextmenu', (e) => e.preventDefault());
-  mic.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    if (!SR) { toast('Voice typing doesn’t work in this browser. Use the mic on your keyboard instead.'); return; }
-    if (st) return;
-    try { mic.setPointerCapture(e.pointerId); } catch {}
-    rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = true; rec.continuous = true;
-    st = { t0: Date.now(), x0: e.clientX, text: '', cancel: false, ended: false, err: '' };
-    const mine = st;
-    rec.onresult = (ev) => { mine.text = bd.speechText([...ev.results].map((r) => r[0].transcript)); const lv = bar.querySelector('.bd-live'); if (lv) lv.textContent = mine.text; };
-    rec.onerror = (ev) => { mine.err = ev.error || 'error'; };
-    rec.onend = () => {
-      if (!mine.ended) { mine.ended = true; recUi(false); }
-      if (st === mine) st = null;
-      if (mine.cancel) return;
-      if (mine.err && mine.err !== 'no-speech' && mine.err !== 'aborted') { toast(MIC_ERR[mine.err] || `The mic stopped (${mine.err}). Try again or type it.`); return; }
-      if (!mine.text) { toast('Didn’t hear anything. Hold the mic while you talk.'); return; }
-      fm.dump.value = (fm.dump.value.trim() ? fm.dump.value.trim() + ', ' : '') + mine.text;
-      fm.requestSubmit(fm.querySelector('.bd-send'));
-    };
-    try { rec.start(); recUi(true); } catch (err) { st = null; toast('The mic couldn’t start. Try again.'); }
-  });
-  const slideTo = (x) => { if (!st || st.ended) return; const dx = Math.min(0, x - st.x0); const sl = bar.querySelector('.bd-slide'); if (sl) { sl.style.transform = `translateX(${dx}px)`; sl.style.opacity = String(Math.max(0.2, 1 + dx / 120)); } if (dx < -70) finish(true); };
-  mic.addEventListener('pointermove', (e) => slideTo(e.clientX));
-  // Some Android phones stop sending pointer moves once the mic starts; touch moves still come.
-  mic.addEventListener('touchmove', (e) => { if (e.touches[0]) slideTo(e.touches[0].clientX); }, { passive: true });
-  document.addEventListener('touchmove', (e) => { if (st && e.touches[0]) slideTo(e.touches[0].clientX); }, { passive: true });
-  mic.addEventListener('pointerup', () => { if (st && !st.ended) { if (Date.now() - st.t0 < 350) { finish(true); toast('Hold the mic while you talk'); } else finish(false); } });
-  mic.addEventListener('pointercancel', () => { if (st && !st.ended) finish(true); });
 }
 // ---------------------------------------------------------------- actions
 const actions = {
