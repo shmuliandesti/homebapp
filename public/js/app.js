@@ -1043,14 +1043,15 @@ function viewGrocery(list = 'grocery') {
   const inId = own ? `g-new-${list}` : 'g-new';
   const doneOpen = !!(ui.groceryDoneOpen && ui.groceryDoneOpen[list]);
   // Clean look (Esti's pick B, Nov 8): slim add pill, aisle headers, plain rows, checked items fold into "Done (N)".
-  return `<section class="card g-list${integration && open.length ? ' has-bar' : ''}">
-    ${integration ? storeShoppingBar(list, integration) : ''}
-    <div class="g-top"><form class="g-add" data-form="grocery" data-list="${esc(list)}"><label class="sr" for="${esc(inId)}">Add ${own ? esc(clists.listName(list, store.list('lists'))) : 'grocery'} item</label><button class="g-add-btn" type="submit" aria-label="Add">${icon('plus', 20)}</button><input ${own ? `id="${esc(inId)}"` : 'id="g-new"'} class="list-add-in" type="text" placeholder="Add an item" autocomplete="off" enterkeyhint="done"></form>
-      <button type="button" class="g-menu" data-act="grocery-menu" data-list="${esc(list)}" aria-label="List options">⋯</button></div>
+  return `<section class="card g-list${own ? ' custom-food-list' : ''}${integration && open.length ? ' has-bar' : ''}">
+    ${integration && !own ? storeShoppingBar(list, integration) : ''}
+    <div class="g-top"><form class="g-add" data-form="grocery" data-list="${esc(list)}"><label class="sr" for="${esc(inId)}">Add ${own ? esc(clists.listName(list, store.list('lists'))) : 'grocery'} item</label>${own ? '' : `<button class="g-add-btn" type="submit" aria-label="Add">${icon('plus', 20)}</button>`}<input ${own ? `id="${esc(inId)}"` : 'id="g-new"'} class="list-add-in" type="text" placeholder="Add an item" autocomplete="off" enterkeyhint="done">${own ? '<button class="btn custom-add" type="submit">Add</button>' : ''}</form>
+      <button type="button" class="g-menu" data-act="grocery-menu" data-list="${esc(list)}" aria-label="List options">${own ? `${icon('clipboard', 18)} List options ${icon('chevron', 16)}` : '⋯'}</button></div>
     ${usuals.length ? `<div class="chips scroll g-usuals" aria-label="Usuals">${usuals.map((u) => `<button type="button" class="pill" data-act="usual-add" data-id="${esc(u.id)}">${icon('plus', 14)} ${esc(u.name)}</button>`).join('')}</div>` : ''}
     <div class="g-open">${byAisle.map(([a, l]) => `<div class="g-aisle">${a ? `<h4>${esc(a)}</h4>` : ''}<ul class="g-items">${l.map(groceryRow).join('')}</ul></div>`).join('') || (done.length ? '<p class="empty">All done.</p>' : '<p class="empty">The list is empty. Add items here, or tap “Add to list” on a meal.</p>')}</div>
     ${done.length ? `<div class="g-done"><button type="button" class="g-done-toggle" data-act="grocery-done" data-list="${esc(list)}" aria-expanded="${doneOpen}"><span>Done (${done.length})</span><span class="g-chev ${doneOpen ? 'up' : ''}" aria-hidden="true">${icon('chevron', 18)}</span></button>
       ${doneOpen ? `<ul class="g-items g-done-list">${done.map(groceryRow).join('')}</ul><button type="button" class="g-clear" data-act="clear-grocery" data-list="${esc(list)}">Clear done items</button>` : ''}</div>` : ''}
+    ${own ? `<div class="custom-store-card"><span class="custom-store-caption">Store for this list</span><button type="button" class="custom-store-choice" data-act="list-more" data-id="${esc(list)}" aria-label="Change store integration">${integration ? `<span class="store-logo store-logo-${esc(integration.id)}" aria-hidden="true">${shopstores.storeIcon(integration.id)}</span><span>${esc(integration.name)}</span>` : `${icon('basket', 26)}<span>Choose a store</span>`}${icon('chevron', 18)}</button></div>${integration ? storeShoppingBar(list, integration) : ''}<p class="custom-store-help">Opens each item in a separate tab.</p>` : ''}
   </section>`;
 }
 function aisleSheet(g) {
@@ -3113,8 +3114,8 @@ function newListSheet() {
 function listMenuSheet(id) {
   const l = store.get('lists', id); if (!l || l.deleted) return;
   const count = store.list('grocery').filter((g) => g.list === id).length;
-  const dialog = sheet(`<h2><span class="h-ic">${icon('utensils', 20)}</span>${esc(l.name)}</h2>
-    <label class="field">Rename <input type="text" name="name" value="${esc(l.name)}" maxlength="${clists.NAME_MAX}" autocomplete="off" enterkeyhint="done" required></label>
+  const dialog = sheet(`<h2>Edit list</h2>
+    <label class="field">List name <input type="text" name="name" value="${esc(l.name)}" maxlength="${clists.NAME_MAX}" autocomplete="off" enterkeyhint="done" required></label>
     ${storePicker(l.store)}
     <div class="sheet-actions"><button class="btn danger" value="delete" formnovalidate>${icon('trash', 16)} Delete list</button><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
     (f, action) => {

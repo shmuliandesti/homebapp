@@ -2429,3 +2429,21 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .store-local > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .store-local small { display: block; color: var(--muted); font-size: .72rem; margin-top: 3px; }
 .store-none { margin-top: 8px; }
+
+/* Custom-list detail follows board 22; shared Grocery and Walmart stay unchanged. */
+.custom-food-list { border: 0; background: transparent; box-shadow: none; padding: 0; }
+.custom-food-list .g-top { display: flex; flex-wrap: wrap; gap: 8px; }
+.custom-food-list .g-add { flex-basis: 100%; border: 0; padding: 0; gap: 8px; background: transparent; }
+.custom-food-list .g-add input[type=text] { border: 1px solid var(--hairline); background: var(--input-bg); padding: 10px 14px; border-radius: 14px; }
+.custom-food-list .custom-add { min-height: 46px; padding: 8px 22px; border-radius: 14px; background: var(--brand-deep); color: var(--on-color); }
+.custom-food-list .g-menu { display: flex; align-items: center; justify-content: flex-end; gap: 8px; width: auto; margin-left: auto; padding: 8px 0; height: auto; font-size: .82rem; }
+.custom-food-list .g-open { padding: 4px 12px; background: var(--card); border: 1px solid var(--hairline); border-radius: 16px; }
+.custom-store-card { margin-top: 18px; border: 1px solid var(--hairline); border-radius: 14px; overflow: hidden; }
+.custom-store-caption { display: block; background: var(--surface-2); padding: 8px 14px; font-size: .82rem; }
+.custom-store-choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; border: 0; background: var(--input-bg); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.custom-store-choice > span:nth-last-child(2) { flex: 1; }
+.custom-food-list .wm-bar { margin: 18px 0 0; border-radius: 14px; background: var(--brand-soft); }
+.custom-food-list .wm-bar.shop { display: block; padding: 0; background: transparent; }
+.custom-food-list .wm-bar.shop .t { display: none; }
+.custom-food-list .wm-bar.shop .wm-pill { width: 100%; min-height: 48px; background: var(--terra); color: var(--on-color); border-radius: 16px; }
+.custom-store-help { text-align: center; font-size: .72rem; color: var(--muted); margin: 8px 0; }
