@@ -1,0 +1,35 @@
+// Warm Hearth (Dec 20): pure helpers for the calm Home, the grouped "More" screen and Simple view.
+// No DOM; tested in test/hearth.test.mjs.
+
+/** The More screen: every section except Home, in three calm groups. */
+export const MORE_GROUPS = [
+  ['Plan', ['calendar', 'meals', 'lists']],
+  ['Home', ['chores', 'money']],
+  ['Family', ['holidays', 'fun', 'sitter']],
+];
+
+/** Groups for the More screen from the app's sections. Nothing is ever hidden: a section that is in no
+ *  group lands in a last "More" group, and unknown keys in a group are skipped. Home is never listed. */
+export function groupedMore(routes, groups = MORE_GROUPS) {
+  const known = (routes || []).filter((k) => k !== 'home');
+  const out = groups.map(([name, keys]) => [name, keys.filter((k) => known.includes(k))]).filter(([, keys]) => keys.length);
+  const used = new Set(out.flatMap(([, keys]) => keys));
+  const rest = known.filter((k) => !used.has(k));
+  if (rest.length) out.push(['More', rest]);
+  return out;
+}
+
+export const SIMPLE_KEY = 'homebase.simple.v1';
+/** Who Simple view is showing on this device: '' = off, 'family' = everyone, else a person's id.
+ *  A saved person who no longer exists falls back to everyone (Simple view stays on). */
+export function simpleWho(saved, memberIds = []) {
+  const s = String(saved == null ? '' : saved);
+  if (!s) return '';
+  return s === 'family' || memberIds.includes(s) ? s : 'family';
+}
+
+/** Does this event belong on a person's Simple view? Everyone's events always do. */
+export function eventFor(ev, personId) {
+  const who = (ev && ev.who) || [];
+  return !personId || personId === 'family' || !who.length || who.includes('family') || who.includes(personId);
+}

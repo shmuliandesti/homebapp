@@ -88,7 +88,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         name: "description",
         content: "Family calendar, chores, meals, groceries and budget in one calm place.",
       },
-      { name: "theme-color", content: "#FFFFFF" },
+      { name: "theme-color", content: "#F6F1E7" },
       { property: "og:title", content: "Home Base" },
       {
         property: "og:description",

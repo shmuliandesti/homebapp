@@ -82,7 +82,7 @@ test('worker serves health and refuses bad vault ids', async () => {
 
 test('manifest: pastel colors, every icon exists, one maskable', () => {
   const m = JSON.parse(read('manifest.webmanifest'));
-  assert.equal(m.theme_color, '#FBF7F8'); assert.equal(m.background_color, '#FBF7F8');
+  assert.equal(m.theme_color, '#F6F1E7'); assert.equal(m.background_color, '#F6F1E7');
   for (const i of m.icons) assert.ok(fs.existsSync(path.join(root, i.src)), 'missing icon ' + i.src);
   assert.ok(m.icons.some((i) => i.purpose === 'maskable' && i.sizes === '512x512'));
   assert.match(page(), /rel: "apple-touch-icon", href: "\/apple-touch-icon-v4\.png"/);

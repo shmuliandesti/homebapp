@@ -74,7 +74,7 @@ test('Every page has its chosen layout', () => {
 
 test('Clean UI tokens live in :root; dark hero and hairline cards use them', () => {
   const root = css.slice(css.indexOf(':root'), css.indexOf('}', css.indexOf(':root')));
-  for (const t of ['--bg: #F4F5F7', '--card: #FFFFFF', '--hairline: #E5E7EB', '--hero: #1E293B', '--hero-muted: #94A3B8', '--hero-pink: #F9A8D4', '--hero-mint: #6EE7B7', '--brand: #B04A72']) assert.ok(root.includes(t), t);
+  for (const t of ['--bg: #F6F1E7', '--card: #FFFFFF', '--hairline: #E7E0D2', '--hero: #3C5744', '--hero-muted: #C3D0C2', '--hero-pink: #F4C7AE', '--hero-mint: #C9E8CF', '--brand: #5C7A63']) assert.ok(root.includes(t), t);
   assert.match(css, /\.x-hero \{[^}]*background: var\(--hero\)/);
   assert.match(css, /\.x-card \{[^}]*border: 1px solid var\(--hairline\)/);
   assert.match(css, /\.x-pills button\[aria-pressed="true"\], \.x-pill\.on \{ background: var\(--sel-pill\); color: var\(--sel-ink\)/, 'selected pills use --sel-pill / --sel-ink');

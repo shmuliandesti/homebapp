@@ -25,6 +25,7 @@ import * as sw from './swipe.js';
 import * as choreview from './choreview.js';
 import * as bd from './braindump.js';
 import * as sit from './sitter.js';
+import * as hearth from './hearth.js';
 import { normalizeNav, toggleNav, canTurnOff, NAV_MAX, NAV_REQUIRED, NAV_HINT } from './navrule.js';
 
 const app = document.getElementById('app');
@@ -443,8 +444,12 @@ function tabbarHtml(r) {
     <button type="button" class="more-btn${more.includes(r) && pop ? ' pop' : ''}" data-act="more" aria-haspopup="true" aria-expanded="${!!ui.moreOpen}" ${more.includes(r) ? 'aria-current="page"' : ''}><span class="ic">${MORE_ICON}</span>More</button>
     <div class="more-side" aria-label="More sections">${more.map(link).join('')}</div>
   </nav>
-  ${ui.moreOpen ? `<div class="more-scrim" data-act="more-close"></div><div class="more-menu" role="menu" aria-label="More">${more.map((k) => { const [, ic, l] = routeInfo(k); return `<a role="menuitem" href="#/${k}" data-act="more-close" ${r === k ? 'aria-current="page"' : ''}><span class="ic" aria-hidden="true">${ic}</span>${l}</a>`; }).join('')}</div>` : ''}`;
+  ${ui.moreOpen ? `<div class="more-scrim" data-act="more-close"></div><div class="more-menu" role="menu" aria-label="More"><p class="more-title">Everything</p>${hearth.groupedMore(ROUTES.map(([k]) => k)).map(([g, ks]) => `<div class="more-group" role="group" aria-label="${g}"><h3 aria-hidden="true">${g}</h3>${ks.map((k) => { const [, ic, l] = routeInfo(k); return `<a role="menuitem" href="#/${k}" data-act="more-close" ${r === k ? 'aria-current="page"' : ''}><span class="ic" aria-hidden="true">${ic}</span><span class="more-l">${l}</span><span class="more-chev" aria-hidden="true">${icon('chevron', 16)}</span></a>`; }).join('')}</div>`).join('')}</div>` : ''}`;
 }
+// ---- Warm Hearth: Simple view (per device) and the folded "today's details" on Home.
+const HOME_MORE_KEY = 'homebase.homeMore.v1';
+const simpleWho = () => { let v = ''; try { v = localStorage.getItem(hearth.SIMPLE_KEY) || ''; } catch {} return hearth.simpleWho(v, members().map((m) => m.id)); };
+const setSimple = (v) => { try { v ? localStorage.setItem(hearth.SIMPLE_KEY, v) : localStorage.removeItem(hearth.SIMPLE_KEY); } catch {} };
 const route = () => { const r = location.hash.replace(/^#\/?/, '').split('/')[0] || 'home'; return r === 'wall' ? 'home' : r; };
 let lastRoute = null;
 function rerender() {
@@ -458,10 +463,11 @@ function rerender() {
   const titles = { home: 'Home Base', calendar: 'Calendar', lists: 'Lists', chores: 'Tasks', meals: 'Meals', money: 'Money', holidays: 'Holidays', fun: 'Fun', sitter: 'Babysitter', settings: 'Settings' };
   setJewishNames(kosher());
   const sub = (() => { try { return pageSub(r); } catch { return ''; } })();   // Clean UI: every page has a one-line subtitle
+  const simple = r === 'home' && !!simpleWho();   // Simple view: Home only, no Menu Bar or add buttons
   const body = ({ home: viewHome, calendar: viewCalendar, lists: viewLists, chores: viewChores, meals: viewMeals, money: viewMoney, holidays: viewHolidays, fun: viewFun, sitter: viewSitter, settings: viewSettings }[r] || viewHome)();
   const fab = { calendar: 'event', chores: 'chore', meals: null }[r];   // Home has the quick-add speed dial instead (quickAddHtml)
   app.innerHTML = `
-  <div class="shell">
+  <div class="shell${simple ? ' simple' : ''}">
     ${tabbarHtml(r)}
     <div class="content">
       <header class="topbar">
@@ -472,8 +478,8 @@ function rerender() {
       <main id="main">${bannersHtml()}${body}</main>
     </div>
   </div>
-  ${r === 'chores' && ui.kidMode ? '' : `<button type="button" class="bd-fab${fab || r === 'home' ? '' : ' solo'}" data-act="brain-dump" aria-label="Brain dump" title="Brain dump">${icon('sparkles', 22)}</button>`}
-  ${fab ? `<button class="fab" data-act="new-${fab}" aria-label="Add ${fab}">${icon('plus', 28)}</button>` : ''}${r === 'home' ? quickAddHtml() : ''}`;
+  ${(r === 'chores' && ui.kidMode) || simple ? '' : `<button type="button" class="bd-fab${fab || r === 'home' ? '' : ' solo'}" data-act="brain-dump" aria-label="Brain dump" title="Brain dump">${icon('sparkles', 22)}</button>`}
+  ${fab ? `<button class="fab" data-act="new-${fab}" aria-label="Add ${fab}">${icon('plus', 28)}</button>` : ''}${r === 'home' && !simple ? quickAddHtml() : ''}`;
   for (const [sel, v] of typed) { const el = app.querySelector(sel); if (el && el.value === el.defaultValue) el.value = v; }
   updateSync();
   if (r === 'home' && ui.quickAdd) qaSortRendered();
@@ -678,6 +684,7 @@ function viewHomeCrisp() {
   const upRows = ahead.length ? ahead.slice(0, 4).map((e) => evRow(e, t)).join('') + (ahead.length > 4 ? `<a class="x-link x-more" href="#/calendar">+${ahead.length - 4} more →</a>` : '')
     : evTom.length ? `<p class="x-empty">Nothing else today.</p>${evTom.slice(0, 2).map((e) => evRow(e, t1)).join('')}` : '<p class="x-empty">A quiet day. Tap + to add something.</p>';
   cards.push(xCard('Up Next Today', upRows, { right: ahead.length ? xBadge(`${ahead.length} event${ahead.length === 1 ? '' : 's'}`) : '', attrs: cardAttrs('today', 'Up next today. Open the calendar') }));
+  const nTop = cards.length;   // Warm Hearth: these stay on top; the rest folds under "today's details"
   // Tasks
   const ks = kids(); const rows = [];
   for (const k of ks) for (const c of choresFor(k.id, t)) rows.push({ c, k, done: !!choreDone(c.id, t) });
@@ -705,9 +712,45 @@ function viewHomeCrisp() {
   const dates = (() => { try { return x15.upcomingDates(dateItems().filter((x) => !x.heb), t, 2); } catch { return []; } })();
   if (hols.length || dates.length) cards.push(xCard('Coming Up', hols.map((h) => { const n = daysBetween(t, h.start); return `<a class="x-row" href="#/holidays"><span class="x-main"><span class="x-t">${esc(h.name)}</span><span class="x-s">${esc(holidayWhen(h))}</span></span><span class="x-end x-muted">${esc(n > 0 ? hc.daysAway(n) : 'now')}</span></a>`; }).join('')
     + dates.map((x) => `<div class="x-row"><span class="x-main"><span class="x-t">${esc(x.emoji)} ${esc(x.label)}</span></span><span class="x-end x-muted">${esc(hc.daysAway(x.days))}</span></div>`).join(''), { attrs: cardAttrs('holiday', 'Coming up. Open Holidays') }));
-  return `<div class="x-wrap">${alert ? `<div class="x-alert" role="status">${esc(alert)}</div>` : ''}${cards.join('')}${hcPlanCard()}</div>`;
+  // Warm Hearth: a greeting, what's next, then one big tile per section (a picture, one word, one short line).
+  const toBuy = groceryLeft + wmN;
+  const tileSub = { calendar: ahead.length ? `${ahead.length} left today` : 'Nothing left today', lists: toBuy ? `${toBuy} to buy` : 'All clear', meals: dinner ? planName(dinner.p) : 'Plan dinner',
+    chores: rows.length ? `${nDone} of ${rows.length} done` : 'None today', money: pct == null ? 'Budget' : `${pct}% used`, holidays: hols[0] ? hols[0].name : 'Plan ahead', fun: 'Ideas nearby', sitter: 'Info to share' };
+  const tiles = ROUTES.filter(([k]) => k !== 'home').map(([k, , l]) => `<a class="wh-tile" href="#/${k}"><span class="wh-ic" aria-hidden="true">${icon(ROUTE_ICON[k], 34)}</span><b>${esc(l)}</b><span class="wh-sub">${esc(tileSub[k] || '')}</span></a>`).join('');
+  const open = localStorage.getItem(HOME_MORE_KEY) === '1';
+  return `<div class="x-wrap wh-home"><section class="wh-hello"><h2>${greeting()}${me() ? ', ' + esc(me().name) : ''}</h2></section>
+    ${alert ? `<div class="x-alert" role="status">${esc(alert)}</div>` : ''}${cards.slice(0, nTop).join('')}
+    <nav class="wh-tiles" aria-label="Everything in Home Base">${tiles}</nav>
+    <button type="button" class="wh-more" data-act="home-more" aria-expanded="${open}">${open ? 'Hide today’s details' : 'Show today’s details'}</button>
+    ${open ? `<div class="wh-rest">${cards.slice(nTop).join('')}${hcPlanCard()}</div>` : ''}
+    <button type="button" class="wh-simple-link" data-act="simple-on">Switch to Simple view</button></div>`;
+}
+// Simple view (Warm Hearth): for kids and anyone who wants less on screen. One person, a few very large cards:
+// today, chores (tap to check), stars, dinner. "Show everything" brings the full Home back. Saved per device.
+function viewHomeSimple(id) {
+  const t = today(); const who = id === 'family' ? null : member(id); const kid = !!who && who.role === 'kid';
+  const now = new Date(); const nowMin = now.getHours() * 60 + now.getMinutes();
+  const toMinS = (x) => { const m = /^(\d{1,2}):(\d{2})/.exec(x || ''); return m ? +m[1] * 60 + +m[2] : -1; };
+  const evs = occurrences(store.list('events'), t, t).filter((e) => hearth.eventFor(e, id)).sort((a, b) => (a.allDay ? -1 : toMinS(a.start)) - (b.allDay ? -1 : toMinS(b.start)))
+    .filter((e) => e.allDay || toMinS(e.end || e.start) >= nowMin);
+  const chip = (m) => `<button type="button" class="sv-who${id === m.id ? ' on' : ''}" data-act="simple-who" data-v="${esc(m.id)}" aria-pressed="${id === m.id}"><span class="avatar" style="background:${m.color}">${esc(m.emoji || initials(m.name))}</span><span>${esc(m.name)}</span></button>`;
+  const rows = []; for (const k of kid ? [who] : who ? [] : kids()) for (const c of choresFor(k.id, t)) rows.push({ c, k, done: !!choreDone(c.id, t) });
+  const choreRow = ({ c, k, done }) => { const emo = choreview.choreEmoji(c);
+    return `<button type="button" class="sv-chore${done ? ' done' : ''}" data-act="toggle-chore" data-from="home" data-id="${esc(c.id)}" data-day="${t}" aria-pressed="${done}"><span class="sv-box" aria-hidden="true">${done ? icon('check', 22) : ''}</span><span class="sv-ct">${emo ? esc(emo) + ' ' : ''}${esc(c.title)}</span>${kid ? '' : `<span class="sv-by">${esc(k.name)}</span>`}</button>`; };
+  const ms = plannedOn(t); const dinner = ms.find((m) => /dinner|supper/i.test(m.label)) || ms[ms.length - 1];
+  const toBuy = store.list('grocery').filter((g) => !g.done).length;
+  return `<div class="sv">
+    <section class="sv-hello"><h2>Hi${who ? ' ' + esc(who.name) : ', everyone'}</h2></section>
+    <div class="sv-people" role="group" aria-label="Who is this?">${[FAMILY, ...members()].map(chip).join('')}</div>
+    <a class="sv-card plain" href="#/calendar"><h3>Today</h3>${evs.length ? evs.slice(0, 4).map((e) => `<span class="sv-line"><b>${e.allDay ? 'All day' : esc(fmtTime(e.start))}</b><span>${esc(e.title)}</span></span>`).join('') : '<span class="sv-line">Nothing else today.</span>'}</a>
+    ${kid || (!who && kids().length) ? `<section class="sv-card"><h3>${kid ? 'My chores' : 'Today’s chores'}</h3>${rows.length ? rows.map(choreRow).join('') : '<span class="sv-line">No chores today.</span>'}</section>` : ''}
+    ${kid ? `<a class="sv-card terra sv-row" href="#/chores"><span class="sv-emo" aria-hidden="true">⭐</span><span><h3>My stars</h3><span class="sv-big">${starsOf(who.id)}</span></span></a>` : ''}
+    <a class="sv-card sv-row" href="#/meals"><span class="sv-emo" aria-hidden="true">🍽️</span><span><h3>What’s for dinner</h3><span class="sv-big">${dinner ? esc(planName(dinner.p)) : 'Not planned yet'}</span></span></a>
+    ${kid ? '' : `<a class="sv-card plain sv-row" href="#/lists"><span class="sv-emo" aria-hidden="true">🛒</span><span><h3>Shopping</h3><span class="sv-big">${toBuy ? `${toBuy} to buy` : 'All clear'}</span></span></a>`}
+    <button type="button" class="wh-more" data-act="simple-off">Show everything</button></div>`;
 }
 function viewHome() {
+  const sv = simpleWho(); if (sv) return viewHomeSimple(sv);   // Simple view, when this device has it on
   if (!ui.homeLegacy) return viewHomeCrisp();   // Clean UI: Option 1 (HubSpot Crisp) is the Home page
   if (compactHome()) return viewHomeCompact();
   const t = today();
@@ -2054,6 +2097,7 @@ function viewSettings() {
   const device = setGroup('This device',
     setRow({ ic: cloud ? 'cloud' : 'phone', label: cloud ? 'Synced' : 'This device only', help: cloud ? 'On every device with your family passcode, encrypted before it leaves this one' : 'Saved in this browser. Set up sync from the start screen to share it.', end: cloud ? `<span class="set-status">${icon('check', 14)} On</span>` : '<span class="set-val">Local</span>' })
     + `<label class="set-row"><span class="set-ic">${icon('user', 22)}</span><span class="set-t"><b>Signed in as</b></span><select data-act="set-me" aria-label="Signed in as">${[...members().filter((m) => m.role === 'parent'), FAMILY].map((m) => `<option value="${m.id}" ${session.parentId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`
+    + `<label class="set-row"><span class="set-ic">${icon('heart', 22)}</span><span class="set-t"><b>Simple view</b><small>A calmer Home with a few big cards</small></span><select data-act="set-simple" aria-label="Simple view">${[{ id: '', name: 'Off' }, FAMILY, ...members()].map((m) => `<option value="${m.id}" ${simpleWho() === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`
     + setRow({ tag: 'button', attrs: 'type="button" data-act="export"', ic: 'download', label: 'Download a backup', end: CHEV() })
     + `<label class="set-row" style="cursor:pointer"><span class="set-ic">${icon('upload', 22)}</span><span class="set-t"><b>Restore a backup</b></span><span class="set-end">${CHEV()}</span><input type="file" accept="application/json" data-act="import" class="sr"></label>`
     + (cloud ? setRow({ tag: 'button', attrs: 'type="button" data-act="change-pass"', ic: 'key', label: 'Change passcode', end: CHEV() }) : '')
@@ -3474,6 +3518,10 @@ const actions = {
   'nav-locked': () => toast(NAV_HINT),
   'nav-reset': () => { localStorage.removeItem(NAV_KEY); rerender(); toast('Menu Bar reset'); },
   more: () => { ui.moreOpen = !ui.moreOpen; rerender(); },
+  'home-more': () => { const on = localStorage.getItem(HOME_MORE_KEY) === '1'; try { localStorage.setItem(HOME_MORE_KEY, on ? '0' : '1'); } catch {} rerender(); },
+  'simple-on': () => { setSimple(session?.parentId && member(session.parentId) ? session.parentId : 'family'); rerender(); window.scrollTo(0, 0); },
+  'simple-off': () => { setSimple(''); rerender(); window.scrollTo(0, 0); },
+  'simple-who': (el) => { setSimple(el.dataset.v || 'family'); rerender(); },
   'more-close': (el) => { ui.moreOpen = false; if (el.tagName === 'A') { location.hash = el.getAttribute('href'); } rerender(); },
   'money-refresh': () => loadMoney(true),
   'budget-app': (el) => { const k = el.dataset.k; if (k === 'ynab') { ba.setProvider(ynab.getToken() ? 'ynab' : ''); if (ynab.getToken()) { ynab.setMode('live'); loadMoney(); toast('Money now shows YNAB'); } document.getElementById('ynab')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; } budgetAppSheet(k); },
@@ -3636,6 +3684,7 @@ document.addEventListener('change', async (e) => {
   if (el.id === 'morning-time') { setMorningPrefs({ time: el.value }); toast('Saved'); }
   if (a === 'aisle-toggle') { localStorage.setItem('homebase.grocery.byAisle', el.checked ? 'on' : 'off'); rerender(); }
   if (a === 'kosher-toggle') { store.setFamily({ kosher: el.checked }); ui.jewish.clear(); toast(el.checked ? 'Kosher / Jewish features on' : 'Kosher / Jewish features off'); rerender(); }
+  if (a === 'set-simple') { setSimple(el.value); toast(el.value ? 'Simple view is on for Home' : 'Simple view is off'); rerender(); }
   if (a === 'set-me') { session.parentId = el.value; setSession(session); rerender(); }
   if (a === 'ynab-demo') { ynab.setMode(el.checked ? 'demo' : 'live'); loadMoney(); }
   if (a === 'meal-guests-set') { const p = planFor(el.dataset.day, el.dataset.slot); if (p) store.upsert('mealPlan', hol.withCount(p, el.dataset.k === 'kids' ? 'kids' : 'adults', hol.parseGuests(el.value))); return; }

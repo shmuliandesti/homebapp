@@ -4,7 +4,7 @@ import { useEffect } from "react";
 // Home Base is the original plain-JavaScript app in public/ (js/app.js and styles.css). This page
 // is its index.html: it puts the same markup on screen and starts the original code, which then
 // draws everything inside #app itself and moves between screens with #/… links.
-const BUILD = "clean-ui-1";
+const BUILD = "warm-hearth-1";
 const BOOT_HTML =
   '<div class="boot"><div class="logo-mark" aria-hidden="true">🏡</div><p>Loading Home Base…</p></div>';
 
@@ -27,6 +27,12 @@ export const Route = createFileRoute("/")({
     ],
     links: [
       { rel: "manifest", href: "/manifest.webmanifest?v=3" },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Nunito:wght@400..800&display=swap",
+      },
       { rel: "stylesheet", href: `/styles.css?v=${BUILD}` },
     ],
   }),
