@@ -1187,7 +1187,7 @@ dialog.plan-sheet::backdrop { background: rgba(30,30,25,.35); }
 /* Swipe left to delete, with Undo (Esti, Nov 8). The row slides over a rose Delete. */
 .g-swipe { position: relative; overflow: hidden; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .g-swipe .swipe-front { position: relative; z-index: 1; background: var(--card); will-change: transform; }
-.g-swipe .swipe-back { appearance: none; position: absolute; inset: 0; border: 0; margin: 0; padding: 0 22px 0 0; display: flex; align-items: center; justify-content: flex-end; background: var(--brand); color: var(--on-color); font: inherit; font-weight: 800; font-size: .95rem; cursor: pointer; }
+.g-swipe .swipe-back { appearance: none; position: absolute; inset: 0; border: 0; margin: 0; padding: 0 22px 0 0; display: flex; align-items: center; justify-content: flex-end; background: #c44b3f; color: white; font: inherit; font-weight: 800; font-size: .95rem; cursor: pointer; }
 .g-swipe:not(.swiping):not(.open) .swipe-back { visibility: hidden; }
 .g-swipe.gone { transition: opacity .18s; opacity: 0; }
 #undo-bar { position: fixed; left: 50%; bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(16px); z-index: 310; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); padding: 6px 6px 6px 18px; border-radius: 16px; background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 8px 26px var(--fab-shadow); font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }

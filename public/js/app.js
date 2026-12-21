@@ -785,12 +785,21 @@ function viewHomeCrisp() {
   const dueTasks = rows.filter((x) => !x.done && choreview.cleanTime(x.c.time)).map((x) => { return { min: toMinS(choreview.cleanTime(x.c.time)), html: tRow(fmtTime(choreview.cleanTime(x.c.time)), 'var(--terra)', esc(x.c.title), `href="#/chores" title="${esc(x.k.name)}"`, 'a') }; });
   const dayRows = [...ahead.map((e) => ({ min: e.allDay ? -1 : toMinS(e.start), html: evRow(e, t) })), ...dueTasks].sort((a, b) => a.min - b.min);
   const open = localStorage.getItem(HOME_MORE_KEY) === '1';
-  const todayCard = `<section class="x-card hearth-today"><header class="x-head"><h2>${icon('leaf', 22)} Today</h2><button type="button" class="see-all" data-act="home-more" aria-expanded="${open}">${open ? 'Show less' : 'See all'} ${icon('chevron', 16)}</button></header><div class="x-body">${dayRows.length ? dayRows.slice(0, 4).map((x) => x.html).join('') + (dayRows.length > 4 ? `<a class="x-link x-more" href="#/calendar">+${dayRows.length - 4} more →</a>` : '') : upRows}</div></section>`;
-  return `<div class="x-wrap wh-home"><div class="home-welcome">${people}<section class="wh-hello"><h1>${greeting()},</h1><p>A little clarity for your family.</p><span class="home-date">${esc(fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' }))}</span></section></div>
+  const quotes = [
+    "Small steps make calm homes.",
+    "One clear day at a time.",
+    "The little things add up.",
+    "Together is better.",
+    "A quiet plan, a peaceful home.",
+    "Start with what matters most.",
+    "Family first, always.",
+  ];
+  const dayQuote = quotes[new Date().getDate() % quotes.length];
+  const todayCard = `<section class="x-card hearth-today"><header class="x-head"><h2>${icon('leaf', 22)} Today</h2></header><div class="x-body">${dayRows.length ? dayRows.map((x) => x.html).join('') : upRows}</div></section>`;
+  return `<div class="x-wrap wh-home"><div class="home-welcome">${people}<section class="wh-hello"><h1>${greeting()},</h1><p>${esc(dayQuote)}</p><span class="home-date">${esc(fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' }))}</span></section></div>
     ${alert ? `<div class="x-alert" role="status">${esc(alert)}</div>` : ''}${todayCard}
     <nav class="wh-tiles" aria-label="Daily essentials">${tiles}</nav>
-    <div class="home-secondary"><button type="button" class="wh-simple-link" data-act="simple-on">Simple view</button></div>
-    ${open ? `<div class="wh-rest">${cards.filter((_, i) => i !== nTop - 1).join('')}${hcPlanCard()}${leftoversCard(true)}${datesCard()}</div>` : ''}</div>`;
+    <div class="wh-rest">${cards.filter((_, i) => i !== nTop - 1).join('')}${hcPlanCard()}${leftoversCard(true)}${datesCard()}</div></div>`;
 }
 // Simple view (Warm Hearth): for kids and anyone who wants less on screen. One person, a few very large cards:
 // today, chores (tap to check), stars, dinner. "Show everything" brings the full Home back. Saved per device.
@@ -1280,7 +1289,11 @@ function viewCalendarBento() {
       return `<button type="button" class="x-day ${cls}" data-act="cal-pick" data-day="${day}" aria-pressed="${day === sel}" aria-label="${esc(fmtDate(day))}: ${evs.length} event${evs.length === 1 ? '' : 's'}${jd ? ', Jewish holiday' : ''}"><span>${parse(day).getDate()}</span><span class="x-dots">${dots}${jd && !dots ? '<i style="--c:var(--shabbos)"></i>' : ''}</span></button>`;
     }).join('');
     const grid = `<section class="x-card cal-month-card">${nav}<div class="x-grid" role="grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<div class="dh" aria-hidden="true">${x}</div>`).join('')}${cells}</div></section>`;
-    body = calDayCard(sel, occ, jl, fmtDate(sel, { weekday: 'long', month: 'long', day: 'numeric' }));
+    const monthStart = iso(new Date(d.getFullYear(), d.getMonth(), 1));
+    const monthEnd = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+    const upcoming = occ.filter((o) => o.on >= monthStart && o.on <= monthEnd).slice(0, 12);
+    const upList = upcoming.length ? `<section class="x-card"><header class="x-head"><h2>Upcoming this month</h2></header><div class="x-body">${upcoming.map((o) => `<div class="ev-row" style="padding:10px 0;border-bottom:1px solid var(--line)">${o.who && o.who.length > 1 ? '<span style="margin-right:8px">' + o.who.map(() => '<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--terra);margin-right:2px"></i>').join('') + '</span>' : ''}<b>${esc(o.title || 'Event')}</b> <span class="muted">${esc(fmtDate(o.on, {weekday:'short', month:'short', day:'numeric'}))}${o.start ? ' · ' + fmtTime(o.start) : ''}</span></div>`).join('')}</div></section>` : '';
+    body = upList + calDayCard(sel, occ, jl, fmtDate(sel, { weekday: 'long', month: 'long', day: 'numeric' }));
     after = grid;
   } else if (ui.calView === 'week') {
     body = viewCalendar({ bodyOnly: true });
@@ -1290,7 +1303,7 @@ function viewCalendarBento() {
       return calDayCard(day, occ, jl, `${day === t ? 'Today · ' : ''}${fmtDate(day, { weekday: 'long', month: 'short', day: 'numeric' })}`); }).join('') || '<p class="x-empty">Nothing in the next two weeks.</p>';
   }
   const strip = `<div class="calendar-strip" role="group" aria-label="Choose day">${Array.from({length:7}, (_, i) => addDays(startOfWeek(sel), i)).map((day) => `<button type="button" data-act="cal-pick" data-day="${day}" aria-pressed="${day === sel}" aria-label="${esc(fmtDate(day))}"><small>${esc(fmtDate(day, {weekday:'short'}))}</small><b>${parse(day).getDate()}</b></button>`).join('')}</div>`;
-  return `<div class="x-wrap pg-cal">${calPeoplePills()}${seg}${ui.calView === 'month' ? strip : nav}${body}<button type="button" class="btn primary page-action" data-act="new-event" data-day="${sel}">${icon('plus', 20)} Add event</button>${after}</div>`;
+  return `<div class="x-wrap pg-cal">${calPeoplePills()}${seg}${ui.calView === 'month' ? '' : nav}${body}<button type="button" class="btn primary page-action" data-act="new-event" data-day="${sel}">${icon('plus', 20)} Add event</button>${ui.calView === 'month' ? after : ''}</div>`;
 }
 function viewCalendar(o = {}) {
   if (!o.bodyOnly) return viewCalendarBento();   // Clean UI: Option 2 (Compact Grid + Split)
