@@ -4,7 +4,7 @@ I have an app I build on Tab and want to import it into here. What do I do
 
 This project was built with [Lovable](https://lovable.dev).
 
-**Live app**: https://source-ready-compass.lovable.app
+**Live app**: https://homebapp.lovable.app
 
 ## Build with Lovable
 
