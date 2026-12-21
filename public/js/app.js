@@ -1230,10 +1230,14 @@ function personPicker(current, onPick) {
   d.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (!b) return; onPick(b.dataset.pick); d.close(); });
 }
 function todoSheet(t) {
+  const who = t.who ? member(t.who) : null;
+  const shortDate = t.due ? fmtDate(t.due, { month: 'short', day: 'numeric' }) : '';
   sheet(`<h2>Edit to-do</h2>
     <label class="field">To-do <input type="text" name="title" value="${esc(t.title)}" required></label>
-    <div class="grid two" style="gap:10px"><label class="field">For <select name="who"><option value="">Anyone</option>${members().map((m) => `<option value="${m.id}" ${t.who === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
-    <label class="field">Due <input type="date" name="due" value="${esc(t.due || '')}"></label></div>
+    <div class="grid two" style="gap:10px">
+      <label class="field">For <div style="display:flex;align-items:center;gap:8px">${who ? `<span class="person-initial" style="background:${who.color};width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:3px solid #7c9a7e">${esc(initials(who.name))}</span>` : ''}<select name="who"><option value="">Anyone</option>${members().map((m) => `<option value="${m.id}" ${t.who === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div></label>
+      <label class="field">Due <input type="date" name="due" value="${esc(t.due || '')}"><span class="small muted">${esc(shortDate)}</span></label>
+    </div>
     <div class="sheet-actions"><button class="btn danger" value="delete" formnovalidate>Delete</button><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
     (f, action) => {
       if (action === 'delete') { store.remove('todos', t.id); return; }
@@ -2128,6 +2132,10 @@ function viewMoney() {
   ${low.length ? `<section class="card" style="margin-top:14px"><h2><span class="h-ic">${icon('bell', 20)}</span>Heads up</h2><div class="grid" style="gap:6px">${low.map((c) => `<div class="alert ${c.level}"><span>${c.level === 'over' ? '🔴' : '🟠'}</span><span style="flex:1"><b>${esc(c.name)}</b> <span class="small muted">${esc(c.group)} · ${c.level === 'over' ? 'overspent' : 'under 15% left'}</span></span><span class="amt ${c.available < 0 ? 'neg' : ''}">${money(c.available)}</span></div>`).join('')}</div></section>` : ''}
   </details>
   <details class="money-alerts money-budgets" ${mt === 'budgets' || ui.budgetsOpen ? 'open' : ''}><summary>My budgets</summary>${budgetsCard()}</details>
+  <section class="x-card" style="margin-top:14px"><header class="x-head"><h2>Coupons</h2></header><div class="x-body">
+    <button type="button" class="btn" data-act="coupon-upload" style="width:100%;border:2px dashed var(--line);background:white;padding:24px">📷 Upload coupon photo<br><small class="muted">System scans → digital barcode</small></button>
+    <div id="coupon-result" style="margin-top:12px"></div>
+  </div></section>
   <a class="section-link" href="#/settings" data-act="go-budget-apps">${icon('wallet', 20)} Manage connections ${icon('chevron', 18)}</a>`;
 }
 
@@ -2819,6 +2827,15 @@ function memberSheet(m) {
     <label class="field">Or age <input type="text" name="age" value="${esc(m.age || '')}" placeholder="e.g. 3½ or 18 months"></label></div>
     <p class="small muted" style="margin:-4px 0 0">Used by Fun to find places that fit everyone’s ages, and for the birthday countdown on Home.</p>
     ${kosher() ? `<label class="item switch-row"><span class="t"><b>Also count the Hebrew birthday</b></span><input type="checkbox" class="switch" name="hebBday" ${m.hebBday ? 'checked' : ''}></label>` : ''}
+    ${m.role === 'kid' || isNew ? `<div class="field"><span>View style</span><div class="seg"><button type="button" data-view="simple" aria-pressed="${m.simpleView}">Simple</button><button type="button" data-view="full" aria-pressed="${!m.simpleView}">Full</button></div><input type="hidden" name="simpleView" value="${m.simpleView ? '1' : ''}"></div>
+    <div class="field"><span>Features this child can use</span>
+      <label class="check"><input type="checkbox" name="feat-calendar" ${m.features?.calendar !== false ? 'checked' : ''}> Calendar</label>
+      <label class="check"><input type="checkbox" name="feat-chores" ${m.features?.chores !== false ? 'checked' : ''}> Chores & Rewards</label>
+      <label class="check"><input type="checkbox" name="feat-lists" ${m.features?.lists !== false ? 'checked' : ''}> Lists</label>
+      <label class="check"><input type="checkbox" name="feat-meals" ${m.features?.meals !== false ? 'checked' : ''}> Meals</label>
+      <label class="check"><input type="checkbox" name="feat-money" ${m.features?.money ? 'checked' : ''}> Money</label>
+      <label class="check"><input type="checkbox" name="feat-brain" ${m.features?.brain ? 'checked' : ''}> Brain Dump</label>
+    </div>` : ''}
     <div class="field"><span>Color</span><div class="swatches">${COLORS.map((c) => `<button type="button" data-color="${c}" style="background:${c}" aria-label="Color ${c}" aria-pressed="${c === m.color}"></button>`).join('')}</div><input type="hidden" name="color" value="${m.color}"></div>
     <div class="sheet-actions">${!isNew ? '<button class="btn danger" value="delete" formnovalidate>Remove</button>' : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
     (f, action) => {
@@ -2924,6 +2941,7 @@ function recipeViewSheet(m) {
 function librarySheet() {
   const draw = () => {
     const cat = ui.recipeCat;
+    const labels = ['Kids love', 'Easy', 'Quick', 'Make ahead'];
     // Labels: kids love, easy, etc. + dairy/meat/parve filter (ui.recipeLabel, ui.recipeKind)
     const ms = store.list('meals').filter((m) => !cat || (cat === '__none' ? !m.category : m.category === cat)).sort((a, b) => a.name.localeCompare(b.name));
     const groups = new Map();
@@ -3650,6 +3668,7 @@ const actions = {
     ui.listTab = el.dataset.v; ui.listOpen = true; localStorage.setItem('homebase.listTab', ui.listTab); if (route() !== 'lists') location.hash = '#/lists'; else rerender();
   },
   // On the Lists page, New list opens "Create a new list" right below the button; elsewhere it opens as a sheet.
+  'coupon-upload': () => { toast('Coupon scan: photo → barcode (coming soon)'); },
   'lists-pdf': () => { toast('PDF export coming — select lists then print'); },
   'new-list': () => {
     if (route() !== 'lists' || ui.listOpen) { newListSheet(); return; }
