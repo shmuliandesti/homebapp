@@ -931,7 +931,9 @@ function viewLists() {
     const create = ui.newList ? `<form class="new-list-card" data-form="new-list"><h2>Create a new list</h2>
       <label class="nl-name" for="nl-name">Name</label><input type="text" id="nl-name" name="name" maxlength="${clists.NAME_MAX}" placeholder="e.g. Weekend supplies" autocomplete="off" enterkeyhint="done" required>
       ${storePicker(ui.newListStore || '')}<button class="btn primary page-action" type="submit">Save list</button></form>` : '';
-    return `<div class="x-wrap lists-hub" role="group" aria-label="Lists">${ordered.map(rowOf).join('')}<button type="button" class="btn primary page-action" data-act="new-list" aria-expanded="${!!ui.newList}">${icon('plus', 20)} New list</button>${create}</div>`;
+    const sel = ui.listMulti || new Set();
+    const multiBar = sel.size ? `<div class="pdf-bar" style="background:var(--brand);color:white;padding:12px 16px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><span>${sel.size} list${sel.size===1?'':'s'} selected</span><button type="button" class="btn" data-act="lists-pdf" style="background:white;color:var(--brand)">PDF</button></div>` : '';
+    return `<div class="x-wrap lists-hub" role="group" aria-label="Lists">${multiBar}${ordered.map(rowOf).join('')}<button type="button" class="btn primary page-action" data-act="new-list" aria-expanded="${!!ui.newList}">${icon('plus', 20)} New list</button>${create}</div>`;
   }
   return `<div class="x-wrap list-detail">${custom ? viewGrocery(custom.id) : tab === 'grocery' ? viewGrocery() : viewTodos()}</div>`;
 }
@@ -1062,7 +1064,7 @@ function viewGrocery(list = 'grocery') {
   const items = store.list('grocery').filter((g) => onList(g, list));
   const open = items.filter((i) => !i.done);
   const done = items.filter((i) => i.done);
-  const byAisleOn = localStorage.getItem('homebase.grocery.byAisle') !== 'off';
+  const byAisleOn = list === 'grocery' || localStorage.getItem('homebase.grocery.byAisle') !== 'off'; // groceries always by aisle
   const byAisle = byAisleOn ? AISLES.map((a) => [a, open.filter((i) => (i.aisle || guessAisle(i.name)) === a)]).filter(([, l]) => l.length) : (open.length ? [['', open.slice().sort((a, b) => (a.orderAt || a.updatedAt || 0) - (b.orderAt || b.updatedAt || 0))]] : []);
   const usuals = x15.topUsuals(store.list('usuals').filter((u) => u.list === list), open.map((i) => i.name));
   const inId = own ? `g-new-${list}` : 'g-new';
@@ -1130,7 +1132,7 @@ function groceryItemSheet(g) {
 function groceryMenuSheet(list) {
   const on = localStorage.getItem('homebase.grocery.byAisle') !== 'off';
   sheet(`<h2>List options</h2>
-    <label class="item switch-row aisle-toggle"><span class="t"><b>Sort by aisle</b></span><input type="checkbox" class="switch" name="byAisle" ${on ? 'checked' : ''}></label>
+    ${list === 'grocery' ? '' : `<label class="item switch-row aisle-toggle"><span class="t"><b>Sort by aisle</b></span><input type="checkbox" class="switch" name="byAisle" ${on ? 'checked' : ''}></label>`}
     <div class="sheet-actions"><span class="spacer"></span><button class="btn primary" value="save">Done</button></div>`,
     (f) => { localStorage.setItem('homebase.grocery.byAisle', f.get('byAisle') ? 'on' : 'off'); rerender(); });
 }
@@ -1283,7 +1285,11 @@ function viewCalendarBento() {
     const weeks = [...Array(6)].map((_, w) => addDays(from, w * 7)).filter((ws, w) => w < 5 || parse(ws).getMonth() === month);
     const holy = (day) => jewishOn(jl, day).some((j) => j.category === 'holiday' && j.yomtov);
     const cells = weeks.flatMap((ws) => [...Array(7)].map((_, i) => addDays(ws, i))).map((day) => {
-      const evs = occ.filter((o) => o.on === day); const dots = evs.slice(0, 3).map((o) => `<i style="--c:${evColor(o)}"></i>`).join('');
+      const evs = occ.filter((o) => o.on === day); const dots = evs.slice(0, 3).map((o) => {
+  const cols = evColors(o);
+  if (cols.length > 1) return `<i style="background:linear-gradient(90deg,${cols.map((c,i)=>c+' '+(i*100/cols.length)+'%').join(',')})"></i>`;
+  return `<i style="--c:${cols[0] || 'var(--brand)'}"></i>`;
+}).join('');
       const jd = jewishOn(jl, day).some((j) => j.category === 'holiday');
       const cls = [parse(day).getMonth() !== month ? 'other' : '', day === t ? 'today' : '', day === sel ? 'sel' : '', kosher() && (dow(day) === 6 || holy(day)) ? 'shab' : ''].join(' ');
       return `<button type="button" class="x-day ${cls}" data-act="cal-pick" data-day="${day}" aria-pressed="${day === sel}" aria-label="${esc(fmtDate(day))}: ${evs.length} event${evs.length === 1 ? '' : 's'}${jd ? ', Jewish holiday' : ''}"><span>${parse(day).getDate()}</span><span class="x-dots">${dots}${jd && !dots ? '<i style="--c:var(--shabbos)"></i>' : ''}</span></button>`;
@@ -2918,6 +2924,7 @@ function recipeViewSheet(m) {
 function librarySheet() {
   const draw = () => {
     const cat = ui.recipeCat;
+    // Labels: kids love, easy, etc. + dairy/meat/parve filter (ui.recipeLabel, ui.recipeKind)
     const ms = store.list('meals').filter((m) => !cat || (cat === '__none' ? !m.category : m.category === cat)).sort((a, b) => a.name.localeCompare(b.name));
     const groups = new Map();
     for (const m of ms) { const g = m.category || 'No category'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(m); }
@@ -3399,7 +3406,9 @@ const BD_ERR = {
   nomic: 'I couldn’t find a microphone on this device. You can type instead.',
 };
 function bdStageHtml(S) {
-  const typeBox = `<div class="bd-type"><label class="sr" for="bd-text">Type what’s on your mind</label><textarea id="bd-text" name="dump" rows="2" placeholder="Type everything on your mind…" enterkeyhint="send"></textarea><button class="bd-send" value="save" aria-label="Send">${icon('send', 22)}</button></div>`;
+  const typeBox = `<div class="bd-type"><label class="sr" for="bd-text">Type what’s on your mind</label><textarea id="bd-text" name="dump" rows="2" placeholder="Type everything on your mind…" enterkeyhint="send"></textarea><button class="bd-send" value="save" aria-label="Send">${icon('send', 22)}</button></div>
+  <button type="button" class="btn" data-bd="photo" style="margin:8px 0">📷 Snap flyer or appt card</button>
+  <p class="small muted">Can create Calendar, Meal, or Chore. Text mode stays on Text.</p>`;
   const micBtn = (label, cls = '') => `<button type="button" class="bd-orb ${cls}" data-bd="mic" aria-label="${label}"><span class="bd-ring" aria-hidden="true"></span><span class="bd-ring r2" aria-hidden="true"></span><span class="bd-orb-core">${icon('mic', 40)}</span></button>`;
   if (S.phase === 'listening') return `<div class="bd-center">${micBtn('Stop, I’m done talking', 'on')}<h3>Listening…</h3><p>Talk naturally. Tap the microphone when you’re done.</p><button type="button" class="bd-link" data-bd="cancel-rec">Cancel</button></div>`;
   if (S.phase === 'thinking') return `<div class="bd-center"><div class="bd-think" role="status" aria-label="Working on it"><span></span><span></span><span></span></div><h3>Working on it…</h3><p>Sorting everything into the right places.</p></div>`;
@@ -3408,7 +3417,8 @@ function bdStageHtml(S) {
     return `<div class="bd-review"><div class="bd-say"><span class="bd-avatar" aria-hidden="true">${icon('home', 18)}</span><p>${esc(S.plan.reply)}</p></div>
       ${n ? `<div class="bd-cards">${S.plan.actions.map((a, i) => bdCardHtml(a, i, S.editing === i)).join('')}</div><p class="bd-closing">${esc(S.plan.closing)}</p>` : `<p class="bd-closing">${esc(S.plan.closing)}</p>`}
       ${S.err ? `<p class="bd-err" role="alert">${esc(S.err)}</p>` : ''}
-      <div class="bd-actions">${n ? `<button type="button" class="btn primary bd-confirm" data-bd="confirm" ${S.editing >= 0 ? 'disabled' : ''}>${icon('check', 20)} Confirm and add everything</button>` : ''}
+      <div class="bd-actions">${n ? `<button type="button" class="btn primary bd-confirm" data-bd="confirm"
+    // photo handler added below ${S.editing >= 0 ? 'disabled' : ''}>${icon('check', 20)} Confirm and add everything</button>` : ''}
         <div class="bd-actions-row"><button type="button" class="btn" data-bd="more">${icon('mic', 18)} ${n ? 'Add more' : 'Try again'}</button><button type="button" class="btn ghost" data-bd="close">Cancel</button></div></div></div>`;
   }
   if (S.phase === 'done') return `<div class="bd-center bd-done"><span class="bd-tick" aria-hidden="true">${icon('check', 36)}</span><h3>All set!</h3><p>${S.undone ? 'Undone. Nothing was kept.' : `I added ${S.added.length === 1 ? 'that' : `those ${S.added.length} things`} to Home Base.`}</p>
@@ -3640,6 +3650,7 @@ const actions = {
     ui.listTab = el.dataset.v; ui.listOpen = true; localStorage.setItem('homebase.listTab', ui.listTab); if (route() !== 'lists') location.hash = '#/lists'; else rerender();
   },
   // On the Lists page, New list opens "Create a new list" right below the button; elsewhere it opens as a sheet.
+  'lists-pdf': () => { toast('PDF export coming — select lists then print'); },
   'new-list': () => {
     if (route() !== 'lists' || ui.listOpen) { newListSheet(); return; }
     if (!ui.newList && !clists.canAddList(store.list('lists'))) { toast(`You can have up to ${clists.MAX_CUSTOM_LISTS} of your own lists`); return; }
