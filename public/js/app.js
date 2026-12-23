@@ -1147,19 +1147,22 @@ function groceryRow(i) {
 // the restore wins over the delete on every device, also after a sync in between.
 const undoStack = new sw.UndoStack(5);
 let undoTimer = null;
-function deleteGrocery(id) {
-  const arr = store.doc.grocery || [];
+// Delete anything with an Undo: the snapshot remembers its collection, so the same bar puts it back.
+function deleteWithUndo(coll, id) {
+  const arr = store.doc[coll] || [];
   const idx = arr.findIndex((x) => x.id === id && !x.deleted);
   if (idx < 0) return;
-  undoStack.push(sw.snapshotItem(arr[idx], idx));
-  store.remove('grocery', id);
+  undoStack.push({ ...sw.snapshotItem(arr[idx], idx), coll });
+  store.remove(coll, id);
   showUndoBar();
 }
+const deleteGrocery = (id) => deleteWithUndo('grocery', id);
 function undoGrocery() {
   const snap = undoStack.pop();
   hideUndoBar();
   if (!snap) return;
-  sw.restoreInto(store.doc.grocery || (store.doc.grocery = []), snap);
+  const coll = snap.coll || 'grocery';
+  sw.restoreInto(store.doc[coll] || (store.doc[coll] = []), snap);
   store.changed();
 }
 function showUndoBar() {
@@ -1178,16 +1181,23 @@ function showUndoBar() {
 }
 function hideUndoBar() { clearTimeout(undoTimer); document.getElementById('undo-bar')?.classList.remove('show'); }
 sw.attachSwipe(document, { rowSel: '.g-list .g-swipe', onDelete: (id) => deleteGrocery(id) });
+// Esti, Dec 22: the same left-swipe-to-trash everywhere a row can be deleted.
+sw.attachSwipe(document, { rowSel: '.todo-list .g-swipe', onDelete: (id) => deleteWithUndo('todos', id) });
+sw.attachSwipe(document, { rowSel: '.cal-swipe', onDelete: (id) => deleteWithUndo('events', id) });
+sw.attachSwipe(document, { rowSel: '.lo-swipe', onDelete: (id) => deleteWithUndo('leftovers', id) });
+sw.attachSwipe(document, { rowSel: '.rc-swipe', onDelete: (id) => deleteWithUndo('meals', id) });
 const PERSON_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" class="svg-ic"><circle cx="12" cy="8" r="4.2"/><path d="M3.8 21c.6-4.4 4-7 8.2-7s7.6 2.6 8.2 7z"/></svg>';
 const CAL_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" class="svg-ic"><path d="M7 2.5v3M17 2.5v3" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><rect x="3" y="4.5" width="18" height="16.5" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 9.5h18" stroke="currentColor" stroke-width="2"/><rect x="7" y="13" width="3.4" height="3.4" rx=".8"/></svg>';
 const todoDraft = (list) => (ui.todoDraft ||= {})[list || 'main'] ||= { who: '', due: '' };
+// The assignee button in the add-to-do pill shows the person's own avatar, so it reads as them at a glance.
+const whoAvatar = (id) => { const m = member(id); return m ? `<span class="person-initial who-mini" style="background:${m.color};color:var(--on-color)">${esc(initials(m.name))}</span>` : PERSON_ICON; };
 const dueLabel = (d) => (d === today() ? 'Today' : d === addDays(today(), 1) ? 'Tomorrow' : fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' }));
 function whoChip(id, act, attrs) { const m = member(id); return m ? `<button type="button" class="chip-sm who" data-act="${act}" ${attrs} style="--c:${m.color}"><span class="dot"></span>${esc(m.name)}</button>` : ''; }
 function todoForm(list) {
   const d = todoDraft(list); const key = list || 'main';
   return `<form class="todo-add" data-form="todo" data-list="${esc(list || '')}">
       <div class="todo-input add-pill"><span class="add-plus" aria-hidden="true">${icon('plus', 20)}</span><label class="sr" for="t-new-${esc(key)}">New to-do</label><input id="t-new-${esc(key)}" class="t-new" type="text" placeholder="Add a to-do" autocomplete="off" enterkeyhint="done" data-list="${esc(list || '')}" value="${esc(d.text || '')}">
-        <button type="button" class="ic-btn ${d.who ? 'on' : ''}" data-act="todo-who" data-list="${esc(key)}" aria-label="Assign to someone" title="Assign">${PERSON_ICON}</button>
+        <button type="button" class="ic-btn ${d.who ? 'on' : ''}" data-act="todo-who" data-list="${esc(key)}" aria-label="Assign to someone" title="Assign">${whoAvatar(d.who)}</button>
         <span class="ic-btn date-pick ${d.due ? 'on' : ''}" title="Due date">${CAL_ICON}<input type="date" class="date-overlay" data-act="todo-due" data-list="${esc(key)}" value="${esc(d.due)}" aria-label="Due date"></span>
         <button class="add-go" type="submit" aria-label="Add">${icon('plus', 20)}</button></div>
       ${d.who || d.due ? `<div class="chips-row">${d.who ? `${whoChip(d.who, 'todo-who', `data-list="${esc(key)}"`)}` : ''}${d.due ? `<button type="button" class="chip-sm" data-act="todo-due-clear" data-list="${esc(key)}">${icon('calendar', 14)} ${esc(dueLabel(d.due))} <span aria-hidden="true">${icon('x', 12)}</span><span class="sr">Clear date</span></button>` : ''}</div>` : ''}
@@ -1219,7 +1229,7 @@ function todoRow(i) {
   // Square check, title, who it is for, a due badge, and an arrow: the row opens the to-do (rename, date, delete).
   const t = today(); const late = i.due && i.due < t && !i.done; const m = i.who ? member(i.who) : null;
   const due = i.due ? `<span class="due-badge ${late || (i.due === t && !i.done) ? 'now' : ''}">${esc(late ? `Overdue · ${dueLabel(i.due)}` : i.due === t ? 'Due today' : dueLabel(i.due))}</span>` : '';
-  return `<li class="todo-row ${i.done ? 'done' : ''}"><input type="checkbox" class="tick sq" data-act="toggle-todo" data-id="${i.id}" ${i.done ? 'checked' : ''} aria-label="${esc(i.title)}"><button type="button" class="todo-main" data-act="todo-edit" data-id="${i.id}" aria-label="Edit ${esc(i.title)}"><span class="t"><span class="todo-title">${esc(i.title)}</span>${m ? `<span class="chips-row"><span class="todo-who" style="--c:${m.color}"><span class="dot"></span>${esc(m.name)}</span></span>` : ''}</span>${due}${icon('chevron', 16)}</button></li>`;
+  return sw.swipeRow(i.id, i.title, `<div class="todo-row ${i.done ? 'done' : ''}"><input type="checkbox" class="tick sq" data-act="toggle-todo" data-id="${i.id}" ${i.done ? 'checked' : ''} aria-label="${esc(i.title)}"><button type="button" class="todo-main" data-act="todo-edit" data-id="${i.id}" aria-label="Edit ${esc(i.title)}"><span class="t"><span class="todo-title">${esc(i.title)}</span>${m ? `<span class="chips-row"><span class="todo-who" style="--c:${m.color}"><span class="dot"></span>${esc(m.name)}</span></span>` : ''}</span>${due}${icon('chevron', 16)}</button></div>`, 'li');
 }
 // Person picker: Anyone + everyone in the family.
 function personPicker(current, onPick) {
@@ -1235,7 +1245,7 @@ function todoSheet(t) {
   sheet(`<h2>Edit to-do</h2>
     <label class="field">To-do <input type="text" name="title" value="${esc(t.title)}" required></label>
     <div class="grid two" style="gap:10px">
-      <label class="field">For <div style="display:flex;align-items:center;gap:8px">${who ? `<span class="person-initial" style="background:${who.color};width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:3px solid #7c9a7e">${esc(initials(who.name))}</span>` : ''}<select name="who"><option value="">Anyone</option>${members().map((m) => `<option value="${m.id}" ${t.who === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div></label>
+      <label class="field">For <div style="display:flex;align-items:center;gap:8px">${who ? `<span class="person-initial" style="background:${who.color};width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:3px solid var(--brand)">${esc(initials(who.name))}</span>` : ''}<select name="who"><option value="">Anyone</option>${members().map((m) => `<option value="${m.id}" ${t.who === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div></label>
       <label class="field">Due <input type="date" name="due" value="${esc(t.due || '')}"><span class="small muted">${esc(shortDate)}</span></label>
     </div>
     <div class="sheet-actions"><button class="btn danger" value="delete" formnovalidate>Delete</button><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
@@ -1258,7 +1268,7 @@ function calRange() {
 // dots, two Bento tiles for the selected day and the next one, then that day's events.
 function calPeoplePills() {
   const any = ui.calWho.size > 0;
-  return whoRow('Show events for', 'toggle-member', 'id', [FAMILY, ...members()], (m) => (m.id === 'family' ? !any : ui.calWho.has(m.id)));
+  return whoRow('Show events for', 'cal-who', 'id', [FAMILY, ...members()], (m) => (m.id === 'family' ? !any : ui.calWho.has(m.id)));
 }
 function calDayItems(day, occ, jl) {
   const evs = cv.weekOrder(occ.filter((o) => o.on === day));
@@ -1268,7 +1278,7 @@ function calDayItems(day, occ, jl) {
 function calDayCard(day, occ, jl, title) {
   const { evs, js } = calDayItems(day, occ, jl);
   const rows = [...js.map((j) => tRow(j.time || '', 'var(--shabbos)', esc(jLabel(j, false)), '', 'div')),
-    ...evs.map((o) => tRow(o.allDay ? 'All day' : fmtTime(o.start), evColor(o), esc(o.title) + (o.recur && o.recur.freq !== 'none' ? ' <span class="rep" title="Repeats">↻</span>' : ''), `data-act="edit-event" data-id="${esc(o.id)}" data-on="${esc(o.on)}" title="${esc(whoNames(o))}"`))];
+    ...evs.map((o) => sw.swipeRow(o.id, o.title, tRow(o.allDay ? 'All day' : fmtTime(o.start), evColor(o), esc(o.title) + (o.recur && o.recur.freq !== 'none' ? ' <span class="rep" title="Repeats">↻</span>' : ''), `data-act="edit-event" data-id="${esc(o.id)}" data-on="${esc(o.on)}" title="${esc(whoNames(o))}"`), 'div', 'cal-swipe'))];
   return xCard(title, (rows.join('') || '<p class="x-empty">Free. Nothing planned.</p>') + `<button type="button" class="x-link x-more" data-act="new-event" data-day="${day}">+ Add to ${esc(fmtDate(day, { weekday: 'long' }))}</button>`,
     { cls: 'day-card' });
 }
@@ -1301,10 +1311,10 @@ function viewCalendarBento() {
     const grid = `<section class="x-card cal-month-card">${nav}<div class="x-grid" role="grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<div class="dh" aria-hidden="true">${x}</div>`).join('')}${cells}</div></section>`;
     const monthStart = iso(new Date(d.getFullYear(), d.getMonth(), 1));
     const monthEnd = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0));
-    const upcoming = occ.filter((o) => o.on >= monthStart && o.on <= monthEnd).slice(0, 12);
-    const upList = upcoming.length ? `<section class="x-card"><header class="x-head"><h2>Upcoming this month</h2></header><div class="x-body">${upcoming.map((o) => `<div class="ev-row" style="padding:10px 0;border-bottom:1px solid var(--line)">${o.who && o.who.length > 1 ? '<span style="margin-right:8px">' + o.who.map(() => '<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--terra);margin-right:2px"></i>').join('') + '</span>' : ''}<b>${esc(o.title || 'Event')}</b> <span class="muted">${esc(fmtDate(o.on, {weekday:'short', month:'short', day:'numeric'}))}${o.start ? ' · ' + fmtTime(o.start) : ''}</span></div>`).join('')}</div></section>` : '';
-    body = upList + calDayCard(sel, occ, jl, fmtDate(sel, { weekday: 'long', month: 'long', day: 'numeric' }));
-    after = grid;
+    const upcoming = occ.filter((o) => o.on >= monthStart && o.on <= monthEnd);
+    const upList = upcoming.length ? `<section class="x-card cal-upcoming"><header class="x-head"><h2>Upcoming this month</h2>${xBadge(`${upcoming.length} event${upcoming.length === 1 ? '' : 's'}`)}</header><div class="x-body">${upcoming.map((o) => sw.swipeRow(o.id, o.title, tRow(o.allDay ? 'All day' : fmtTime(o.start), evColor(o), `<b>${esc(o.title || 'Event')}</b> <span class="x-muted">${esc(fmtDate(o.on, { weekday: 'short', month: 'short', day: 'numeric' }))}</span>`, `data-act="edit-event" data-id="${esc(o.id)}" data-on="${esc(o.on)}" title="${esc(whoNames(o))}"`), 'div', 'cal-swipe')).join('')}</div></section>` : '';
+    body = grid + calDayCard(sel, occ, jl, fmtDate(sel, { weekday: 'long', month: 'long', day: 'numeric' })) + upList;
+    after = '';
   } else if (ui.calView === 'week') {
     body = viewCalendar({ bodyOnly: true });
   } else {
@@ -1421,7 +1431,7 @@ function viewMealsBento() {
   let body = '';
   if (tab === 'leftovers') { body = leftoversCard(); } else if (tab === 'recipes') {
     const rs = store.list('meals').slice().sort((a, b) => a.name.localeCompare(b.name));
-    body = `<div class="recipe-shelf">${rs.map((m) => `<button type="button" class="recipe-shelf-row" data-act="view-recipe" data-id="${esc(m.id)}"><span class="recipe-symbol">${icon('utensils', 30)}</span><span><b>${esc(m.name)}</b><small>${esc(m.category || `${(m.ingredients || []).length} ingredients`)}${m.serves ? ` · Serves ${esc(m.serves)}` : ''}</small></span>${kindBadge(m.kind)}${icon('chevron', 18)}</button>`).join('') || '<p class="empty">No recipes yet. Open the recipe library to add your first.</p>'}</div><button type="button" class="meal-primary" data-act="meal-library">${icon('book', 24)}<span>Recipe library<small>Add recipes and manage categories</small></span></button>`;
+    body = `<div class="recipe-shelf">${rs.map((m) => sw.swipeRow(m.id, m.name, `<button type="button" class="recipe-shelf-row" data-act="view-recipe" data-id="${esc(m.id)}"><span class="recipe-symbol">${icon('utensils', 30)}</span><span><b>${esc(m.name)}</b><small>${esc(m.category || `${(m.ingredients || []).length} ingredients`)}${m.serves ? ` · Serves ${esc(m.serves)}` : ''}</small></span>${kindBadge(m.kind)}${icon('chevron', 18)}</button>`, 'div', 'rc-swipe')).join('') || '<p class="empty">No recipes yet. Open the recipe library to add your first.</p>'}</div><button type="button" class="meal-primary" data-act="meal-library">${icon('book', 24)}<span>Recipe library<small>Add recipes and manage categories</small></span></button>`;
   } else if (tab === 'shabbos') {
     const fri = days.find((d) => dow(d) === 5) || addDays(s, 5); const sat = addDays(fri, 1); const sh = ui.shabbos;
     const shHero = kosher() && sh && !sh.error ? `<div class="x-tiles">${xTile({ label: 'Candle Lighting', value: esc(sh.candles || '—'), sub: sh.candlesDate ? esc(fmtDate(sh.candlesDate, { weekday: 'long', month: 'short', day: 'numeric' })) : '', tag: 'div', cls: 'lav' })}${xTile({ label: 'Havdalah', value: esc(sh.havdalah || '—'), sub: sh.parsha ? esc(sh.parsha.replace(/^Parashat\s+/, 'Parshas ')) : '', tag: 'div' })}</div>` : '';
@@ -1655,7 +1665,7 @@ function leftoversCard(home = false) {
   const all = store.list('leftovers').filter((l) => !l.done).map((l) => ({ l, st: x15.leftoverStatus(l, t) })).sort((a, b) => a.st.left - b.st.left);
   const list = home ? all.filter((x) => x.st.level !== 'ok') : all;
   if (home && !list.length) return '';
-  if (!home) return `<div class="leftover-board">${list.map(({ l, st }) => `<article class="leftover-tile ${st.level}"><button type="button" class="leftover-open" data-act="edit-leftover" data-id="${esc(l.id)}" aria-label="Edit ${esc(l.name)}"><span class="leftover-symbol">${icon('utensils', 38)}</span><span><b>${esc(l.name)}</b><small>Made ${esc(fmtDate(l.made, { weekday: 'long' }))}</small><small>${esc(st.label)}</small></span>${icon('chevron', 18)}</button><button type="button" class="leftover-used" data-act="leftover-done" data-id="${esc(l.id)}" aria-label="Mark ${esc(l.name)} used">Mark used</button></article>`).join('') || '<p class="empty">No leftovers in the fridge. Save one for a reminder before it goes bad.</p>'}</div><button type="button" class="meal-primary" data-act="new-leftover">${icon('plus', 28)}<span>Add leftover<small>Save for later</small></span></button>`;
+  if (!home) return `<div class="leftover-board">${list.map(({ l, st }) => sw.swipeRow(l.id, l.name, `<article class="leftover-tile ${st.level}"><button type="button" class="leftover-open" data-act="edit-leftover" data-id="${esc(l.id)}" aria-label="Edit ${esc(l.name)}"><span class="leftover-symbol">${icon('utensils', 38)}</span><span><b>${esc(l.name)}</b><small>Made ${esc(fmtDate(l.made, { weekday: 'long' }))}</small><small>${esc(st.label)}</small></span>${icon('chevron', 18)}</button><button type="button" class="leftover-used" data-act="leftover-done" data-id="${esc(l.id)}" aria-label="Mark ${esc(l.name)} used">Mark used</button></article>`, 'div', 'lo-swipe')).join('') || '<p class="empty">No leftovers in the fridge. Save one for a reminder before it goes bad.</p>'}</div><button type="button" class="meal-primary" data-act="new-leftover">${icon('plus', 28)}<span>Add leftover<small>Save for later</small></span></button>`;
   return `<section class="card leftovers-card" ${home ? cardAttrs('leftovers') : 'style="margin-bottom:12px"'}><h2><span class="h-ic">${icon('clock', 20)}</span>Leftovers${home ? ' to use soon' : ''} ${home ? '' : '<button class="btn small" style="margin-left:auto" data-act="new-leftover">+ Leftover</button>'}</h2>
     ${list.length ? `<ul class="items">${list.map(({ l, st }) => `<li class="item lo ${st.level}"><span class="t"><b>${esc(l.name)}</b><span>${esc(st.label)} · made ${esc(fmtDate(l.made, { weekday: 'short', month: 'short', day: 'numeric' }))}</span></span>${st.level !== 'ok' ? `<span class="lo-dot ${st.level}" aria-hidden="true"></span>` : ''}<button class="btn small ghost" data-act="leftover-done" data-id="${l.id}">Used</button><button class="x" data-act="edit-leftover" data-id="${l.id}" aria-label="Edit ${esc(l.name)}">${icon('edit', 16)}</button></li>`).join('')}</ul>` : '<p class="empty" style="padding:0">No leftovers in the fridge. Add one to get a reminder before it goes bad.</p>'}
   </section>`;
@@ -3711,6 +3721,8 @@ const actions = {
   'goto-day': (el) => { ui.calDate = el.dataset.day; ui.calView = 'day'; rerender(); },
   // Everyone ⇄ people: picking Everyone clears the people; picking a person clears Everyone; clearing the last person returns to Everyone.
   'toggle-member': (el) => { toggleWho(ui.calWho, el.dataset.id, members().map((m) => m.id)); rerender(); },
+  // One person at a time (Esti, Dec 22): tap a name for that calendar, tap Everyone for the whole family.
+  'cal-who': (el) => { const id = el.dataset.id; ui.calWho = new Set(id && id !== 'family' ? [id] : []); rerender(); },
   'who-open': () => { ui.calWhoOpen = !ui.calWhoOpen; rerender(); },
   'who-done': () => { ui.calWhoOpen = false; rerender(); },
   'meal-move': (el) => { ui.mealWeek = addDays(ui.mealWeek, Number(el.dataset.v)); rerender(); },

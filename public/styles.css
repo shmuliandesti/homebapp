@@ -30,6 +30,7 @@
   --font-head: "Lora", Georgia, "Times New Roman", serif;
   --font: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --store-red: #CC0000; --store-blue: #003B71;
+  --swipe-trash: #C44B3F;                  /* the red behind a row you swipe to delete */
   --nav-shadow: 0 -4px 20px -12px rgba(76,58,36,.18);
   --tab-h: 68px;
   color-scheme: light;
@@ -1187,7 +1188,7 @@ dialog.plan-sheet::backdrop { background: rgba(30,30,25,.35); }
 /* Swipe left to delete, with Undo (Esti, Nov 8). The row slides over a rose Delete. */
 .g-swipe { position: relative; overflow: hidden; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .g-swipe .swipe-front { position: relative; z-index: 1; background: var(--card); will-change: transform; }
-.g-swipe .swipe-back { appearance: none; position: absolute; inset: 0; border: 0; margin: 0; padding: 0 22px 0 0; display: flex; align-items: center; justify-content: flex-end; background: #c44b3f; color: white; font: inherit; font-weight: 800; font-size: .95rem; cursor: pointer; }
+.g-swipe .swipe-back { appearance: none; position: absolute; inset: 0; border: 0; margin: 0; padding: 0 22px 0 0; display: flex; align-items: center; justify-content: flex-end; background: var(--swipe-trash); color: var(--on-color); font: inherit; font-weight: 800; font-size: .95rem; cursor: pointer; }
 .g-swipe:not(.swiping):not(.open) .swipe-back { visibility: hidden; }
 .g-swipe.gone { transition: opacity .18s; opacity: 0; }
 #undo-bar { position: fixed; left: 50%; bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(16px); z-index: 310; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); padding: 6px 6px 6px 18px; border-radius: 16px; background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 8px 26px var(--fab-shadow); font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
@@ -2700,3 +2701,14 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .sheet-stack .btn.remove { background: var(--surface-3); color: var(--bad-ink); }
 .link-danger { appearance: none; border: 0; background: none; min-height: 44px; font: inherit; font-size: 1rem; color: var(--bad-ink); cursor: pointer; justify-self: center; }
 .sheet-inner.stack > .field + .field:not([hidden]) { margin-top: 0; border-top: 0; }
+
+/* Add-to-do pill: the assignee button wears the person's own avatar (Esti, Dec 22). */
+.who-mini { width: 30px; height: 30px; min-width: 30px; font-size: .78rem; font-weight: 800; border-radius: 50%; display: grid; place-items: center; font-family: var(--font-head); }
+.ic-btn:has(.who-mini) { border-color: color-mix(in srgb, var(--brand) 45%, transparent); background: var(--brand-soft); }
+/* Swipe-to-trash wrappers (Esti, Dec 22): invisible until the row slides left. */
+.g-swipe { list-style: none; }
+.g-swipe .swipe-front { border-radius: inherit; }
+.todo-list .g-swipe { margin: 0; }
+/* Month view: the whole month's events, listed under the day card. */
+.cal-upcoming .t-row { border-bottom: 1px solid var(--hairline); }
+.cal-upcoming .t-row:last-child { border-bottom: 0; }

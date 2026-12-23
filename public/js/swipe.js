@@ -55,6 +55,14 @@ export function restoreInto(arr, snap, stamp = Date.now()) {
 // The Undo bar's words.
 export const undoLabel = (name) => `Deleted “${name}”`;
 
+// Wrap a row so swiping it left reveals a red Trash button behind it. The row keeps its own element,
+// class and layout; it only gains the `swipe-front` hook the drag moves. `tag` matches the list it sits in
+// (li inside a ul, div anywhere else).
+const attr = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export function swipeRow(id, label, row, tag = 'div', cls = '') {
+  return `<${tag} class="g-swipe ${cls}" data-id="${attr(id)}"><button type="button" class="swipe-back" tabindex="-1" aria-label="Delete ${attr(label)}">Delete</button><div class="swipe-front">${row}</div></${tag}>`;
+}
+
 // ---- DOM wiring (web only). Rows: `rowSel` elements with data-id, each holding a `.swipe-front` that moves
 // over a `.swipe-back` Delete button. Pointer events cover touch, pen and mouse.
 export function attachSwipe(root, { rowSel, onDelete }) {

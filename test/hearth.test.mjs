@@ -63,7 +63,9 @@ test('final boards: routine steps, setup ZIP, and relocated Home and Money featu
   assert.ok(app.includes("if (choreview.routineDone(c, ds)) { store.upsert('starLog', { id: `${id}|${t}`, kidId: c.kidId, choreId: id, date: t, stars: c.stars || 1 });"));
   // The ZIP typed at setup is the same family ZIP that Settings edits.
   assert.ok(app.includes("const zip = String(f.get('zip') || '').trim(); if (zip) doc.family.zip = zip;"));
-  // Features the boards do not show stay reachable: Today's details, Add, sorting chores, My budgets.
-  assert.ok(app.includes('data-act="home-more"') && app.includes('<b>Add to Home Base</b>'));
+  // Features the boards do not show stay reachable: Add, sorting chores, My budgets.
+  // "See all" is gone from Home on purpose (Esti, Dec 22): the Home page always shows the full view.
+  assert.ok(!app.includes('data-act="home-more"'), 'Home has no See all toggle');
+  assert.ok(app.includes('<b>Add to Home Base</b>'));
   assert.ok(app.includes('data-act="task-view"') && app.includes('<summary>My budgets</summary>${budgetsCard()}'));
 });
