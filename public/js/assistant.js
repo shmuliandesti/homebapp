@@ -178,6 +178,7 @@ export function cleanPlan(raw, ctx) {
     }
     for (const a of out) {
       if (ctx.viewer && ctx.viewer.role === 'child' && !childMay(a, ctx.viewer.id)) { skip(a.title || a.item, 'Ask a parent to do this.'); continue; }
+      if (ctx.viewer && ctx.viewer.role === 'child' && a.op === 'update') a.patch = { done: true };   // a child ticks a chore; never renames, re-stars or reassigns it
       actions.push({ ...a, on: !a.already });
     }
   }

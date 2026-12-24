@@ -50,7 +50,7 @@ test('a child’s device sends only that child’s chores, routines and stars: n
 test('a child may only tick their own chores and spend their own stars', () => {
   const kid = { viewer: { id: 'k1', role: 'child' } };
   const plan = asst.cleanPlan({ actions: [
-    { ...blank, op: 'update', kind: 'chore', target_id: 'c1', done: true },
+    { ...blank, op: 'update', kind: 'chore', target_id: 'c1', done: true, stars: 50, title: 'Easy' },
     { ...blank, op: 'update', kind: 'chore', target_id: 'c2', done: true },
     { ...blank, kind: 'event', title: 'Party', date: '2026-12-26' },
     { ...blank, op: 'share', kind: 'sitter_guide' },
@@ -59,6 +59,7 @@ test('a child may only tick their own chores and spend their own stars', () => {
   ] }, ctx(kid));
   assert.deepEqual(plan.actions.map((a) => `${a.op} ${a.kind} ${a.id}`), ['update chore c1', 'redeem reward rw1']);
   assert.equal(plan.actions[1].kid, 'k1');
+  assert.deepEqual(plan.actions[0].patch, { done: true });   // cannot give itself stars or rename the chore
   assert.equal(plan.skipped.length, 4);
   assert.ok(plan.skipped.every((s) => /parent/.test(s.reason)));
 });
@@ -150,4 +151,10 @@ test('routine steps ticked on two devices both survive syncing', () => {
   assert.deepEqual([...ticksOn(c.stepTicks, day)], ['r1#1']);
   assert.deepEqual(tickChanges(new Set(['r1#0']), new Set(['r1#1']), day), { add: [`${day}|r1#1`], remove: [`${day}|r1#0`] });
   assert.deepEqual(pruneTicks([{ id: '2026-12-01|r1#0' }, { id: '2026-12-20|r1#0' }], day).map((x) => x.id), ['2026-12-20|r1#0']);
+});
+
+test('locking the device forgets the family key kept for reminders and stops its notifications', async () => {
+  const pushSrc = fs.readFileSync(new URL('../public/js/push.js', import.meta.url), 'utf8');
+  assert.match(pushSrc, /export async function disable[\s\S]*rememberSession\(null\)[\s\S]*op: 'unsubscribe'[\s\S]*sub\.unsubscribe\(\)/);
+  assert.match(app, /setSession\(null\);\n[^\n]*\n  push\.disable\(was, swReg\)\.finally/);
 });

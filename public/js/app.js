@@ -203,7 +203,7 @@ async function boot() {
   store = new Store(adapter);
   await store.init();
   if (store.adapter.retired) return renderRejoin();
-  if (!store.list('members').length) { setSession(null); session = null; return renderAuth(); }
+  if (!store.list('members').length) { push.disable(session, swReg); setSession(null); session = null; return renderAuth(); }
   migrateMeals();
   migratePalette();
   migrateStepTicks();
@@ -2291,7 +2291,9 @@ function lockDevice() {
   if (!confirm(msg)) return;
   clearTimeout(store.saveTimer); store.paused = true;
   if (synced) { localStorage.removeItem('homebase.doc.v1'); localStorage.removeItem(BACKUP_KEY); }
-  setSession(null); location.hash = ''; location.reload();
+  const was = session; setSession(null);
+  // The reminder helper must forget the family key too, and this device stops getting the family's reminders.
+  push.disable(was, swReg).finally(() => { location.hash = ''; location.reload(); });
 }
 function changePassSheet() {
   const d = sheet(`

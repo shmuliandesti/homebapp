@@ -45,6 +45,18 @@ export async function enable(session, reg) {
     return (await post(session, { op: 'subscribe', endpoint: sub.endpoint })) ? 'on' : 'failed';
   } catch { return 'failed'; }
 }
+/** Signing out: forget the family key here, stop this device's notifications and tell the server. Never throws. */
+export async function disable(session, reg) {
+  await rememberSession(null);
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    reg = reg || (await navigator.serviceWorker.getRegistration());
+    const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+    if (!sub) return;
+    if (session && session.vaultId) await Promise.race([post(session, { op: 'unsubscribe', endpoint: sub.endpoint }).catch(() => false), new Promise((r) => setTimeout(r, 2500))]);
+    await sub.unsubscribe();
+  } catch { /* offline or unsupported: the key is already gone, so nothing can be read here */ }
+}
 export async function isOn(reg) {
   try { if (!supported() || Notification.permission !== 'granted') return false; reg = reg || (await navigator.serviceWorker.getRegistration()); return !!(reg && (await reg.pushManager.getSubscription())); } catch { return false; }
 }
