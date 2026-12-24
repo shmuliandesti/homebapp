@@ -79,3 +79,20 @@ export function routineDone(c, doneSteps) {
   const st = stepsOf(c);
   return st.length > 0 && st.every((_, i) => doneSteps.has(`${c.id}#${i}`));
 }
+
+// Routine step ticks, synced (Dec 24). One row per tick: id = `${day}|${choreId}#${stepIndex}`.
+/** The steps ticked on a day, as the Set of `${choreId}#${i}` the rest of the app uses. */
+export function ticksOn(rows, day) {
+  const pre = day + '|';
+  return new Set((rows || []).filter((x) => x && !x.deleted && String(x.id).startsWith(pre)).map((x) => String(x.id).slice(pre.length)));
+}
+/** What to add and remove so the day's ticks become `next`. */
+export function tickChanges(cur, next, day) {
+  return { add: [...next].filter((k) => !cur.has(k)).map((k) => `${day}|${k}`), remove: [...cur].filter((k) => !next.has(k)).map((k) => `${day}|${k}`) };
+}
+/** Ticks (and their removal marks) older than two weeks are dropped so the family's data stays small. */
+export function pruneTicks(rows, today) {
+  const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() - 14);
+  const cut = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return (rows || []).filter((x) => x && String(x.id).slice(0, 10) >= cut);
+}

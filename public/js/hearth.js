@@ -3,7 +3,7 @@
 
 /** The More screen: every section except Home, in three calm groups. */
 export const MORE_GROUPS = [
-  ['Plan', ['calendar', 'meals', 'lists']],
+  ['Plan', ['brain', 'calendar', 'meals', 'lists']],
   ['Home', ['chores', 'money']],
   ['Family', ['holidays', 'fun', 'sitter']],
 ];

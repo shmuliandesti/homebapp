@@ -21,3 +21,13 @@
 - [x] Remove the built-in Walmart list (Walmart stays available as a store integration); keep step-by-step shopping on every store-integration list; existing Walmart items move into a regular list named Walmart with the Walmart store chosen (owner confirmed).
 
 - [ ] Add Costco, Instacart and Shipt to store integrations with the existing step-by-step shopping controls.
+
+# Family assistant (plan approved Dec 24)
+- [ ] 1. Repair confirm button; sync routine step ticks.
+- [ ] 2. Brain Dump full page; openings; pin to bottom bar; mic only there.
+- [ ] 3. Consent screen, Privacy policy page, withdraw in Settings; never send budget token.
+- [ ] 4. Hold to talk up to 5 min, "Slide to Cancel", send straight to assistant; draft survives resize; wake lock; mic-denied help.
+- [ ] 5-6. Assistant knows all family data, follow-ups, catch-every-item rules, skipped items and expenses named.
+- [ ] 7. Review with checkboxes, "Save N selected", "Already on the list", separate confirmations, child limits.
+- [ ] 8. Reminders: web push with server scheduler, "Remind me" switch on events.
+- [ ] 9. Tests, acceptance sentence on phone and desktop, real notification check.

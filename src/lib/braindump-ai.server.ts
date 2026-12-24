@@ -1,7 +1,7 @@
-// Brain dump assistant: the spoken (or typed) message is understood by an AI model, which returns a
-// friendly reply and a list of proposed actions. Nothing is saved here: the app shows the proposals
-// and only adds them after the family confirms. Speech is turned into text internally; the text is
-// never sent back to the screen.
+// Brain Dump family assistant. The spoken (or typed) message is understood by an AI model together
+// with the family information the device chose to send for this one request. The model answers and
+// proposes changes; it never saves anything. The app shows the proposals and applies only what the
+// family ticks and saves. Nothing sent here is stored on the server.
 import { streamResponse, transcribeAudio } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 
@@ -11,32 +11,58 @@ export const brainContextSchema = z.object({
   now: z.string().regex(/^\d{2}:\d{2}$/),
   weekday: short(12),
   family: short(60).default(""),
-  members: z
-    .array(z.object({ id: short(60), name: short(40), role: short(12).default("") }))
-    .max(20)
+  viewer: z
+    .object({ id: short(60).default(""), name: short(40).default(""), role: z.enum(["parent", "child"]) })
+    .default({ id: "", name: "", role: "parent" }),
+  // The family information the device prepared (JSON text). It never holds tokens or passcodes.
+  data: z.string().max(120000).default("{}"),
+  history: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), text: short(3000) }))
+    .max(12)
     .default([]),
-  lists: z
-    .array(z.object({ id: short(60), name: short(40), store: short(40).default("") }))
-    .max(8)
-    .default([]),
+  // Proposals the person is still reviewing (JSON text), so a follow-up can change them.
+  pending: z.string().max(30000).default(""),
 });
 export type BrainContext = z.infer<typeof brainContextSchema>;
+
+export const KINDS = [
+  "shopping",
+  "event",
+  "todo",
+  "meal",
+  "chore",
+  "routine",
+  "reward",
+  "stars",
+  "leftover",
+  "place",
+  "person",
+  "sitter_step",
+  "sitter_guide",
+] as const;
+const OPS = ["add", "update", "delete", "redeem", "share"] as const;
 
 const PLAN_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["reply", "closing", "actions"],
+  required: ["reply", "closing", "question", "actions", "skipped"],
   properties: {
     reply: { type: "string" },
     closing: { type: "string" },
+    question: { type: "string" },
     actions: {
       type: "array",
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["kind", "title", "items", "list_id", "date", "start", "end", "who"],
+        required: [
+          "op", "kind", "target_id", "title", "items", "list_id", "date", "start", "end", "who",
+          "reminder_minutes", "stars", "days", "steps", "slot", "done", "notes",
+        ],
         properties: {
-          kind: { type: "string", enum: ["shopping", "event", "todo"] },
+          op: { type: "string", enum: [...OPS] },
+          kind: { type: "string", enum: [...KINDS] },
+          target_id: { type: "string" },
           title: { type: "string" },
           items: { type: "array", items: { type: "string" } },
           list_id: { type: "string" },
@@ -44,45 +70,96 @@ const PLAN_SCHEMA = {
           start: { type: "string" },
           end: { type: "string" },
           who: { type: "array", items: { type: "string" } },
+          reminder_minutes: { type: "integer" },
+          stars: { type: "integer" },
+          days: { type: "array", items: { type: "integer" } },
+          steps: { type: "array", items: { type: "string" } },
+          slot: { type: "string" },
+          done: { type: "boolean" },
+          notes: { type: "string" },
         },
+      },
+    },
+    skipped: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "reason"],
+        properties: { name: { type: "string" }, reason: { type: "string" } },
       },
     },
   },
 };
 
-function instructions(ctx: BrainContext): string {
-  const members = ctx.members.length
-    ? ctx.members.map((m) => `- ${m.name} (id ${m.id}${m.role ? `, ${m.role}` : ""})`).join("\n")
-    : "- (none listed)";
-  const lists = ctx.lists
-    .map((l) => `- ${l.name} (id ${l.id}${l.store ? `, shops at ${l.store}` : ""})`)
-    .join("\n");
-  return `You are the assistant built into Home Base, a family organizer${ctx.family ? ` for the ${ctx.family} family` : ""}.
-A family member just told you, out loud or in writing, everything on their mind. Understand the whole message, separate every thing they want done, and propose actions. You never save anything yourself: the app shows your proposals and the person confirms them.
-
-Today is ${ctx.weekday}, ${ctx.today}. The local time is ${ctx.now}.
-
-Family members:
-${members}
-
-Shopping lists:
-${lists}
-
-Kinds of action:
-- "shopping": things to buy. Put each product in "items" (short, capitalized, with a quantity only if one was said). One action per list. Set "list_id" to the list whose name or store matches the store they named; otherwise "grocery". "title" is a short summary such as "Milk and eggs".
-- "event": something that happens on a day: appointments, lessons, parties, trips. "title" is short and names the person when one was said, such as "Harrison's dentist appointment". "date" is YYYY-MM-DD, worked out from today ("in two days", "next Tuesday", "the 14th"); when no day was said, use today. "start" and "end" are 24-hour HH:MM; leave both "" for an all-day event, and leave "end" "" when no end was said. "who" holds the ids of the family members it is for; [] when it is for everyone or no one was named.
-- "todo": a task to do, including cooking or making something. "title" is a short imperative such as "Make lasagna". "date" is the due date as YYYY-MM-DD, or "" when none was said. "who" holds at most one member id when the task is clearly one person's, else [].
-Fill fields a kind does not use with "" or [].
-
-Rules:
-- Keep things separate: one action per appointment, per task and per shopping list. Do not invent anything that was not said.
-- Use only the member ids and list ids given above.
-- "reply" is one short, warm sentence in the person's language that says how many things you organized, such as "Got it! I've organized that into three things for you." Never repeat their words back.
-- "closing" is one short question asking whether it looks right, such as "Does everything look right?"
-- When nothing in the message can be acted on, or you could not make it out, return no actions, say so kindly in "reply" and ask them to try again in "closing".`;
+const DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** The next three weeks, written out, so the model looks a day up instead of calculating it. */
+export function dayTable(today: string): string {
+  const [y, m, d] = today.split("-").map(Number);
+  const out: string[] = [];
+  for (let i = 0; i <= 21; i++) {
+    const dt = new Date(Date.UTC(y ?? 2000, (m ?? 1) - 1, (d ?? 1) + i));
+    out.push(`${dt.toISOString().slice(0, 10)} ${DOW[dt.getUTCDay()]}${i === 0 ? " (today)" : i === 1 ? " (tomorrow)" : ""}`);
+  }
+  return out.join("\n");
 }
 
-export type BrainResult = { ok: true; plan: unknown } | { ok: false; error: "unclear" };
+export function instructions(ctx: BrainContext): string {
+  const child = ctx.viewer.role === "child";
+  return `You are Brain Dump, the assistant built into Home Base, a family organizer${ctx.family ? ` for the ${ctx.family} family` : ""}.
+A family member talks or types to you. You answer questions from the family's information below and you propose changes. You never save anything yourself: the app shows your proposals with checkboxes and the person saves the ones they want.
+
+The person talking is ${ctx.viewer.name || "a parent"} (${child ? "a child" : "a parent"}${ctx.viewer.id ? `, id ${ctx.viewer.id}` : ""}).
+Today is ${ctx.weekday}, ${ctx.today}. The local time is ${ctx.now}.
+
+Calendar for looking up days (never calculate a date yourself; read it here):
+${dayTable(ctx.today)}
+
+FAMILY INFORMATION (JSON; ids are how you refer to records):
+${ctx.data}
+${ctx.pending ? `\nPROPOSALS THE PERSON IS REVIEWING RIGHT NOW (not saved yet):\n${ctx.pending}\nA follow-up such as "move that to Friday" or "make it 5" changes these. When the message is about them, return the COMPLETE updated list of proposals: the changed ones, the unchanged ones and any new ones.\n` : ""}
+ANSWERING
+- Answer questions only from the family information above and the conversation. If it is not there, say you do not have it. Never invent a date, a place, an address, weather, candle-lighting or other zmanim, a price or a phone number.
+- The budget ("budget" in the information) is read-only: you may answer about it, never change it.
+- You cannot send texts, emails or messages, and you cannot record spending. If asked, say so.
+
+PROPOSING CHANGES: one entry in "actions" per change. Fields a change does not use are "" , [] , 0 or false; "reminder_minutes" is 0 when no reminder was asked.
+- op "add":
+  - kind "shopping": things to buy. "items" = each product (short, capitalized, quantity only if said). One action per list. "list_id" = the list whose name or store was named, else "grocery". "title" = short summary.
+  - kind "event": something on a day. "title" short, naming the person when one was said. "date" YYYY-MM-DD. "start"/"end" 24-hour HH:MM; both "" for all day; "end" "" when not said. "who" = member ids, [] for everyone. "reminder_minutes" = minutes before the start when a reminder was asked ("two hours before" = 120, "the day before" = 1440).
+  - kind "todo": a task, errand or idea. "title" short imperative. "date" = due date or "" when no day was said. "who" = at most one member id.
+  - kind "meal": a dish for a day's meal. "title" = the dish, "date", "slot" = one of the slot keys in the information (dinner when only "for dinner" or nothing was said).
+  - kind "chore": a job for one child. "title", "who" = exactly one child id, "stars" (1 unless said), "days" = weekday numbers 0-6 (Sunday = 0) when specific days were said, else [] for every day.
+  - kind "routine": a chore with steps. As "chore", plus "steps" = the steps in order.
+  - kind "reward": something a child can spend stars on. "title", "stars" = its cost.
+  - kind "stars": give bonus stars. "who" = one child id, "stars" = how many, "title" = why.
+  - kind "leftover": food left over. "title" = the food, "date" = the day it was made (today when not said).
+  - kind "person": a new family member. "title" = name, "slot" = "parent" or "child".
+  - kind "sitter_step": a line in the babysitter guide. "title" = the instruction, "start" = HH:MM when a time was said.
+- op "update": change one existing record. "target_id" = its id from the information, "kind" = its kind, and fill ONLY the fields that change (leave the rest empty). For a meal, target_id is the plan id. "done": true marks a to-do, shopping item, chore (for today) or leftover as done/used. To move something, set the new "date" and/or "start".
+- op "delete": remove one existing record ("target_id", "kind", and "title" = its name so the person sees what goes). Works for event, todo, shopping (one item), meal, chore, routine, reward, leftover, place, person, sitter_step.
+- op "redeem": kind "reward": spend a child's stars on a reward. "target_id" = reward id, "who" = one child id.
+- op "share": kind "sitter_guide": share the babysitter guide. ONLY when the person clearly and explicitly asked to share or send the guide link now. Never from a vague remark such as "the sitter is coming".
+- Use only ids that appear in the information. If two or more records match what was said (two events called "practice", two people with the same name), do NOT guess: put nothing in "actions" for it and ask which one in "question", naming the choices.
+
+CATCH EVERYTHING. Propose every single thing that was mentioned, including soft wording: "we're almost out of", "we're low on", "I think we should", "would be nice", "at some point", "don't let me forget".
+- Running out of, low on, or needing a product = a "shopping" item.
+- A dish with a day ("chicken Saturday", "salmon for dinner Friday") = a "meal", not an event and not a to-do.
+- A family activity or appointment with a named day = an "event". Time words: morning = 09:00, afternoon = 14:00, evening or night = 19:00; no time said = all day.
+- "The kids should ..." = one "chore" per child in the family, 1 star each.
+- An errand, task or idea with no specific day ("clean the fridge", "plan an outing next weekend, as an idea", "we should repaint sometime") = a "todo" with "date" "". A vague period such as "next weekend" or "soon" is not a day.
+- A weekday name means the next such day AFTER today (never today). "Next Thursday" when today is Thursday is seven days from today. Look it up in the calendar above.
+- A shopping item that is already open on that list is still proposed; the app marks it "Already on the list".
+- Anything mentioned that you cannot add goes in "skipped" with "name" (what it was) and "reason" (one short plain sentence). Never drop something silently.
+- Spending or an expense that was mentioned ("I spent $45 on groceries") is never recorded: add it to "skipped" with a reason like "Money is read-only here, so this wasn't recorded", AND say in "reply" that it wasn't recorded, naming the amount.
+${child ? `\nTHIS IS A CHILD'S DEVICE. You may only talk about this child's own chores, routines, stars and rewards. Allowed changes: op "update" with "done": true on one of their own chores or routines, and op "redeem" for their own stars. Everything else goes in "skipped" with the reason "Ask a parent to do this". Never mention the budget or any link.\n` : ""}
+REPLY
+- "reply": short, warm, in the person's language. When answering a question, give the answer. When proposing, say how many things you organized; do not repeat their words back. Mention anything skipped.
+- "closing": one short line, such as "Does everything look right?" when there are proposals, else "".
+- "question": a clarifying question when you need one, else "".`;
+}
+
+export type BrainResult = { ok: true; plan: unknown; heard: string } | { ok: false; error: "unclear" };
 
 export async function understand(input: {
   audio?: Blob;
@@ -91,30 +168,57 @@ export async function understand(input: {
 }): Promise<BrainResult> {
   let said = (input.text ?? "").trim();
   if (input.audio) {
-    const names = input.context.members.map((m) => m.name).filter(Boolean);
     const heard = await transcribeAudio({
       model: "openai/gpt-transcribe",
       file: input.audio,
-      ...(names.length ? { prompt: `Family names: ${names.join(", ")}.` } : {}),
+      ...(input.context.family ? { prompt: `A family member of the ${input.context.family} family talking to their home organizer.` } : {}),
     });
     said = (typeof heard === "string" ? heard : heard.text).trim();
   }
   if (!said) return { ok: false, error: "unclear" };
+  said = said.slice(0, 8000);
 
   const stream = await streamResponse({
     model: "openai/gpt-6.1-sol",
     instructions: instructions(input.context),
-    input: [{ role: "user", content: said.slice(0, 4000) }],
+    input: [
+      ...input.context.history.map((h) => ({ role: h.role, content: h.text })),
+      { role: "user" as const, content: said },
+    ],
     reasoning: { effort: "low" },
     text: { format: { type: "json_schema", name: "brain_dump_plan", schema: PLAN_SCHEMA, strict: true } },
   });
   let out = "";
+  let completed = false;
   for await (const ev of stream) {
-    if ("type" in ev && ev.type === "response.output_text.delta") out += ev.delta;
+    if (!("type" in ev)) continue;
+    if (ev.type === "response.output_text.delta") out += ev.delta;
+    if (ev.type === "response.completed") completed = true;
   }
+  if (!completed) return { ok: false, error: "unclear" };
   try {
-    return { ok: true, plan: JSON.parse(out) };
+    return { ok: true, plan: restrictForViewer(JSON.parse(out), input.context), heard: said };
   } catch {
     return { ok: false, error: "unclear" };
   }
+}
+
+type RawAction = { op?: unknown; kind?: unknown; who?: unknown; title?: unknown };
+/** A child's request may only come back with changes to chores, routines and stars; the rest is named as skipped. */
+export function restrictForViewer(plan: unknown, ctx: Pick<BrainContext, "viewer">): unknown {
+  if (ctx.viewer.role !== "child" || !plan || typeof plan !== "object") return plan;
+  const p = plan as { actions?: unknown; skipped?: unknown };
+  const actions = Array.isArray(p.actions) ? (p.actions as RawAction[]) : [];
+  const allowed = (a: RawAction) =>
+    (a.op === "update" && (a.kind === "chore" || a.kind === "routine")) || (a.op === "redeem" && a.kind === "reward");
+  const kept = actions.filter(allowed);
+  const dropped = actions.filter((a) => !allowed(a));
+  return {
+    ...p,
+    actions: kept,
+    skipped: [
+      ...(Array.isArray(p.skipped) ? p.skipped : []),
+      ...dropped.map((a) => ({ name: String(a.title || a.kind || "That"), reason: "Ask a parent to do this." })),
+    ],
+  };
 }

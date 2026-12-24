@@ -8,6 +8,13 @@
       "when": 1797728565457,
       "tag": "0000_create_vaults",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798099199421,
+      "tag": "0001_push_reminders",
+      "breakpoints": true
     }
   ]
 }

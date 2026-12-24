@@ -24,6 +24,9 @@ import * as x15 from './extras.js';
 import * as sw from './swipe.js';
 import * as choreview from './choreview.js';
 import * as bd from './braindump.js';
+import * as asst from './assistant.js';
+import * as push from './push.js';
+import * as access from './access.js';
 import * as sit from './sitter.js';
 import * as hearth from './hearth.js';
 import { normalizeNav, toggleNav, canTurnOff, NAV_MAX, NAV_REQUIRED, NAV_HINT } from './navrule.js';
@@ -203,10 +206,13 @@ async function boot() {
   if (!store.list('members').length) { setSession(null); session = null; return renderAuth(); }
   migrateMeals();
   migratePalette();
-  store.on((doc, kind) => { if (kind === 'status') { if (store.status === 'retired') renderRejoin(); else updateSync(); } else { migrateMeals(); migrateWalmartList(); rerender(); } });
+  migrateStepTicks();
+  store.on((doc, kind) => { if (kind === 'status') { if (store.status === 'retired') renderRejoin(); else updateSync(); } else { migrateMeals(); migrateWalmartList(); rerender(); pushSyncSoon(); } });
   window.addEventListener('hashchange', () => { ui.hcPinned = null; rerender(); store.pull(); });
   loadShabbos();
   loadMoney();
+  // A device that already allowed notifications keeps getting them (also after a passcode change).
+  if (session.mode === 'cloud') { push.isOn(swReg).then((on) => { if (on) push.enable(session, swReg); }); pushSyncSoon(); }
   setInterval(() => { if (document.visibilityState === 'visible') store.pull(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { store.pull(); loadMoney(); } });
   setInterval(() => { if (route() === 'home' && !document.querySelector('dialog[open]')) rerender(); }, 5 * 60000);
@@ -440,7 +446,7 @@ function renderWho(doc) {
 }
 
 // ---------------------------------------------------------------- shell
-const ROUTES = [['home', icon('home'), 'Home'], ['calendar', icon('calendar'), 'Calendar'], ['lists', icon('clipboard'), 'Lists'], ['meals', icon('utensils'), 'Meals'], ['chores', icon('star'), 'Tasks'], ['money', icon('wallet'), 'Money'], ['holidays', icon('party'), 'Holidays'], ['fun', icon('ticket'), 'Fun'], ['sitter', icon('heart'), 'Babysitter']];
+const ROUTES = [['home', icon('home'), 'Home'], ['calendar', icon('calendar'), 'Calendar'], ['lists', icon('clipboard'), 'Lists'], ['meals', icon('utensils'), 'Meals'], ['chores', icon('star'), 'Tasks'], ['money', icon('wallet'), 'Money'], ['holidays', icon('party'), 'Holidays'], ['fun', icon('ticket'), 'Fun'], ['sitter', icon('heart'), 'Babysitter'], ['brain', icon('mic'), 'Brain Dump']];
 // The Menu Bar (bottom bar) holds 3 or 4 sections + "More" (⋮); Home is always one of them (navrule.js).
 // Which ones is chosen per device in Settings.
 const NAV_KEY = 'homebase.nav.v1';
@@ -454,7 +460,7 @@ function navBar() {
 }
 const navMore = () => ROUTES.map(([k]) => k).filter((k) => !navBar().includes(k));
 const routeInfo = (k) => ROUTES.find(([r]) => r === k);
-const ROUTE_ICON = { home: 'home', calendar: 'calendar', lists: 'clipboard', meals: 'utensils', chores: 'star', money: 'wallet', holidays: 'party', fun: 'ticket', sitter: 'heart' };
+const ROUTE_ICON = { home: 'home', calendar: 'calendar', lists: 'clipboard', meals: 'utensils', chores: 'star', money: 'wallet', holidays: 'party', fun: 'ticket', sitter: 'heart', brain: 'mic' };
 const MORE_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="svg-ic"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>';
 const DOTS_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" class="svg-ic dots"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 const EYE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" class="svg-ic eye"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Zm0-2.3a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z"/></svg>';
@@ -473,9 +479,9 @@ function tabbarHtml(r) {
 function viewMore() {
   const k0 = kosher();
   const label = { chores: 'Chores & rewards', holidays: k0 ? 'Holidays & zmanim' : 'Holidays' };
-  const description = { calendar: 'Events and reminders', meals: 'Plans, recipes and leftovers', lists: 'Groceries, to-dos and custom lists', chores: 'Routines, stars and rewards', money: 'Your connected budget', holidays: k0 ? 'Dates, preparations and times' : 'Dates and preparations', fun: 'Family activities', sitter: 'Tonight’s guide and sharing' };
-  const ic = { ...ROUTE_ICON, lists: 'list', chores: 'broom', sitter: 'users' };
-  return `<div class="more-page">${hearth.groupedMore(ROUTES.map(([k]) => k)).map(([group, keys]) => `<section class="more-section"><h2>${esc(group)}</h2><div class="more-links">${keys.map((k) => `<a class="more-entry" href="#/${k}"><span class="more-icon">${icon(ic[k], 24)}</span><span><b>${esc(label[k] || routeInfo(k)[2])}</b><small>${esc(description[k] || '')}</small></span>${icon('chevron', 18)}</a>`).join('')}</div></section>`).join('')}<a class="more-entry more-settings" href="#/settings"><span class="more-icon">${icon('settings', 24)}</span><span><b>Settings</b><small>Family, location, connections and backups</small></span>${icon('chevron', 18)}</a><button type="button" class="more-entry more-settings" data-act="quick-add"><span class="more-icon">${icon('plus', 24)}</span><span><b>Add to Home Base</b><small>An event, task, grocery item, to-do and more</small></span>${icon('chevron', 18)}</button><button type="button" class="more-entry more-settings" data-act="brain-dump"><span class="more-icon">${icon('sparkles', 24)}</span><span><b>Brain dump</b><small>Tap, talk, and Home Base sorts it out</small></span>${icon('chevron', 18)}</button></div>`;
+  const description = { calendar: 'Events and reminders', meals: 'Plans, recipes and leftovers', lists: 'Groceries, to-dos and custom lists', chores: 'Routines, stars and rewards', money: 'Your connected budget', holidays: k0 ? 'Dates, preparations and times' : 'Dates and preparations', fun: 'Family activities', sitter: 'Tonight’s guide and sharing', brain: 'Talk or type, and Home Base sorts it out' };
+  const ic = { ...ROUTE_ICON, lists: 'list', chores: 'broom', sitter: 'users', brain: 'mic' };
+  return `<div class="more-page">${hearth.groupedMore(ROUTES.map(([k]) => k)).map(([group, keys]) => `<section class="more-section"><h2>${esc(group)}</h2><div class="more-links">${keys.map((k) => `<a class="more-entry" href="#/${k}"><span class="more-icon">${icon(ic[k], 24)}</span><span><b>${esc(label[k] || routeInfo(k)[2])}</b><small>${esc(description[k] || '')}</small></span>${icon('chevron', 18)}</a>`).join('')}</div></section>`).join('')}<a class="more-entry more-settings" href="#/settings"><span class="more-icon">${icon('settings', 24)}</span><span><b>Settings</b><small>Family, location, connections and backups</small></span>${icon('chevron', 18)}</a><button type="button" class="more-entry more-settings" data-act="quick-add"><span class="more-icon">${icon('plus', 24)}</span><span><b>Add to Home Base</b><small>An event, task, grocery item, to-do and more</small></span>${icon('chevron', 18)}</button></div>`;
 }
 // ---- Warm Hearth: Simple view (per device) and the folded "today's details" on Home.
 const HOME_MORE_KEY = 'homebase.homeMore.v1';
@@ -484,7 +490,7 @@ const setSimple = (v) => { try { v ? localStorage.setItem(hearth.SIMPLE_KEY, v) 
 const route = () => { const r = location.hash.replace(/^#\/?/, '').split('/')[0] || 'home'; return r === 'wall' ? 'home' : r; };
 let lastRoute = null;
 // Approved previews: every page opens with a serif title and one calm line; a list opens as its own page.
-const TAGLINES = { more: 'All your family tools, neatly organized.', calendar: 'Plan the week, together.', lists: 'Keep everything in one place.', chores: 'Small steps, a calmer home.', meals: 'Simple meals for your week.', money: 'A clearer picture for your home.', holidays: 'Prepare with ease, celebrate with calm.', fun: 'Find your next day out.', sitter: 'Everything the sitter needs tonight.', settings: 'Make Home Base work for your family.' };
+const TAGLINES = { more: 'All your family tools, neatly organized.', calendar: 'Plan the week, together.', lists: 'Keep everything in one place.', chores: 'Small steps, a calmer home.', meals: 'Simple meals for your week.', money: 'A clearer picture for your home.', holidays: 'Prepare with ease, celebrate with calm.', fun: 'Find your next day out.', sitter: 'Everything the sitter needs tonight.', settings: 'Make Home Base work for your family.', brain: 'Say it all. Home Base sorts it out.' };
 const LIST_TAGS = { grocery: 'Plan your next trip with ease.', todos: 'A calmer home, one step at a time.' };
 const listName = (l) => (l === 'Grocery' ? 'Groceries' : l);
 function pageIntro(r, titles, sub) {
@@ -505,11 +511,11 @@ function rerender() {
   // Keep anything typed but not yet saved (a sync from another device re-draws the screen).
   const typed = [...app.querySelectorAll('main input[type=text], main input[type=search], main input[type=number], main textarea')]
     .filter((i) => i.value !== i.defaultValue && (i.id || i.name)).map((i) => [i.id ? '#' + CSS.escape(i.id) : `${i.form?.dataset.form ? `form[data-form="${i.form.dataset.form}"] ` : ''}[name="${i.name}"]`, i.value]);
-  const titles = { more: 'More', home: 'Home Base', calendar: 'Calendar', lists: 'Lists', chores: ({ routines: 'Routines', rewards: 'Rewards' })[ui.taskSection] || 'Chores', meals: 'Meals', money: 'Money overview', holidays: 'Holidays', fun: 'Fun', sitter: 'Babysitter', settings: 'Settings' };
+  const titles = { more: 'More', home: 'Home Base', calendar: 'Calendar', lists: 'Lists', chores: ({ routines: 'Routines', rewards: 'Rewards' })[ui.taskSection] || 'Chores', meals: 'Meals', money: 'Money overview', holidays: 'Holidays', fun: 'Fun', sitter: 'Babysitter', settings: 'Settings', brain: 'Brain Dump' };
   setJewishNames(kosher());
   const sub = (() => { try { return pageSub(r); } catch { return ''; } })();   // Clean UI: every page has a one-line subtitle
   const simple = r === 'home' && !!simpleWho();   // Simple view: Home only, no Menu Bar or add buttons
-  const body = ({ home: viewHome, calendar: viewCalendar, lists: viewLists, chores: viewChores, meals: viewMeals, money: viewMoney, holidays: viewHolidays, fun: viewFun, sitter: viewSitter, settings: viewSettings, more: viewMore }[r] || viewHome)();
+  const body = ({ home: viewHome, calendar: viewCalendar, lists: viewLists, chores: viewChores, meals: viewMeals, money: viewMoney, holidays: viewHolidays, fun: viewFun, sitter: viewSitter, settings: viewSettings, more: viewMore, brain: viewBrain }[r] || viewHome)();
   const fab = { calendar: 'event', chores: 'chore', meals: null }[r];   // Home has the quick-add speed dial instead (quickAddHtml)
   app.innerHTML = `
   <div class="shell${simple ? ' simple' : ''} page-${esc(r)}">
@@ -823,6 +829,7 @@ function viewHomeSimple(id) {
     ${kid ? `<a class="sv-card terra sv-row" href="#/chores"><span class="sv-emo" aria-hidden="true">⭐</span><span><h3>My stars</h3><span class="sv-big">${starsOf(who.id)}</span></span></a>` : ''}
     <a class="sv-card sv-row" href="#/meals"><span class="sv-emo" aria-hidden="true">🍽️</span><span><h3>What’s for dinner</h3><span class="sv-big">${dinner ? esc(planName(dinner.p)) : 'Not planned yet'}</span></span></a>
     ${kid ? '' : `<a class="sv-card plain sv-row" href="#/lists"><span class="sv-emo" aria-hidden="true">🛒</span><span><h3>Shopping</h3><span class="sv-big">${toBuy ? `${toBuy} to buy` : 'All clear'}</span></span></a>`}
+    ${bdMayUse() ? `<a class="sv-card plain sv-row" href="#/brain"><span class="sv-emo" aria-hidden="true">🎤</span><span><h3>Brain Dump</h3><span class="sv-big">${kid ? 'Ask about my chores' : 'Talk or type'}</span></span></a>` : ''}
     <button type="button" class="wh-more" data-act="simple-off">Show everything</button></div>`;
 }
 function viewHome() {
@@ -941,8 +948,16 @@ function viewLists() {
 // "Anytime today" for tasks with no time, reward rings at the bottom; Everyone = the family timeline with kid badges;
 // a Kid mode button = one big step at a time. Emoji before the name only when one was chosen (Nov 8 rule).
 const stepKey = (day) => 'homebase.steps.' + day;
-function doneSteps(day) { try { return new Set(JSON.parse(localStorage.getItem(stepKey(day)) || '[]')); } catch { return new Set(); } }
-function saveSteps(day, set) { try { localStorage.setItem(stepKey(day), JSON.stringify([...set])); } catch {} }
+// Routine steps ticked today are part of the family's synced data (collection stepTicks, one row per
+// tick), so a routine started on one device shows the same on every device. They used to live only
+// in this browser; those are carried over once (migrateStepTicks).
+function doneSteps(day) { return choreview.ticksOn(store.list('stepTicks'), day); }
+function saveSteps(day, set) { const ch = choreview.tickChanges(doneSteps(day), set, day); for (const id of ch.add) store.upsert('stepTicks', { id }); for (const id of ch.remove) store.remove('stepTicks', id); }
+function migrateStepTicks() {
+  const t = today();
+  try { const old = JSON.parse(localStorage.getItem(stepKey(t)) || 'null'); if (Array.isArray(old)) { const ds = doneSteps(t); for (const k of old) ds.add(String(k)); saveSteps(t, ds); localStorage.removeItem(stepKey(t)); } } catch {}
+  const kept = choreview.pruneTicks(store.doc.stepTicks || [], t); if (kept.length !== (store.doc.stepTicks || []).length) store.doc.stepTicks = kept;
+}
 function timeHtml(v) { const f = choreview.fmtTime(v); return f ? `<span class="tl-time">${esc(f.t)}<small>${f.ap}</small></span>` : ''; }
 // Tasks, Option 1 top + Option 3 body (Esti, Dec 19): people pills, a dark progress box, then By Person | By Schedule |
 // Done with clean person-grouped cards. Emoji only when one was chosen (choreview.choreEmoji): no default star, no gap.
@@ -2162,7 +2177,7 @@ const setAction = (label, attrs, cls = '') => `<button class="set-row set-action
 
 function settingsNotifyRows() {
   const p = typeof Notification === 'undefined' ? 'none' : Notification.permission;
-  if (p === 'granted') return setRow({ ic: 'bell', label: 'Notifications', help: 'On for this device', end: `<span class="set-status">${icon('check', 14)} On</span>` })
+  if (p === 'granted') return setRow({ tag: 'button', attrs: 'type="button" data-act="notify-ask"', ic: 'bell', label: 'Notifications', help: push.needsHomeScreen() ? 'On iPhone, add Home Base to your Home Screen first' : 'On for this device, even when Home Base is closed. Tap to refresh.', end: `<span class="set-status">${icon('check', 14)} On</span>` })
     + setRow({ tag: 'button', attrs: 'type="button" data-act="notify-test"', ic: 'sparkles', label: 'Send a test notification', end: '<span class="set-link">Test</span>' });
   if (p === 'denied') return setRow({ ic: 'bell', label: 'Notifications', help: 'Blocked for this site in the browser settings; reminders show inside the app.', end: '<span class="set-val">Blocked</span>' });
   if (p === 'none') return setRow({ ic: 'bell', label: 'Notifications', help: 'This browser can’t show notifications; reminders show inside the app.', end: '<span class="set-val">Not available</span>' });
@@ -2223,7 +2238,7 @@ function viewSettings() {
     settingsNotifyRows()
     + `<label class="set-row"><span class="set-ic">${icon('sun', 22)}</span><span class="set-t"><b>Morning summary</b><small>A “Today” card on Home and a notification</small></span><span class="set-end"><input type="checkbox" class="switch" data-act="morning-toggle" aria-label="Morning summary" ${morningPrefs().on ? 'checked' : ''}></span></label>`
     + `<label class="set-row"><span class="set-ic">${icon('clock', 22)}</span><span class="set-t"><b>Summary time</b></span><input type="time" id="morning-time" value="${esc(morningPrefs().time || '07:30')}" aria-label="Morning summary time"></label>`,
-    { id: 'set-remind', foot: 'Saved on this device. Reminders are set on each event (Reminder). They pop up while Home Base is open or in the background; with the app fully closed they can’t fire.' });
+    { id: 'set-remind', foot: 'Saved on this device. Reminders are set on each event (Remind me). With notifications on and family sync, they arrive even when Home Base is closed. On iPhone and iPad this works only after you add Home Base to your Home Screen; on Android, adding it to the Home Screen makes them more reliable.' });
   const device = setGroup('This device',
     setRow({ ic: cloud ? 'cloud' : 'phone', label: cloud ? 'Synced' : 'This device only', help: cloud ? 'On every device with your family passcode, encrypted before it leaves this one' : 'Saved in this browser. Set up sync from the start screen to share it.', end: cloud ? `<span class="set-status">${icon('check', 14)} On</span>` : '<span class="set-val">Local</span>' })
     + `<label class="set-row"><span class="set-ic">${icon('user', 22)}</span><span class="set-t"><b>Signed in as</b></span><select data-act="set-me" aria-label="Signed in as">${[...members().filter((m) => m.role === 'parent'), FAMILY].map((m) => `<option value="${m.id}" ${session.parentId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`
@@ -2254,7 +2269,9 @@ function viewSettings() {
     settingsNavRows() + setAction('Reset to default', 'type="button" data-act="nav-reset"'),
     { id: 'nav-settings', foot: `<span id="nav-hint" class="${bar.length <= 3 ? 'nav-hint' : ''}">${bar.length <= 3 ? `${icon('info', 14)} ${NAV_HINT}` : `${bar.length} of ${NAV_MAX} on the Menu Bar. Home is always on.`}</span> The rest go under ⋮ More. Saved on this device.` });
   const about = setGroup('About',
-    setRow({ ic: 'info', label: 'Home Base', end: '<span class="set-val">v1.5</span>' }),
+    setRow({ ic: 'info', label: 'Home Base', end: '<span class="set-val">v1.5</span>' })
+    + (bdConsent() ? setRow({ tag: 'button', attrs: 'type="button" data-bd="withdraw"', ic: 'mic', label: 'Brain Dump permission', help: 'Given on this device. Tap to withdraw and delete the saved conversation.', end: '<span class="set-link">Withdraw</span>' }) : setRow({ tag: 'a', attrs: 'href="#/brain"', ic: 'mic', label: 'Brain Dump permission', help: 'Not given yet on this device', end: CHEV() }))
+    + setRow({ tag: 'a', attrs: 'href="/privacy" target="_blank" rel="noopener"', ic: 'lock', label: 'Privacy policy', end: CHEV() }),
     { foot: `${kosher() ? 'Shabbos times and holidays from <a href="https://www.hebcal.com" rel="noopener" target="_blank">Hebcal</a> (CC BY 4.0). ' : ''}Budget data from your YNAB account.` });
   const groups = { family: ['Family name and location', 'Set your family name and ZIP code', 'home', family], people: ['People and birthdays', 'Manage family members and important dates', 'user', people + datesG], reminders: ['Reminders and morning summary', 'Choose what to be reminded about', 'bell', remind], connections: ['Connections and budgets', 'Link accounts and choose your budget', 'wallet', appsG + ynabG], device: ['This device', 'Display, menu bar, and sync preferences', 'phone', device + nav], meals: ['Meals and Jewish features', 'Custom meals and relevant family traditions', 'utensils', meals], backup: ['Backup and sync', 'Keep your family data safe', 'cloud', settingsBento()], about: ['About Home Base', 'Details about your family organizer', 'info', about] };
   const selected = groups[ui.settingsSection];
@@ -2337,7 +2354,7 @@ function quickAddHtml() {
   return `${open ? `<div class="qa-dim" data-act="quick-add" aria-hidden="true"></div>
     <section class="qa-sheet" aria-label="Add to Home Base"><span class="qa-grab" aria-hidden="true"></span><h2>Add to Home Base</h2><p>Capture it now, sort it later.</p>
     <div class="qa-stack" role="menu" aria-label="Add">${qaItems().map((x, i) => `<button class="qa-pill" role="menuitem" data-act="qa-go" data-k="${x.k}" style="--i:${i}"><span class="qa-lbl">${esc(x.label)}</span><span class="qa-ic">${icon(x.icon, 24)}</span></button>`).join('')}</div>
-    <button type="button" class="qa-brain" data-act="qa-brain"><span class="qa-mic" aria-hidden="true">${icon('mic', 22)}</span><span><b>Brain dump</b><small>Tap, talk, and Home Base sorts it all out.</small></span>${icon('chevron', 18)}</button>
+    <button type="button" class="qa-brain" data-act="qa-brain"><span class="qa-mic" aria-hidden="true">${icon('mic', 22)}</span><span><b>Brain Dump</b><small>Talk or type, and Home Base sorts it all out.</small></span>${icon('chevron', 18)}</button>
     <button type="button" class="qa-close" data-act="quick-add">Close</button></section>` : ''}
     `;
 }
@@ -2663,7 +2680,8 @@ function eventSheet(ev, on, prefill = null) {
     <div class="field ev-for"><span>${icon('users', 20)}For</span>${whoPick(ev.who || [])}</div>
     <label class="field has-ic">${icon('refresh', 20)}Repeat <select name="freq">${repeatOptions(ev.date, r)}</select></label>
     <div class="field" data-weekly ${r.freq === 'weekly' ? '' : 'hidden'}><span>On</span>${daysPick(r.days && r.days.length ? r.days : [dow(ev.date)])}</div>
-    <label class="field has-ic">${icon('bell', 20)}Reminder <select name="remind">${x15.REMIND_OPTIONS.map(([v, l]) => `<option value="${v}" ${(Number(ev.remind) || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="field has-ic ev-switch">${icon('bell', 20)}Remind me <input type="checkbox" name="remindOn" ${Number(ev.remind) ? 'checked' : ''}></label>
+    <label class="field has-ic" data-remind ${Number(ev.remind) ? '' : 'hidden'}>${icon('clock', 20)}When <select name="remind" aria-label="Remind me when">${x15.remindChoices(ev.remind).map(([v, l]) => `<option value="${v}" ${(Number(ev.remind) || 60) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="field has-ic" data-until ${recurring ? '' : 'hidden'}>${icon('calendar', 20)}Repeat ends <input type="date" name="until" value="${esc(r.until || '')}"></label>
     <label class="field">Notes <textarea name="notes">${esc(ev.notes || '')}</textarea></label>
     ${!isNew && recurring ? '<p class="small muted">Changes apply to every time this repeats.</p>' : ''}
@@ -2685,9 +2703,9 @@ function eventSheet(ev, on, prefill = null) {
       const item = {
         ...(isNew ? {} : ev), title, date, allDay: !!f.get('allDay'),
         start: f.get('allDay') ? '' : String(f.get('start') || ''), end: f.get('allDay') ? '' : String(f.get('end') || ''),
-        who, notes: String(f.get('notes') || ''), recur, remind: Number(f.get('remind')) || 0,
+        who, notes: String(f.get('notes') || ''), recur, remind: f.get('remindOn') ? Number(f.get('remind')) || 60 : 0,
       };
-      if ((item.remind || 0) && typeof Notification !== 'undefined' && Notification.permission === 'default') setTimeout(() => askNotify(), 300);
+      if (item.remind) setTimeout(() => enablePush(true), 300);   // the event saves either way
       delete item.on;
       if (!item.title) return false;
       store.upsert('events', item);
@@ -2744,6 +2762,7 @@ function eventSheet(ev, on, prefill = null) {
     form.querySelector('[data-weekly]').hidden = fq !== 'weekly';
     form.querySelector('[data-until]').hidden = fq === 'none';
     form.querySelector('[data-times]').hidden = form.allDay.checked;
+    form.querySelector('[data-remind]').hidden = !form.remindOn.checked;
   }
   form.addEventListener('change', sync); sync();
 }
@@ -3364,185 +3383,308 @@ async function renderSitterView() {
   app.addEventListener('click', (e) => { const b = e.target.closest('[data-sitck]'); if (!b) return; const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.closest('.x-row, .ch-row').classList.toggle('done', on); });
 }
 // ---------------------------------------------------------------- brain dump
-// Brain dump is an assistant: tap the mic and talk (or type). The server's AI understands the whole
-// message and proposes actions; they are shown for review and nothing is saved until the family
-// taps "Confirm and add everything". Speech is never shown as a transcript.
-const BD_IC = { shopping: 'basket', event: 'calendar', todo: 'check' };
-const bdLists = () => clists.foodLists(store.list('lists'));
-const bdListName = (id) => (bdLists().find(([k]) => k === id) || ['', 'Grocery'])[1];
-const bdDay = (d) => fmtDate(d, { weekday: 'long', month: 'long', day: 'numeric' });
-function bdContext() {
-  const now = new Date(); const custom = clists.customLists(store.list('lists'));
-  return {
-    today: today(), now: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
-    weekday: now.toLocaleDateString('en-US', { weekday: 'long' }), family: String(store.doc.family?.name || '').slice(0, 60),
-    members: members().filter((m) => m.name).slice(0, 20).map((m) => ({ id: m.id, name: String(m.name).slice(0, 40), role: m.role === 'kid' ? 'child' : 'parent' })),
-    lists: bdLists().slice(0, 8).map(([id, name]) => ({ id, name: String(name).slice(0, 40), store: shopstores.storeOf(custom.find((l) => l.id === id)?.store)?.name || '' })),
-  };
-}
-// A reviewed action back in the assistant's own shape, so two answers can be merged and re-checked.
-const bdRaw = (a) => (a.kind === 'shopping' ? { ...a, list_id: a.list } : a.kind === 'todo' ? { ...a, date: a.due, who: a.who ? [a.who] : [] } : { ...a, who: a.who.filter((x) => x !== 'family') });
-const bdCleanCtx = () => ({ today: today(), memberIds: members().map((m) => m.id), listIds: bdLists().map(([k]) => k) });
-const bdWho = (ids) => ids.map((id) => (id === 'family' ? 'Everyone' : member(id)?.name)).filter(Boolean).join(', ');
-function bdLines(a) {
-  if (a.kind === 'shopping') return [a.items.join(', '), `${bdListName(a.list)} list`];
-  if (a.kind === 'event') return [a.title, `${bdDay(a.date)} · ${a.allDay ? 'All day' : clock(fmtTime(a.start)) + (a.end ? ' – ' + clock(fmtTime(a.end)) : '')}${a.who.length ? ' · ' + bdWho(a.who) : ''}`];
-  return [a.title, `${a.due ? 'Due ' + bdDay(a.due) : 'No due date'}${a.who ? ' · ' + bdWho([a.who]) : ''}`];
-}
-// Saves one confirmed action with the same store calls the rest of Home Base uses.
-function bdApply(a) {
-  if (a.kind === 'shopping') {
-    const before = new Set(store.list('grocery').map((g) => g.id));
-    addGrocery(a.items, '', a.list || 'grocery');
-    return store.list('grocery').filter((g) => !before.has(g.id)).map((g) => ['grocery', g.id]);
-  }
-  if (a.kind === 'event') {
-    const ev = store.upsert('events', { title: a.title, date: a.date, start: a.allDay ? '' : a.start, end: a.allDay ? '' : (a.end || bd.endOf(a.start)), allDay: !!a.allDay, who: a.who, recur: { freq: 'none', days: [] } });
-    return [['events', ev.id]];
-  }
-  const t = store.upsert('todos', { title: a.title, who: a.who || '', due: a.due || '', done: false });
-  return [['todos', t.id]];
-}
-function bdEditHtml(a) {
-  const whoSel = (cur) => `<label class="bd-f"><span>For</span><select name="bd-who"><option value="">Anyone</option>${members().map((m) => `<option value="${esc(m.id)}" ${m.id === cur ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`;
-  if (a.kind === 'shopping') return `<label class="bd-f"><span>Items</span><textarea name="bd-items" rows="2" aria-label="Items, separated by commas">${esc(a.items.join(', '))}</textarea></label>
-    <label class="bd-f"><span>List</span><select name="bd-list">${bdLists().map(([k, n]) => `<option value="${esc(k)}" ${k === a.list ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
-  if (a.kind === 'event') return `<label class="bd-f"><span>Title</span><input type="text" name="bd-title" value="${esc(a.title)}" maxlength="120"></label>
-    <label class="bd-f"><span>Date</span><input type="date" name="bd-date" value="${esc(a.date)}"></label>
-    <div class="bd-f2"><label class="bd-f"><span>Starts</span><input type="time" name="bd-start" value="${esc(a.start)}"></label><label class="bd-f"><span>Ends</span><input type="time" name="bd-end" value="${esc(a.end)}"></label></div>
-    <p class="bd-fnote">Leave the times empty for an all-day event.</p>
-    <div class="bd-f bd-fwho"><span>For</span>${whoPick(a.who)}</div>`;
-  return `<label class="bd-f"><span>Title</span><input type="text" name="bd-title" value="${esc(a.title)}" maxlength="120"></label>
-    <label class="bd-f"><span>Due</span><input type="date" name="bd-date" value="${esc(a.due)}"></label>${whoSel(a.who)}`;
-}
-function bdCardHtml(a, i, editing) {
-  const [main, sub] = bdLines(a);
-  return `<article class="bd-card bd-k-${a.kind}${editing ? ' editing' : ''}" data-bdcard="${i}" aria-label="${bd.KIND_LABEL[a.kind]}: ${esc(main)}">
-    <div class="bd-card-top"><span class="bd-card-ic" aria-hidden="true">${icon(BD_IC[a.kind], 20)}</span><span class="bd-card-t"><small>${bd.KIND_LABEL[a.kind]}</small><b>${esc(main)}</b><span>${esc(sub)}</span></span></div>
-    ${editing ? `<div class="bd-edit">${bdEditHtml(a)}<div class="bd-edit-act"><button type="button" class="btn small primary" data-bd="edit-done" data-i="${i}">Done</button><button type="button" class="btn small ghost" data-bd="edit-cancel">Cancel</button></div></div>`
-    : `<div class="bd-card-act"><button type="button" data-bd="edit" data-i="${i}">${icon('edit', 16)} Edit</button><button type="button" data-bd="remove" data-i="${i}">${icon('trash', 16)} Remove</button></div>`}
-  </article>`;
-}
+// Brain Dump is the family assistant (Dec 24): its own page. Hold the microphone and talk (or type);
+// the server's AI answers from the family's information and proposes changes. Every proposal gets a
+// checkbox, and nothing is saved until "Save N selected". Speech is never shown as a transcript.
+// The conversation stays on this device. Rules live in assistant.js; this is the screen.
+const BD_IC = { shopping: 'basket', event: 'calendar', todo: 'check', meal: 'utensils', chore: 'broom', routine: 'list', reward: 'gift', stars: 'star', leftover: 'leaf', place: 'pin', person: 'user', sitter_step: 'heart', sitter_guide: 'heart' };
+const BD_CHAT_KEY = 'homebase.brain.chat.v1';
+const BD_CONSENT_KEY = 'homebase.brain.consent.v1';
+const BD_DRAFT_KEY = 'homebase.brain.draft.v1';
 const BD_ERR = {
-  sync: 'The assistant works once family sync is on. Turn it on in Settings, then come back.',
-  unclear: 'I didn’t catch that. Tap the microphone and try again.',
+  sync: 'Brain Dump works once family sync is on. Turn it on in Settings, then come back.',
+  unclear: 'I didn’t catch that. Hold the microphone and try again, or type it.',
   'too long': 'That was a lot at once. Try it in two shorter parts.',
-  credits: 'The assistant is out of AI credits right now. Nothing was added.',
-  busy: 'The assistant is busy. Give it a moment and try again.',
-  offline: 'I couldn’t reach the assistant. Check the internet and try again.',
-  mic: 'Home Base needs the microphone. Allow it for this site in your browser settings, or type instead.',
+  credits: 'Brain Dump is out of AI credits right now. Nothing was added.',
+  busy: 'Brain Dump is busy. Give it a moment and try again.',
+  offline: 'I couldn’t reach Brain Dump. Check the internet and try again.',
   nomic: 'I couldn’t find a microphone on this device. You can type instead.',
 };
-function bdStageHtml(S) {
-  const typeBox = `<div class="bd-type"><label class="sr" for="bd-text">Type what’s on your mind</label><textarea id="bd-text" name="dump" rows="2" placeholder="Type everything on your mind…" enterkeyhint="send"></textarea><button class="bd-send" value="save" aria-label="Send">${icon('send', 22)}</button></div>
-  <button type="button" class="btn" data-bd="photo" style="margin:8px 0">📷 Snap flyer or appt card</button>
-  <p class="small muted">Can create Calendar, Meal, or Chore. Text mode stays on Text.</p>`;
-  const micBtn = (label, cls = '') => `<button type="button" class="bd-orb ${cls}" data-bd="mic" aria-label="${label}"><span class="bd-ring" aria-hidden="true"></span><span class="bd-ring r2" aria-hidden="true"></span><span class="bd-orb-core">${icon('mic', 40)}</span></button>`;
-  if (S.phase === 'listening') return `<div class="bd-center">${micBtn('Stop, I’m done talking', 'on')}<h3>Listening…</h3><p>Talk naturally. Tap the microphone when you’re done.</p><button type="button" class="bd-link" data-bd="cancel-rec">Cancel</button></div>`;
-  if (S.phase === 'thinking') return `<div class="bd-center"><div class="bd-think" role="status" aria-label="Working on it"><span></span><span></span><span></span></div><h3>Working on it…</h3><p>Sorting everything into the right places.</p></div>`;
-  if (S.phase === 'review') {
-    const n = S.plan.actions.length;
-    return `<div class="bd-review"><div class="bd-say"><span class="bd-avatar" aria-hidden="true">${icon('home', 18)}</span><p>${esc(S.plan.reply)}</p></div>
-      ${n ? `<div class="bd-cards">${S.plan.actions.map((a, i) => bdCardHtml(a, i, S.editing === i)).join('')}</div><p class="bd-closing">${esc(S.plan.closing)}</p>` : `<p class="bd-closing">${esc(S.plan.closing)}</p>`}
-      ${S.err ? `<p class="bd-err" role="alert">${esc(S.err)}</p>` : ''}
-      <div class="bd-actions">${n ? `<button type="button" class="btn primary bd-confirm" data-bd="confirm"
-    // photo handler added below ${S.editing >= 0 ? 'disabled' : ''}>${icon('check', 20)} Confirm and add everything</button>` : ''}
-        <div class="bd-actions-row"><button type="button" class="btn" data-bd="more">${icon('mic', 18)} ${n ? 'Add more' : 'Try again'}</button><button type="button" class="btn ghost" data-bd="close">Cancel</button></div></div></div>`;
-  }
-  if (S.phase === 'done') return `<div class="bd-center bd-done"><span class="bd-tick" aria-hidden="true">${icon('check', 36)}</span><h3>All set!</h3><p>${S.undone ? 'Undone. Nothing was kept.' : `I added ${S.added.length === 1 ? 'that' : `those ${S.added.length} things`} to Home Base.`}</p>
-      <ul class="bd-added${S.undone ? ' undone' : ''}">${S.added.map((x) => `<li><span aria-hidden="true">${icon(BD_IC[x.kind], 16)}</span>${esc(x.text)}</li>`).join('')}</ul>
-      <div class="bd-actions"><button type="button" class="btn primary" data-bd="close">Done</button><div class="bd-actions-row"><button type="button" class="btn" data-bd="restart">${icon('mic', 18)} Add more</button>${S.undone ? '' : '<button type="button" class="btn ghost" data-bd="undo">Undo</button>'}</div></div></div>`;
-  return `<div class="bd-center">${micBtn('Start talking')}<h3>${S.err ? 'Let’s try that again' : 'Tap and tell me what’s on your mind'}</h3>
-    <p${S.err ? ' class="bd-err" role="alert"' : ''}>${esc(S.err || 'Groceries, appointments, things to do. Say it all at once and I’ll sort it out.')}</p>
-    ${S.typing ? typeBox : '<button type="button" class="bd-link" data-bd="type">Prefer to type?</button>'}</div>`;
+const bdLoadTurns = () => { try { const v = JSON.parse(localStorage.getItem(BD_CHAT_KEY)); return Array.isArray(v) ? v.slice(-40) : []; } catch { return []; } };
+const BD = { turns: bdLoadTurns(), draft: (() => { try { return sessionStorage.getItem(BD_DRAFT_KEY) || ''; } catch { return ''; } })(), phase: 'idle', err: '', micHelp: false, review: null, rec: null, stream: null, chunks: [], t0: 0, hold: null, armed: false, locked: false, drop: false, wake: null, timer: 0, reqNo: 0, wantStop: false };
+const bdSaveTurns = () => { try { localStorage.setItem(BD_CHAT_KEY, JSON.stringify(BD.turns.slice(-40))); } catch {} };
+const bdSetDraft = (v) => { BD.draft = v; try { sessionStorage.setItem(BD_DRAFT_KEY, v); } catch {} };
+const bdConsent = () => { try { return !!localStorage.getItem(BD_CONSENT_KEY); } catch { return false; } };
+const bdLists = () => clists.foodLists(store.list('lists'));
+const bdListName = (id) => listName((bdLists().find(([k]) => k === id) || ['', 'Grocery'])[1]);
+const bdDay = (d) => fmtDate(d, { weekday: 'long', month: 'long', day: 'numeric' });
+const bdTime = (a) => (a.start ? clock(fmtTime(a.start)) + (a.end ? ' – ' + clock(fmtTime(a.end)) : '') : 'All day');
+const bdWho = (ids) => ids.map((id) => (id === 'family' ? 'Everyone' : member(id)?.name)).filter(Boolean).join(', ');
+const bdRemind = (m) => (!m ? '' : m % 1440 === 0 ? `${m / 1440} day${m === 1440 ? '' : 's'} before` : m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'} before` : `${m} minutes before`);
+// Who is using this device: a child when Simple view is set to that child here; otherwise the signed-in parent.
+function bdViewer() {
+  const sv = simpleWho(); const m = sv && sv !== 'family' ? member(sv) : null;
+  if (m && m.role === 'kid') return { id: m.id, name: m.name, role: 'child' };
+  const p = me(); return { id: p?.id || '', name: p?.name || '', role: 'parent' };
 }
-function brainDumpSheet() {
-  const S = { phase: 'idle', typing: false, plan: null, keep: [], editing: -1, err: '', added: [], undone: false };
-  let closed = false; let rec = null; let stream = null; let audio = null; let raf = 0; let dropped = false; let reqNo = 0;
-  const d0 = sheet(`<div class="bd-head"><h2>Brain dump</h2><button type="button" class="x" data-bd="close" aria-label="Close">${icon('x', 20)}</button></div><div class="bd-stage" aria-live="polite"></div>`,
-    (f) => { const v = String(f.get('dump') || '').trim(); if (v && S.phase === 'idle') ask({ text: v }); return false; });
-  d0.classList.add('bd-sheet', 'bd-ai');
-  const stage = d0.querySelector('.bd-stage');
-  const paint = () => { stage.innerHTML = bdStageHtml(S); stage.dataset.phase = S.phase; if (S.typing && S.phase === 'idle') stage.querySelector('#bd-text')?.focus(); };
-  const stopMeter = () => { cancelAnimationFrame(raf); try { audio?.close(); } catch {} audio = null; };
-  const stopStream = () => { stopMeter(); stream?.getTracks().forEach((t) => t.stop()); stream = null; };
-  const fail = (code) => { S.phase = S.keep.length ? 'review' : 'idle'; if (S.keep.length) S.plan = { ...S.plan, actions: S.keep }; S.err = BD_ERR[code] || 'Something went wrong on my side. Nothing was added. Please try again.'; if (code === 'mic' || code === 'nomic') S.typing = true; paint(); };
-  async function ask(body) {
-    if (session?.mode !== 'cloud' || !session.vaultId) return fail('sync');
-    const my = ++reqNo; S.phase = 'thinking'; S.err = ''; paint();
-    const fd = new FormData(); fd.append('context', JSON.stringify(bdContext()));
-    if (body.audio) fd.append('audio', body.audio, `speech.${/mp4/.test(body.audio.type) ? 'mp4' : /ogg/.test(body.audio.type) ? 'ogg' : 'webm'}`); else fd.append('text', body.text);
-    let res; let data = null;
-    try { res = await fetch('/api/brain', { method: 'POST', headers: { 'x-homebase-vault': session.vaultId }, body: fd }); data = await res.json(); } catch { if (!closed && my === reqNo) fail('offline'); return; }
-    if (closed || my !== reqNo) return;
-    if (!res.ok || !data || !data.ok) return fail((data && data.error) || 'server');
-    const plan = bd.cleanPlan(data.plan, bdCleanCtx());
-    if (S.keep.length) plan.actions = bd.cleanPlan({ actions: [...S.keep, ...plan.actions].map(bdRaw) }, bdCleanCtx()).actions;
-    S.plan = plan; S.keep = []; S.editing = -1; S.phase = 'review'; paint();
+const bdMayUse = () => { const v = bdViewer(); return v.role !== 'child' || access.canUse(member(v.id), 'brain'); };
+const bdFind = (kind, id) => (asst.KIND_COLLECTION[kind] && id ? store.get(asst.KIND_COLLECTION[kind], id) : null) || null;
+function bdContext() {
+  const now = new Date(); const custom = clists.customLists(store.list('lists')); const t = today();
+  return asst.buildContext(store.doc, {
+    today: t, now: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, weekday: now.toLocaleDateString('en-US', { weekday: 'long' }),
+    viewer: bdViewer(), slots: mealSlots().map(([k, l]) => [k, l]), planName, stars: starsOf, choreDone: (id) => !!choreDone(id, t),
+    lists: bdLists().slice(0, 8).map(([id, name]) => ({ id, name: String(name).slice(0, 40), store: shopstores.storeOf(custom.find((l) => l.id === id)?.store)?.name || '' })),
+    history: BD.turns.filter((x) => x.text).map((x) => ({ role: x.role, text: x.role === 'assistant' ? [x.text, x.question, x.saved && x.saved.length ? `(Saved: ${x.saved.map((s) => s.note).join('; ')})` : ''].filter(Boolean).join(' ') : x.text })),
+    pending: BD.review ? asst.pendingText(BD.review.actions) : '',
+  });
+}
+const bdCleanCtx = () => ({ today: today(), memberIds: members().map((m) => m.id), kidIds: kids().map((k) => k.id), listIds: bdLists().map(([k]) => k), slotKeys: mealSlots().map(([k]) => k), find: bdFind, openNames: (list) => new Set(store.list('grocery').filter((g) => !g.done && onList(g, list)).map((g) => asst.norm(g.name))), stars: starsOf, viewer: bdViewer() });
+// One review row in words: [what, details].
+function bdLines(a) {
+  const kidName = (id) => member(id)?.name || 'a child';
+  if (a.op === 'share') return ['Share the babysitter guide', 'Makes a link the sitter can open'];
+  if (a.op === 'redeem') return [a.title, `${kidName(a.kid)} spends ${a.stars} star${a.stars === 1 ? '' : 's'}`];
+  if (a.op === 'delete') return [a.title, `Remove from ${asst.KIND_LABEL[a.kind]}`];
+  if (a.op === 'update') {
+    const p = a.patch; const bits = [];
+    if (p.done) bits.push(a.kind === 'leftover' ? 'Mark as used' : a.kind === 'place' ? 'Mark as visited' : 'Mark as done');
+    if (p.title) bits.push(`Rename to “${p.title}”`);
+    if (p.date) bits.push(`Move to ${bdDay(p.date)}`);
+    if (p.start) bits.push(`at ${bdTime(p)}`);
+    if (p.slot) bits.push(`to ${slotLabel(p.slot)}`);
+    if (p.remind) bits.push(`Remind ${bdRemind(p.remind)}`);
+    if (p.stars) bits.push(`${p.stars} star${p.stars === 1 ? '' : 's'}`);
+    if (p.who) bits.push(`For ${bdWho([].concat(p.who))}`);
+    if (p.kidTo) bits.push(`For ${kidName(p.kidTo)}`);
+    return [a.title, bits.join(' · ')];
   }
-  async function listen() {
-    if (session?.mode !== 'cloud' || !session.vaultId) return fail('sync');
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return fail('nomic');
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { return fail(e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError') ? 'nomic' : 'mic'); }
-    if (closed) return stopStream();
-    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
-    const chunks = []; dropped = false;
-    try { rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); } catch { stopStream(); return fail('nomic'); }
-    const mine = rec;
-    mine.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-    mine.onstop = () => { stopStream(); if (rec === mine) rec = null; if (dropped || closed) return; ask({ audio: new Blob(chunks, { type: mine.mimeType || mime || 'audio/webm' }) }); };
-    mine.start(); S.phase = 'listening'; S.err = ''; paint();
-    // The rings follow the voice, and a pause after talking ends the recording by itself.
-    const t0 = Date.now(); let spoke = 0; let quiet = 0;
-    try {
-      audio = new (window.AudioContext || window.webkitAudioContext)(); const an = audio.createAnalyser(); an.fftSize = 512;
-      audio.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.fftSize);
-      const tick = () => {
-        if (rec !== mine || mine.state !== 'recording') return;
-        an.getByteTimeDomainData(buf); let sum = 0; for (const v of buf) { const x = (v - 128) / 128; sum += x * x; }
-        const lvl = Math.min(1, Math.sqrt(sum / buf.length) * 6);
-        stage.querySelector('.bd-orb')?.style.setProperty('--lvl', lvl.toFixed(2));
-        const now = Date.now();
-        if (lvl > 0.12) { spoke = spoke || now; quiet = 0; } else if (spoke && !quiet) quiet = now;
-        if ((spoke && quiet && now - quiet > 2600 && now - t0 > 2000) || now - t0 > 120000) { mine.stop(); return; }
-        raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
-    } catch { /* no level meter: the tap still ends it */ }
+  if (a.kind === 'shopping') return [a.item, a.already ? 'Already on the list' : `${bdListName(a.list)} list`];
+  if (a.kind === 'event') return [a.title, `${bdDay(a.date)} · ${bdTime(a)}${a.who.length ? ' · ' + bdWho(a.who) : ''}${a.remind ? ' · Reminder ' + bdRemind(a.remind) : ''}`];
+  if (a.kind === 'todo') return [a.title, `${a.due ? 'Due ' + bdDay(a.due) : 'No due date'}${a.who ? ' · ' + bdWho([a.who]) : ''}`];
+  if (a.kind === 'meal') return [a.title, `${slotLabel(a.slot)} · ${bdDay(a.date)}`];
+  if (a.kind === 'chore' || a.kind === 'routine') return [a.title, `${kidName(a.kid)} · ${a.days.length ? a.days.map((d) => DOW[d]).join(', ') : 'Every day'} · ${a.stars} star${a.stars === 1 ? '' : 's'}${a.steps.length ? ` · ${a.steps.length} steps` : ''}`];
+  if (a.kind === 'reward') return [a.title, `Costs ${a.stars} star${a.stars === 1 ? '' : 's'}`];
+  if (a.kind === 'stars') return [a.title, `${a.stars} bonus star${a.stars === 1 ? '' : 's'} for ${kidName(a.kid)}`];
+  if (a.kind === 'leftover') return [a.title, `Made ${bdDay(a.date)}`];
+  if (a.kind === 'person') return [a.title, a.role === 'kid' ? 'New child' : 'New parent'];
+  return [a.title, a.start ? clock(fmtTime(a.start)) : 'Anytime tonight'];
+}
+// The question each risky change asks on its own, naming the item.
+function bdConfirmText(a) {
+  if (a.op === 'share') return 'Share the babysitter guide now? This makes a link that anyone who has it can open.';
+  if (a.op === 'redeem') return `Spend ${a.stars} of ${member(a.kid)?.name || 'this child'}’s stars on “${a.title}”?`;
+  if (a.kind === 'person') return `Remove ${a.title} from the family? Their chores and stars stay in the history.`;
+  return `Delete “${a.title}” from ${asst.KIND_LABEL[a.kind]}?`;
+}
+// Saves one ticked row with the same store calls the rest of Home Base uses. Returns what Undo removes.
+function bdApply(a) {
+  const t = today();
+  if (a.op === 'share') { (async () => { const l = sitLinks().find((x) => x.expiresAt > Date.now()) || (await sitCreate(ui.sitLen || 'tonight')); if (l) sitShare(l); else toast('The guide couldn’t be shared. Try from the Babysitter page.'); })(); return []; }
+  if (a.op === 'redeem') { const s = store.upsert('starLog', { kidId: a.kid, rewardId: a.id, date: t, stars: -a.stars, note: a.title }); return [['starLog', s.id]]; }
+  const coll = asst.KIND_COLLECTION[a.kind];
+  if (a.op === 'delete') {
+    if (a.kind === 'person') { const m = member(a.id); if (m && m.role === 'parent' && members().filter((x) => x.role === 'parent').length <= 1) { toast('Keep at least one parent'); return []; } }
+    store.remove(coll, a.id); if (a.kind === 'sitter_step') sitChanged(); return [];
   }
-  const stopRec = (drop) => { dropped = drop; if (rec && rec.state !== 'inactive') rec.stop(); else stopStream(); };
-  const readEdit = (i) => {
-    const a = S.plan.actions[i]; const q = (n) => stage.querySelector(`[name="${n}"]`); const ctx = bdCleanCtx();
-    const raw = a.kind === 'shopping' ? { kind: 'shopping', items: q('bd-items').value.split(/[,\n]/), list_id: q('bd-list').value }
-      : a.kind === 'event' ? { kind: 'event', title: q('bd-title').value, date: q('bd-date').value || a.date, start: q('bd-start').value, end: q('bd-end').value, who: [...stage.querySelectorAll('[name=who]:checked')].map((x) => x.value).filter((x) => x !== 'family') }
-        : { kind: 'todo', title: q('bd-title').value, date: q('bd-date').value, who: q('bd-who').value ? [q('bd-who').value] : [] };
-    const next = bd.cleanAction(raw, ctx);
-    if (!next) { toast(a.kind === 'shopping' ? 'Add at least one item, or remove this card' : 'Give it a title, or remove this card'); return false; }
-    S.plan.actions[i] = next; return true;
-  };
-  const ACT = {
-    close: () => d0.close(),
-    type: () => { S.typing = true; paint(); },
-    mic: () => { if (S.phase === 'listening') stopRec(false); else if (S.phase === 'idle') listen(); },
-    'cancel-rec': () => { stopRec(true); S.phase = S.keep.length ? 'review' : 'idle'; if (S.keep.length) S.keep = []; paint(); },
-    edit: (i) => { S.editing = i; paint(); stage.querySelector('.bd-edit input, .bd-edit textarea')?.focus(); },
-    'edit-cancel': () => { S.editing = -1; paint(); },
-    'edit-done': (i) => { if (readEdit(i)) { S.editing = -1; paint(); } },
-    remove: (i) => { S.plan.actions.splice(i, 1); S.editing = -1; if (!S.plan.actions.length) { S.plan.reply = 'Okay, I took those off.'; S.plan.closing = 'Nothing is left to add.'; } paint(); },
-    more: () => { S.keep = S.plan.actions.slice(); S.err = ''; S.phase = 'idle'; paint(); if (!S.typing) listen(); },
-    restart: () => { S.plan = null; S.keep = []; S.added = []; S.undone = false; S.err = ''; S.phase = 'idle'; paint(); },
-    confirm: () => {
-      if (S.phase !== 'review' || S.editing >= 0 || !S.plan.actions.length) return;
-      S.added = S.plan.actions.map((a) => { const [main, sub] = bdLines(a); return { kind: a.kind, text: `${main} · ${sub}`, ids: bdApply(a) }; });
-      S.plan = null; S.undone = false; S.phase = 'done'; paint();
-    },
-    undo: () => { for (const x of S.added) for (const [c, id] of x.ids) store.remove(c, id); S.undone = true; paint(); },
-  };
-  stage.parentElement.addEventListener('click', (e) => { const b = e.target.closest('[data-bd]'); if (!b || b.disabled) return; const f = ACT[b.dataset.bd]; if (f) f(Number(b.dataset.i)); });
-  stage.addEventListener('keydown', (e) => { if (e.target.id === 'bd-text' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const fm = d0.querySelector('form'); fm.requestSubmit(fm.querySelector('.bd-send')); } });
-  d0.addEventListener('close', () => { closed = true; stopRec(true); });
-  if (session?.mode !== 'cloud' || !session.vaultId) { S.err = BD_ERR.sync; }
-  paint();
+  if (a.op === 'update') {
+    const r = store.get(coll, a.id); if (!r) return []; const p = a.patch;
+    if (a.kind === 'event') { const next = { ...r }; if (p.title) next.title = p.title; if (p.date) next.date = p.date; if (p.start) { const dur = r.start && r.end ? toMin(r.end) - toMin(r.start) : 60; next.start = p.start; next.allDay = false; const e = Math.min(toMin(p.start) + dur, 23 * 60 + 59); next.end = p.end || `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`; } if (p.remind) next.remind = p.remind; if (p.who) next.who = p.who; store.upsert('events', next); }
+    else if (a.kind === 'todo') store.upsert('todos', { ...r, ...(p.title ? { title: p.title } : {}), ...(p.date ? { due: p.date } : {}), ...(p.who ? { who: p.who } : {}), ...(p.done ? { done: true } : {}) });
+    else if (a.kind === 'shopping') store.upsert('grocery', { ...r, ...(p.title ? { name: p.title } : {}), ...(p.done ? { done: true } : {}) });
+    else if (a.kind === 'meal') {
+      const day = p.date || r.date; const slot = p.slot || r.slot;
+      if (day !== r.date || slot !== r.slot) { const { id: _old, ...rest } = r; store.remove('mealPlan', r.id); store.upsert('mealPlan', { ...rest, id: `${day}|${slot}`, date: day, slot, ...(p.title ? { foods: p.title, mealIds: [], mealId: '' } : {}) }); }
+      else if (p.title) store.upsert('mealPlan', { ...r, foods: p.title, mealIds: [], mealId: '' });
+    } else if (a.kind === 'chore' || a.kind === 'routine') {
+      if (p.title || p.stars || p.kidTo) store.upsert('chores', { ...r, ...(p.title ? { title: p.title } : {}), ...(p.stars ? { stars: p.stars } : {}), ...(p.kidTo ? { kidId: p.kidTo } : {}) });
+      if (p.done && !choreDone(r.id, t)) { const st = choreview.stepsOf(r); if (st.length) { const ds = doneSteps(t); st.forEach((_, i) => ds.add(`${r.id}#${i}`)); saveSteps(t, ds); } store.upsert('starLog', { id: `${r.id}|${t}`, kidId: r.kidId, choreId: r.id, date: t, stars: r.stars || 1 }); }
+    } else if (a.kind === 'reward') store.upsert('rewards', { ...r, ...(p.title ? { title: p.title } : {}), ...(p.stars ? { cost: p.stars } : {}) });
+    else if (a.kind === 'leftover') store.upsert('leftovers', { ...r, ...(p.title ? { name: p.title } : {}), ...(p.done ? { done: true, usedOn: t } : {}) });
+    else if (a.kind === 'place') store.upsert('funSaved', { ...r, ...(p.done ? { been: true, beenOn: r.beenOn || t } : {}) });
+    else if (a.kind === 'person') { if (p.title) store.upsert('members', { ...r, name: p.title }); }
+    else if (a.kind === 'sitter_step') { store.upsert('sitter', { ...r, ...(p.title ? { text: p.title } : {}), ...(p.start ? { time: sit.cleanTime(p.start) } : {}) }); sitChanged(); }
+    return [];
+  }
+  if (a.kind === 'shopping') { const before = new Set(store.list('grocery').map((g) => g.id)); addGrocery([a.item], '', a.list || 'grocery'); return store.list('grocery').filter((g) => !before.has(g.id)).map((g) => ['grocery', g.id]); }
+  if (a.kind === 'event') { const ev = store.upsert('events', { title: a.title, date: a.date, start: a.allDay ? '' : a.start, end: a.allDay ? '' : (a.end || bd.endOf(a.start)), allDay: !!a.allDay, who: a.who, recur: { freq: 'none', days: [] }, remind: a.remind || 0 }); return [['events', ev.id]]; }
+  if (a.kind === 'todo') { const x = store.upsert('todos', { title: a.title, who: a.who || '', due: a.due || '', done: false }); return [['todos', x.id]]; }
+  if (a.kind === 'meal') {
+    const cur = planFor(a.date, a.slot); const hit = store.list('meals').find((m) => String(m.name).toLowerCase() === a.title.toLowerCase());
+    if (hit) savePlan(a.date, a.slot, [...planIds(cur), hit.id]); else savePlan(a.date, a.slot, planIds(cur), { foods: [...foodsOf(cur), a.title].join('\n') });
+    return cur ? [] : [['mealPlan', `${a.date}|${a.slot}`]];
+  }
+  if (a.kind === 'chore' || a.kind === 'routine') { const c = store.upsert('chores', { createdOn: t, title: a.title, emoji: '', time: '', steps: a.steps.map((s) => ({ emoji: '', title: s })), stars: a.stars, kidId: a.kid, freq: a.days.length ? 'weekly' : 'daily', days: a.days, monthDay: null }); return [['chores', c.id]]; }
+  if (a.kind === 'reward') { const r = store.upsert('rewards', { title: a.title, emoji: '🎁', cost: a.stars, kids: [] }); return [['rewards', r.id]]; }
+  if (a.kind === 'stars') { const s = store.upsert('starLog', { kidId: a.kid, date: t, stars: a.stars, note: a.title }); return [['starLog', s.id]]; }
+  if (a.kind === 'leftover') { const l = store.upsert('leftovers', { name: a.title, made: a.date, useBy: x15.defaultUseBy(a.title, a.date), done: false }); return [['leftovers', l.id]]; }
+  if (a.kind === 'person') { const m = store.upsert('members', { name: a.title, role: a.role, emoji: '', age: '', birthdate: '', color: COLORS[members().length % COLORS.length] }); return [['members', m.id]]; }
+  if (a.kind === 'sitter_step') { const s = store.upsert('sitter', { kind: 'step', text: a.title, time: sit.cleanTime(a.start), emoji: '' }); sitChanged(); return [['sitter', s.id]]; }
+  return [];
+}
+function bdReviewHtml() {
+  const acts = BD.review.actions; const n = asst.selected(acts).length;
+  return `<section class="bd-review" aria-label="Review before saving"><h2>Review before saving</h2><p class="bd-review-sub">Untick anything you don’t want.</p>
+    <ul class="bd-rows">${acts.map((a, i) => { const [main, sub] = bdLines(a); const risky = asst.needsConfirm(a);
+      return `<li><label class="bd-row${a.already ? ' already' : ''}${risky ? ' risky' : ''}"><input type="checkbox" data-bd-tick="${i}" ${a.on && !a.already ? 'checked' : ''} ${a.already ? 'disabled' : ''} aria-label="${esc(`${asst.KIND_LABEL[a.kind]}: ${main}`)}"><span class="bd-row-ic" aria-hidden="true">${icon(a.op === 'delete' ? 'trash' : BD_IC[a.kind], 20)}</span><span class="bd-row-t"><small>${esc(a.op === 'delete' ? 'Delete' : a.op === 'update' ? 'Change' : asst.KIND_LABEL[a.kind])}</small><b>${esc(main)}</b><span>${esc(sub)}</span></span></label></li>`; }).join('')}</ul>
+    <div class="bd-review-act"><button type="button" class="btn bd-save" data-bd="save" ${n ? '' : 'disabled'}>${icon('check', 20)} <span data-bd-savelabel>${esc(asst.saveLabel(n))}</span></button><button type="button" class="btn ghost" data-bd="review-close">Not now</button></div></section>`;
+}
+function bdMicHelpHtml() {
+  const ua = navigator.userAgent; const ios = /iPhone|iPad|iPod/.test(ua); const android = /Android/.test(ua);
+  const how = ios ? 'On iPhone or iPad: open the Settings app, tap Safari (or your browser), tap Microphone, and choose Allow. Then come back and reload this page.'
+    : android ? 'On Android: tap the lock or settings icon next to the web address, tap Permissions, then Microphone, and choose Allow. Then reload this page.'
+      : 'On a computer: click the lock or settings icon next to the web address, find Microphone, and choose Allow. Then reload this page.';
+  return `<div class="bd-help" role="alert"><b>Home Base can’t use the microphone yet</b><p>${how}</p><p>You can always type instead.</p><button type="button" class="bd-link" data-bd="help-close">Got it</button></div>`;
+}
+function viewBrain() {
+  if (!bdMayUse()) return `<div class="x-wrap bd-page"><section class="card bd-note"><h2>Brain Dump is off for you</h2><p>Ask a parent to turn it on in Settings.</p></section></div>`;
+  if (session?.mode !== 'cloud' || !session.vaultId) return `<div class="x-wrap bd-page"><section class="card bd-note"><h2>Turn on family sync first</h2><p>${esc(BD_ERR.sync)}</p><a class="btn" href="#/settings">Open Settings</a></section></div>`;
+  if (!bdConsent()) return `<div class="x-wrap bd-page"><section class="card bd-consent"><h2>Before you start</h2>
+    <p>Brain Dump uses AI to understand you. When you talk or type, Home Base sends:</p>
+    <ul><li>your recording or your typed words, and</li><li>the family information needed to answer: your calendar, lists, to-dos, chores, stars, meals, leftovers, holidays, saved places, people, the babysitter guide and your budget amounts.</li></ul>
+    <p>It goes to <b>OpenAI’s AI models</b>, through Lovable’s AI service, only to turn what you say into answers and suggestions. Home Base does not keep a copy on its server, and the conversation is saved only on this device.</p>
+    <p><b>Never sent:</b> your family passcode, your budget connection token, or any sharing links.</p>
+    <p>You can withdraw this any time in Settings. <a href="/privacy" target="_blank" rel="noopener">Read the privacy policy</a></p>
+    <div class="bd-consent-act"><button type="button" class="btn bd-agree" data-bd="agree">Agree and continue</button><a class="btn ghost" href="#/home">Not now</a></div></section></div>`;
+  const child = bdViewer().role === 'child';
+  const turns = BD.turns.map((x, i) => x.role === 'user'
+    ? `<div class="bd-turn me"><p>${x.voice ? `${icon('mic', 16)} Voice message` : esc(x.text)}</p></div>`
+    : `<div class="bd-turn"><span class="bd-avatar" aria-hidden="true">${icon('home', 18)}</span><div class="bd-bubble"><p>${esc(x.text)}</p>${x.question ? `<p class="bd-q">${esc(x.question)}</p>` : ''}
+        ${x.skipped && x.skipped.length ? `<div class="bd-skipped"><b>Not added</b><ul>${x.skipped.map((s) => `<li><b>${esc(s.name)}</b> ${esc(s.reason)}</li>`).join('')}</ul></div>` : ''}
+        ${x.saved && x.saved.length ? `<ul class="bd-added${x.undone ? ' undone' : ''}">${x.saved.map((s) => `<li><span aria-hidden="true">${icon(BD_IC[s.kind] || 'check', 16)}</span>${esc(s.text)}</li>`).join('')}</ul>${x.undo && x.undo.length && !x.undone ? `<button type="button" class="bd-link" data-bd="undo" data-i="${i}">Undo what was added</button>` : x.undone ? '<small class="muted">Undone.</small>' : ''}` : ''}
+        ${x.closing && BD.review && i === BD.turns.length - 1 ? `<p class="bd-closing">${esc(x.closing)}</p>` : ''}</div></div>`).join('');
+  const empty = `<div class="bd-empty"><span class="bd-empty-ic" aria-hidden="true">${icon('mic', 30)}</span><h2>${child ? 'Ask about your chores and stars' : 'Tell me what’s on your mind'}</h2><p>${child ? 'Hold the microphone and talk, or type below.' : 'Groceries, appointments, dinners, chores, things to do. Say it all at once, or ask a question. Nothing is saved until you review it.'}</p></div>`;
+  const rec = BD.phase === 'recording';
+  const bar = rec
+    ? `<div class="bd-recbar${BD.armed ? ' armed' : ''}" role="status"><span class="bd-dot" aria-hidden="true"></span><span class="bd-count">${esc(asst.counter((Date.now() - BD.t0) / 1000))}</span>
+        ${BD.locked ? '<button type="button" class="bd-link" data-bd="rec-cancel">Cancel</button>' : `<span class="bd-slide">${icon('chevron-left', 16)} Slide to Cancel</span>`}
+        <button type="button" class="bd-mic live" data-bd-mic aria-label="${BD.locked ? 'Send recording' : 'Release to send'}">${icon(BD.locked ? 'send' : 'mic', 26)}</button></div>`
+    : `<form class="bd-composer" data-bd-form><label class="sr" for="bd-text">Type to Brain Dump</label><textarea id="bd-text" name="dump" rows="1" placeholder="Type, or hold the microphone…" enterkeyhint="send" ${BD.phase === 'thinking' ? 'disabled' : ''}>${esc(BD.draft)}</textarea>
+        <button type="submit" class="bd-sendbtn" aria-label="Send" ${BD.phase === 'thinking' ? 'disabled' : ''}>${icon('send', 22)}</button>
+        <button type="button" class="bd-mic" data-bd-mic aria-label="Hold to talk" ${BD.phase === 'thinking' ? 'disabled' : ''}>${icon('mic', 26)}</button></form>`;
+  return `<div class="x-wrap bd-page" data-phase="${BD.phase}"><div class="bd-thread" aria-live="polite">${turns || empty}
+      ${BD.phase === 'thinking' ? '<div class="bd-turn"><span class="bd-avatar" aria-hidden="true">' + icon('home', 18) + '</span><div class="bd-bubble"><div class="bd-think" role="status" aria-label="Working on it"><span></span><span></span><span></span></div></div></div>' : ''}
+      ${BD.review ? bdReviewHtml() : ''}
+      ${BD.err ? `<p class="bd-err" role="alert">${esc(BD.err)}</p>` : ''}${BD.micHelp ? bdMicHelpHtml() : ''}</div>
+    <div class="bd-dock">${bar}<div class="bd-dock-foot">${rec ? '<span>Up to 5 minutes. Release to send.</span>' : `<span>Hold the microphone to talk, up to 5 minutes.</span>${BD.turns.length ? '<button type="button" class="bd-link" data-bd="clear">Clear conversation</button>' : ''}`}</div></div></div>`;
+}
+const bdPaint = () => { if (route() === 'brain') { rerender(); const th = app.querySelector('.bd-thread'); if (th) window.scrollTo(0, document.body.scrollHeight); } };
+const bdFail = (code) => { BD.phase = 'idle'; BD.err = BD_ERR[code] || 'Something went wrong on my side. Nothing was added. Please try again.'; bdPaint(); };
+async function bdAsk(body) {
+  if (session?.mode !== 'cloud' || !session.vaultId) return bdFail('sync');
+  const my = ++BD.reqNo; const ctx = bdContext();
+  const turn = { role: 'user', text: body.text || '', voice: !!body.audio };
+  BD.turns.push(turn); BD.phase = 'thinking'; BD.err = ''; BD.micHelp = false; bdPaint();
+  const giveBack = () => { BD.turns = BD.turns.filter((x) => x !== turn); if (body.text && !BD.draft) bdSetDraft(body.text); };
+  const fd = new FormData(); fd.append('context', JSON.stringify(ctx));
+  if (body.audio) fd.append('audio', body.audio, `speech.${/mp4/.test(body.audio.type) ? 'mp4' : /ogg/.test(body.audio.type) ? 'ogg' : 'webm'}`); else fd.append('text', body.text);
+  let res; let data = null;
+  try { res = await fetch('/api/brain', { method: 'POST', headers: { 'x-homebase-vault': session.vaultId }, body: fd }); data = await res.json(); } catch { if (my === BD.reqNo) { giveBack(); bdFail('offline'); } return; }
+  if (my !== BD.reqNo) return;
+  if (!res.ok || !data || !data.ok) { giveBack(); return bdFail((data && data.error) || 'server'); }
+  const plan = asst.cleanPlan(data.plan, bdCleanCtx());
+  turn.text = String(data.heard || body.text || '').slice(0, 3000);
+  BD.turns.push({ role: 'assistant', text: plan.reply, question: plan.question, closing: plan.closing, skipped: plan.skipped });
+  BD.review = plan.actions.length ? { actions: plan.actions } : (plan.question ? BD.review : null);
+  BD.phase = 'idle'; bdSaveTurns(); bdPaint();
+}
+function bdSave() {
+  if (!BD.review) return;
+  const saved = []; const undo = []; let remind = false;
+  for (const a of asst.selected(BD.review.actions)) {
+    if (bdViewer().role === 'child' && !asst.childMay(a, bdViewer().id)) continue;
+    if (asst.needsConfirm(a) && !confirm(bdConfirmText(a))) continue;
+    const [main, sub] = bdLines(a); const ids = bdApply(a);
+    undo.push(...ids); if (a.kind === 'event' && (a.remind || a.patch?.remind)) remind = true;
+    saved.push({ kind: a.kind, text: `${main} · ${sub}`, note: `${a.op} ${a.kind} "${main}"${ids[0] ? ` id ${ids[0][1]}` : a.id ? ` id ${a.id}` : ''}${a.date ? ` on ${a.date}` : ''}${a.start ? ` at ${a.start}` : ''}` });
+  }
+  BD.review = null;
+  BD.turns.push({ role: 'assistant', text: saved.length ? `Saved ${saved.length} ${saved.length === 1 ? 'thing' : 'things'}.` : 'Okay, nothing was saved.', saved, undo });
+  bdSaveTurns(); bdPaint();
+  if (remind) enablePush(true);
+}
+const bdStopStream = () => { BD.stream?.getTracks().forEach((t) => t.stop()); BD.stream = null; clearInterval(BD.timer); try { BD.wake?.release(); } catch {} BD.wake = null; };
+async function bdRecStart() {
+  if (BD.phase !== 'idle') return;
+  if (session?.mode !== 'cloud' || !session.vaultId) return bdFail('sync');
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { BD.hold = null; return bdFail('nomic'); }
+  BD.phase = 'recording'; BD.err = ''; BD.micHelp = false; BD.armed = false; BD.locked = false; BD.drop = false; BD.wantStop = false; BD.t0 = Date.now(); BD.chunks = []; bdPaint();
+  try { BD.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { BD.phase = 'idle'; BD.hold = null; if (e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError')) return bdFail('nomic'); BD.micHelp = true; return bdPaint(); }
+  if (BD.phase !== 'recording') return bdStopStream();
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+  let rec; try { rec = new MediaRecorder(BD.stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 24000 }); } catch { bdStopStream(); return bdFail('nomic'); }
+  BD.rec = rec; BD.t0 = Date.now();
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) BD.chunks.push(e.data); };
+  rec.onstop = () => { const drop = BD.drop; const chunks = BD.chunks; bdStopStream(); BD.rec = null; BD.chunks = []; BD.phase = 'idle'; if (drop) return bdPaint(); const blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' }); if (blob.size < 1024) return bdFail('unclear'); bdAsk({ audio: blob }); };
+  rec.start(1000);
+  try { BD.wake = await navigator.wakeLock?.request('screen'); } catch { BD.wake = null; }   // keeps the screen on while recording
+  clearInterval(BD.timer);
+  BD.timer = setInterval(() => { const s = (Date.now() - BD.t0) / 1000; const c = app.querySelector('.bd-count'); if (c) c.textContent = asst.counter(s); if (s >= asst.MAX_RECORD_SEC) bdRecStop(false); }, 250);
+  if (BD.wantStop) bdRecStop(BD.drop);
+}
+function bdRecStop(drop) {
+  BD.drop = !!drop; BD.hold = null;
+  if (BD.rec && BD.rec.state !== 'inactive') BD.rec.stop();
+  else if (BD.phase === 'recording') { if (BD.stream) { bdStopStream(); BD.phase = 'idle'; bdPaint(); } else { BD.wantStop = true; if (drop) { BD.phase = 'idle'; bdPaint(); } } }
+}
+// Hold to talk: press and hold the microphone, release to send, slide left to cancel. A quick tap
+// keeps recording until the next tap (for a mouse, a keyboard or anyone who can't hold).
+document.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest?.('[data-bd-mic]'); if (!b || b.disabled) return;
+  if (BD.phase === 'recording') { e.preventDefault(); bdRecStop(false); return; }   // a second press always sends (also when a release got lost)
+  e.preventDefault(); BD.hold = { x: e.clientX, t: Date.now() }; bdRecStart();
+});
+document.addEventListener('pointermove', (e) => { if (!BD.hold || BD.phase !== 'recording' || BD.locked) return; const armed = e.clientX - BD.hold.x < -70; if (armed !== BD.armed) { BD.armed = armed; app.querySelector('.bd-recbar')?.classList.toggle('armed', armed); } });
+const bdRelease = () => {
+  if (!BD.hold) return; const quick = Date.now() - BD.hold.t < 350; const armed = BD.armed; BD.hold = null;
+  if (BD.phase !== 'recording') return;
+  if (armed) return bdRecStop(true);
+  if (quick) { BD.locked = true; return bdPaint(); }
+  bdRecStop(false);
+};
+document.addEventListener('pointerup', bdRelease);
+document.addEventListener('pointercancel', bdRelease);
+document.addEventListener('keydown', (e) => {
+  if (e.target.id === 'bd-text' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.form?.requestSubmit(); return; }
+  const b = e.target.closest?.('[data-bd-mic]'); if (!b || (e.key !== 'Enter' && e.key !== ' ') || e.repeat) return;
+  e.preventDefault(); if (BD.phase === 'recording') bdRecStop(false); else { BD.hold = null; bdRecStart().then(() => { if (BD.phase === 'recording') { BD.locked = true; bdPaint(); } }); BD.locked = true; }
+});
+document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('[data-bd-mic]')) e.preventDefault(); });
+document.addEventListener('input', (e) => { if (e.target.id === 'bd-text') { bdSetDraft(e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px'; } });
+document.addEventListener('submit', (e) => {
+  if (!e.target.matches?.('[data-bd-form]')) return; e.preventDefault();
+  const v = String(e.target.querySelector('#bd-text')?.value || '').trim(); if (!v || BD.phase !== 'idle') return;
+  bdSetDraft(''); bdAsk({ text: v.slice(0, 8000) });
+});
+document.addEventListener('change', (e) => {
+  const i = e.target.dataset?.bdTick; if (i === undefined || !BD.review) return;
+  const a = BD.review.actions[Number(i)]; if (!a) return; a.on = e.target.checked;
+  const n = asst.selected(BD.review.actions).length; const l = app.querySelector('[data-bd-savelabel]'); if (l) l.textContent = asst.saveLabel(n);
+  const s = app.querySelector('[data-bd="save"]'); if (s) s.disabled = !n;
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-bd]'); if (!b || b.disabled) return; const k = b.dataset.bd;
+  if (k === 'agree') { try { localStorage.setItem(BD_CONSENT_KEY, String(Date.now())); } catch {} bdPaint(); }
+  else if (k === 'save') bdSave();
+  else if (k === 'review-close') { BD.review = null; BD.turns.push({ role: 'assistant', text: 'Okay, nothing was saved.' }); bdSaveTurns(); bdPaint(); }
+  else if (k === 'rec-cancel') bdRecStop(true);
+  else if (k === 'help-close') { BD.micHelp = false; bdPaint(); }
+  else if (k === 'clear') { BD.turns = []; BD.review = null; BD.err = ''; bdSaveTurns(); bdPaint(); }
+  else if (k === 'undo') { const x = BD.turns[Number(b.dataset.i)]; if (x && x.undo) { for (const [c, id] of x.undo) store.remove(c, id); x.undone = true; bdSaveTurns(); bdPaint(); } }
+  else if (k === 'withdraw') { if (!confirm('Withdraw your permission for Brain Dump? The conversation saved on this device is deleted, and nothing more is sent until you agree again.')) return; try { localStorage.removeItem(BD_CONSENT_KEY); localStorage.removeItem(BD_CHAT_KEY); } catch {} BD.turns = []; BD.review = null; bdSetDraft(''); toast('Permission withdrawn'); rerender(); }
+});
+// Leaving the page never keeps the microphone on.
+window.addEventListener('hashchange', () => { if (BD.phase === 'recording' && route() !== 'brain') bdRecStop(true); });
+
+// ---------------------------------------------------------------- closed-app reminders (web push)
+// Turns notifications on for this device; an event always saves whether or not this succeeds.
+async function enablePush(quiet) {
+  const r = await push.enable(session, swReg);
+  const msg = { on: 'Reminders will arrive on this device, even when Home Base is closed', denied: 'Notifications are off for this site, so reminders show only inside Home Base', homescreen: 'On iPhone, add Home Base to your Home Screen to get reminders', unsupported: 'This browser can’t show notifications; reminders show inside Home Base', failed: session?.mode === 'cloud' ? 'Notifications couldn’t be turned on right now' : 'Reminders with the app closed need family sync' }[r];
+  if (!quiet || r !== 'on') toast(msg);
+  pushSyncSoon(); rerenderIf('settings'); return r;
+}
+let pushT = 0;
+function pushSyncSoon() {
+  if (session?.mode !== 'cloud') return;
+  clearTimeout(pushT);
+  pushT = setTimeout(() => {
+    if (!store || ui.locked) return; const now = Date.now();
+    const occ = occurrences(store.list('events'), addDays(today(), -1), addDays(today(), 35));
+    const rows = asst.reminderRows(x15.dueReminders(occ, now - 20 * 60e3, now + 35 * 864e5), (r) => `${fmtDate(r.on, { weekday: 'short', month: 'short', day: 'numeric' })}${r.start ? ' at ' + clock(fmtTime(r.start)) : ''}`);
+    push.syncReminders(session, rows);
+  }, 3000);
 }
 // ---------------------------------------------------------------- actions
 const actions = {
@@ -3562,7 +3704,7 @@ const actions = {
     else { store.upsert('starLog', { id: `${id}|${day}`, kidId: c.kidId, choreId: id, date: day, stars: c.stars || 1 }); toast(`⭐ +${c.stars || 1} for ${member(c.kidId)?.name || ''}!`); }
   },
   'banner-close': (el) => { ui.banners = (ui.banners || []).filter((b) => b.tag !== el.dataset.tag); rerender(); },
-  'notify-ask': () => askNotify(),
+  'notify-ask': () => enablePush(false),
   'notify-test': () => notify('Home Base', 'Reminders are working on this device.', 'test-' + Date.now()),
   'can-make': () => canMakeSheet(),
   'new-leftover': () => leftoverSheet(null),
@@ -3594,7 +3736,7 @@ const actions = {
     for (const s of sit.fromRoutines(rows)) if (!have.has(s.text)) { store.upsert('sitter', { kind: 'step', ...s }); n++; }
     toast(n ? `Added ${n} from tonight's routines` : 'No evening routines with a time yet'); sitChanged();
   },
-  'brain-dump': () => brainDumpSheet(),
+  'brain-dump': () => { location.hash = '#/brain'; },
   'chore-kid': (el) => { ui.choreKid = el.dataset.v || ''; rerender(); },
   'task-section': (el) => { ui.taskSection = el.dataset.v; rerender(); },
   'task-view': (el) => { ui.taskView = el.dataset.v; rerender(); },
@@ -3764,7 +3906,7 @@ const actions = {
   'meal-view': () => mealViewSheet(),
   'meal-more': () => { ui.mealMore = !ui.mealMore; rerender(); },
   'quick-add': () => { ui.quickAdd = !ui.quickAdd; rerender(); },
-  'qa-brain': () => { ui.quickAdd = false; rerender(); brainDumpSheet(); },
+  'qa-brain': () => { ui.quickAdd = false; location.hash = '#/brain'; },
   'qa-go': (el) => quickAddGo(el.dataset.k),
   'nav-pill': (el) => {
     const k = el.dataset.v; const on = navBar().includes(k); const res = toggleNav(navBar(), k, !on);

@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// Brain dump assistant. The app posts a voice recording (or typed text) with a little family
-// context; this returns a friendly reply and proposed actions for the family to confirm.
+// Brain Dump assistant. The app posts a voice recording (or typed text) with the family information
+// needed to answer; this returns a reply and proposed changes for the family to review and save.
+// Nothing in the request is stored.
 // Only a family whose Home Base is synced here may call it: the request names its vault,
 // the same secret id that guards the family's saved data.
 const MAX_AUDIO = 8 * 1024 * 1024;
@@ -48,7 +49,7 @@ export const Route = createFileRoute("/api/brain")({
         if (audio instanceof Blob) {
           if (audio.size < 1024) return fail("unclear", 422);
           if (audio.size > MAX_AUDIO) return fail("too long", 413);
-        } else if (!text || text.length > 4000) {
+        } else if (!text || text.length > 8000) {
           return fail(text ? "too long" : "unclear", text ? 413 : 422);
         }
 
@@ -58,7 +59,10 @@ export const Route = createFileRoute("/api/brain")({
             context: context.data,
           });
           if (!result.ok) return fail(result.error, 422);
-          return Response.json({ ok: true, plan: result.plan }, { headers: noStore });
+          return Response.json(
+            { ok: true, plan: result.plan, heard: result.heard },
+            { headers: noStore },
+          );
         } catch (error) {
           if (error instanceof gateway.GatewayError) {
             console.error("Brain dump AI failed", error.code, error.httpStatus, error.ids);

@@ -5,7 +5,7 @@
 // through /api/vault). Swap in a real backend by writing another adapter with
 // the same load()/save() shape.
 
-export const COLLECTIONS = ['members', 'events', 'chores', 'rewards', 'grocery', 'todos', 'meals', 'mealPlan', 'starLog', 'categories', 'walmart', 'mealSlots', 'holidays', 'funSaved', 'leftovers', 'usuals', 'budgets', 'spend', 'dates', 'weekPlans', 'lists', 'sitter'];
+export const COLLECTIONS = ['members', 'events', 'chores', 'rewards', 'grocery', 'todos', 'meals', 'mealPlan', 'starLog', 'categories', 'walmart', 'mealSlots', 'holidays', 'funSaved', 'leftovers', 'usuals', 'budgets', 'spend', 'dates', 'weekPlans', 'lists', 'sitter', 'stepTicks'];
 const LOCAL_KEY = 'homebase.doc.v1';
 const SESSION_KEY = 'homebase.session.v1';
 export const BACKUP_KEY = 'homebase.backup.before-passcode-change';

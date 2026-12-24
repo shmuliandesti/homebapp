@@ -14,6 +14,50 @@ export type Database = {
   }
   public: {
     Tables: {
+      push_reminders: {
+        Row: {
+          fire_at: string
+          key: string
+          payload: string
+          sent_at: string | null
+          vault: string
+        }
+        ComputedFields: never
+        Insert: {
+          fire_at: string
+          key: string
+          payload: string
+          sent_at?: string | null
+          vault: string
+        }
+        Update: {
+          fire_at?: string
+          key?: string
+          payload?: string
+          sent_at?: string | null
+          vault?: string
+        }
+        Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          created_at: string
+          endpoint: string
+          vault: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          endpoint: string
+          vault: string
+        }
+        Update: {
+          created_at?: string
+          endpoint?: string
+          vault?: string
+        }
+        Relationships: []
+      }
       vaults: {
         Row: {
           body: string
