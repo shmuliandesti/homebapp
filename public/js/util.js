@@ -28,6 +28,10 @@ export function fmtDate(s, opts = { weekday: 'long', month: 'long', day: 'numeri
   }
   return d.toLocaleDateString(undefined, opts);
 }
+// The owner's chosen short to-do date, independent of the device's display locale.
+export function fmtTodoDate(s) {
+  return s ? parse(s).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+}
 export function fmtTime(hhmm) {
   if (!hhmm) return '';
   let [h, m] = hhmm.split(':').map(Number);

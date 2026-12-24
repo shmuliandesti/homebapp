@@ -1,5 +1,5 @@
 import { Store, LocalAdapter, CloudAdapter, deriveVault, getSession, setSession, uid, emptyDoc, changePasscode, PasscodeChangedError, sameFamily, mergeDocs, BACKUP_KEY } from './store.js';
-import { $, $$, esc, iso, parse, today, addDays, addMonths, daysBetween, setJewishNames, dow, startOfWeek, startOfMonth, DOW, DOW_LONG, MONTHS, fmtDate, fmtTime, toMin, occurrences, occursOn, toast, money, monthlyOptions, recurLabel, nthOfMonth } from './util.js';
+import { $, $$, esc, iso, parse, today, addDays, addMonths, daysBetween, setJewishNames, dow, startOfWeek, startOfMonth, DOW, DOW_LONG, MONTHS, fmtDate, fmtTodoDate, fmtTime, toMin, occurrences, occursOn, toast, money, monthlyOptions, recurLabel, nthOfMonth } from './util.js';
 import { detectTime, stripTime } from './timeparse.js';
 import * as walmart from './walmart.js';
 import * as hebcal from './hebcal.js';
@@ -1191,7 +1191,7 @@ const CAL_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="t
 const todoDraft = (list) => (ui.todoDraft ||= {})[list || 'main'] ||= { who: '', due: '' };
 // The assignee button in the add-to-do pill shows the person's own avatar, so it reads as them at a glance.
 const whoAvatar = (id) => { const m = member(id); return m ? `<span class="person-initial who-mini" style="background:${m.color};color:var(--on-color)">${esc(initials(m.name))}</span>` : PERSON_ICON; };
-const dueLabel = (d) => (d === today() ? 'Today' : d === addDays(today(), 1) ? 'Tomorrow' : fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' }));
+const dueLabel = fmtTodoDate;
 function whoChip(id, act, attrs) { const m = member(id); return m ? `<button type="button" class="chip-sm who" data-act="${act}" ${attrs} style="--c:${m.color}"><span class="dot"></span>${esc(m.name)}</button>` : ''; }
 function todoForm(list) {
   const d = todoDraft(list); const key = list || 'main';
@@ -1228,7 +1228,7 @@ function holidayTodoCard(h, inHoliday = false) {
 function todoRow(i) {
   // Square check, title, who it is for, a due badge, and an arrow: the row opens the to-do (rename, date, delete).
   const t = today(); const late = i.due && i.due < t && !i.done; const m = i.who ? member(i.who) : null;
-  const due = i.due ? `<span class="due-badge ${late || (i.due === t && !i.done) ? 'now' : ''}">${esc(late ? `Overdue · ${dueLabel(i.due)}` : i.due === t ? 'Due today' : dueLabel(i.due))}</span>` : '';
+  const due = i.due ? `<span class="due-badge ${late || (i.due === t && !i.done) ? 'now' : ''}">${esc(late ? `Overdue · ${dueLabel(i.due)}` : dueLabel(i.due))}</span>` : '';
   return sw.swipeRow(i.id, i.title, `<div class="todo-row ${i.done ? 'done' : ''}"><input type="checkbox" class="tick sq" data-act="toggle-todo" data-id="${i.id}" ${i.done ? 'checked' : ''} aria-label="${esc(i.title)}"><button type="button" class="todo-main" data-act="todo-edit" data-id="${i.id}" aria-label="Edit ${esc(i.title)}"><span class="t"><span class="todo-title">${esc(i.title)}</span>${m ? `<span class="chips-row"><span class="todo-who" style="--c:${m.color}"><span class="dot"></span>${esc(m.name)}</span></span>` : ''}</span>${due}${icon('chevron', 16)}</button></div>`, 'li');
 }
 // Person picker: Anyone + everyone in the family.
@@ -1241,7 +1241,7 @@ function personPicker(current, onPick) {
 }
 function todoSheet(t) {
   const who = t.who ? member(t.who) : null;
-  const shortDate = t.due ? fmtDate(t.due, { month: 'short', day: 'numeric' }) : '';
+  const shortDate = dueLabel(t.due);
   sheet(`<h2>Edit to-do</h2>
     <label class="field">To-do <input type="text" name="title" value="${esc(t.title)}" required></label>
     <div class="grid two" style="gap:10px">
