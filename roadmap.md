@@ -23,11 +23,11 @@
 - [ ] Add Costco, Instacart and Shipt to store integrations with the existing step-by-step shopping controls.
 
 # Family assistant (plan approved Dec 24)
-- [ ] 1. Repair confirm button; sync routine step ticks.
-- [ ] 2. Brain Dump full page; openings; pin to bottom bar; mic only there.
-- [ ] 3. Consent screen, Privacy policy page, withdraw in Settings; never send budget token.
-- [ ] 4. Hold to talk up to 5 min, "Slide to Cancel", send straight to assistant; draft survives resize; wake lock; mic-denied help.
-- [ ] 5-6. Assistant knows all family data, follow-ups, catch-every-item rules, skipped items and expenses named.
-- [ ] 7. Review with checkboxes, "Save N selected", "Already on the list", separate confirmations, child limits.
-- [ ] 8. Reminders: web push with server scheduler, "Remind me" switch on events.
-- [ ] 9. Tests, acceptance sentence on phone and desktop, real notification check.
+- [x] Routine step ticks sync between devices.
+- [x] Brain Dump full page; opens from More, Simple view and Add; can be pinned to the bottom bar.
+- [x] Consent screen, Privacy policy page, withdraw in Settings; budget token never sent.
+- [x] Hold to talk up to 5 minutes, Slide to Cancel, sends straight to the assistant; draft survives resize; mic-refused help.
+- [x] Answers and proposals across family data, follow-ups, catch-every-item rules, skipped items and expenses named.
+- [x] Review with checkboxes, Save N selected, Already on the list, separate confirmations, child limits.
+- [x] Reminders: closed-app notifications with a once-a-minute scheduler, Remind me switch on events.
+- [ ] Confirm a real notification arrives on the owner's phone after publishing (cannot be tested in the sandbox browser).

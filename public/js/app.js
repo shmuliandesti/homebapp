@@ -3401,9 +3401,9 @@ const BD_ERR = {
   nomic: 'I couldn’t find a microphone on this device. You can type instead.',
 };
 const bdLoadTurns = () => { try { const v = JSON.parse(localStorage.getItem(BD_CHAT_KEY)); return Array.isArray(v) ? v.slice(-40) : []; } catch { return []; } };
-const BD = { turns: bdLoadTurns(), draft: (() => { try { return sessionStorage.getItem(BD_DRAFT_KEY) || ''; } catch { return ''; } })(), phase: 'idle', err: '', micHelp: false, review: null, rec: null, stream: null, chunks: [], t0: 0, hold: null, armed: false, locked: false, drop: false, wake: null, timer: 0, reqNo: 0, wantStop: false };
+const BD = { turns: bdLoadTurns(), draft: (() => { try { return localStorage.getItem(BD_DRAFT_KEY) || ''; } catch { return ''; } })(), phase: 'idle', err: '', micHelp: false, review: null, rec: null, stream: null, chunks: [], t0: 0, hold: null, armed: false, locked: false, drop: false, wake: null, timer: 0, reqNo: 0, wantStop: false };
 const bdSaveTurns = () => { try { localStorage.setItem(BD_CHAT_KEY, JSON.stringify(BD.turns.slice(-40))); } catch {} };
-const bdSetDraft = (v) => { BD.draft = v; try { sessionStorage.setItem(BD_DRAFT_KEY, v); } catch {} };
+const bdSetDraft = (v) => { BD.draft = v; try { localStorage.setItem(BD_DRAFT_KEY, v); } catch {} };
 const bdConsent = () => { try { return !!localStorage.getItem(BD_CONSENT_KEY); } catch { return false; } };
 const bdLists = () => clists.foodLists(store.list('lists'));
 const bdListName = (id) => listName((bdLists().find(([k]) => k === id) || ['', 'Grocery'])[1]);
@@ -3645,7 +3645,7 @@ document.addEventListener('input', (e) => { if (e.target.id === 'bd-text') { bdS
 document.addEventListener('submit', (e) => {
   if (!e.target.matches?.('[data-bd-form]')) return; e.preventDefault();
   const v = String(e.target.querySelector('#bd-text')?.value || '').trim(); if (!v || BD.phase !== 'idle') return;
-  bdSetDraft(''); bdAsk({ text: v.slice(0, 8000) });
+  const ta = e.target.querySelector('#bd-text'); ta.value = ''; ta.defaultValue = ''; bdSetDraft(''); bdAsk({ text: v.slice(0, 8000) });
 });
 document.addEventListener('change', (e) => {
   const i = e.target.dataset?.bdTick; if (i === undefined || !BD.review) return;
@@ -3662,7 +3662,7 @@ document.addEventListener('click', (e) => {
   else if (k === 'help-close') { BD.micHelp = false; bdPaint(); }
   else if (k === 'clear') { BD.turns = []; BD.review = null; BD.err = ''; bdSaveTurns(); bdPaint(); }
   else if (k === 'undo') { const x = BD.turns[Number(b.dataset.i)]; if (x && x.undo) { for (const [c, id] of x.undo) store.remove(c, id); x.undone = true; bdSaveTurns(); bdPaint(); } }
-  else if (k === 'withdraw') { if (!confirm('Withdraw your permission for Brain Dump? The conversation saved on this device is deleted, and nothing more is sent until you agree again.')) return; try { localStorage.removeItem(BD_CONSENT_KEY); localStorage.removeItem(BD_CHAT_KEY); } catch {} BD.turns = []; BD.review = null; bdSetDraft(''); toast('Permission withdrawn'); rerender(); }
+  else if (k === 'withdraw') { if (!confirm('Withdraw your permission for Brain Dump? The conversation saved on this device is deleted, and nothing more is sent until you agree again.')) return; try { localStorage.removeItem(BD_CONSENT_KEY); localStorage.removeItem(BD_CHAT_KEY); localStorage.removeItem(BD_DRAFT_KEY); } catch {} BD.turns = []; BD.review = null; bdSetDraft(''); toast('Permission withdrawn'); rerender(); }
 });
 // Leaving the page never keeps the microphone on.
 window.addEventListener('hashchange', () => { if (BD.phase === 'recording' && route() !== 'brain') bdRecStop(true); });
@@ -3684,7 +3684,7 @@ function pushSyncSoon() {
     const occ = occurrences(store.list('events'), addDays(today(), -1), addDays(today(), 35));
     const rows = asst.reminderRows(x15.dueReminders(occ, now - 20 * 60e3, now + 35 * 864e5), (r) => `${fmtDate(r.on, { weekday: 'short', month: 'short', day: 'numeric' })}${r.start ? ' at ' + clock(fmtTime(r.start)) : ''}`);
     push.syncReminders(session, rows);
-  }, 3000);
+  }, 1500);
 }
 // ---------------------------------------------------------------- actions
 const actions = {
