@@ -41,3 +41,5 @@ use the editor.
 
 - Browser package helpers for the original public modules are bundled from `public/js/household-vendor.entry.js` with Bun into `household-vendor.js`; rebuild that bundle when its dependencies change. Why: public scripts cannot resolve bare package imports.
 - Notification preferences use one synced `notificationPrefs` record per device; last-shown bookkeeping stays device-local. Why: notification checks must never overwrite family settings.
+
+- Person photos are resized JPEGs embedded in encrypted member records, not public storage URLs. Why: family pictures keep the same private sync boundary as family data.

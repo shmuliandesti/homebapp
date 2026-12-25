@@ -25,3 +25,7 @@ export async function preparePhoto(file) {
     return result;
   } finally { URL.revokeObjectURL(url); }
 }
+
+export const photosEnabled = (family) => family?.photoIcons === true;
+export const canManagePhotos = (viewer) => viewer?.role === 'parent';
+export const visiblePhoto = (member, family) => photosEnabled(family) ? safePhoto(member?.photo) : '';

@@ -32,7 +32,7 @@ const P = {
   chart: '<path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/>',
   bank: '<path d="M3 21h18M5 21V10M19 21V10M9.5 21V10M14.5 21V10M2 10l10-6 10 6Z"/>',
   receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
-  everyone: '<circle cx="12" cy="4" r="2"/><circle cx="4" cy="6" r="1.6"/><circle cx="20" cy="6" r="1.6"/><path d="M12 6v9M7 10l5-2 5 2M12 15l-3 6M12 15l3 6M4 8v7M1 11l3-2 3 2M4 15l-2 5M4 15l2 5M20 8v7M17 11l3-2 3 2M20 15l-2 5M20 15l2 5"/>',
+  everyone: '<g fill="currentColor" stroke="none"><circle cx="12" cy="5" r="3.4"/><circle cx="4" cy="6" r="2.5"/><circle cx="20" cy="6" r="2.5"/><path d="M0 18v-2a6 6 0 0 1 7-5.9A9 9 0 0 0 3.5 18.8 14 14 0 0 1 0 18ZM24 18v-2a6 6 0 0 0-7-5.9 9 9 0 0 1 3.5 8.7A14 14 0 0 0 24 18Z"/><path d="M5 20v-2.5a7 7 0 0 1 14 0V20a19 19 0 0 1-14 0Z"/></g>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',

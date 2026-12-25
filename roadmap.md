@@ -58,5 +58,8 @@
 
 # People photo icons
 - [x] Prepare small, safe photo icons for existing encrypted member records.
-- [ ] Add photo upload and parent switches after the owner chooses what the permission controls.
-- [ ] Verify photo upload, removal, display and the chosen permission behavior.
+- [x] Add parent-uploaded pictures and a family-wide photo icons switch.
+- [x] Verify photo upload, removal, display and the chosen permission behavior.
+
+# Everyone reference icon
+- [x] Match the supplied three-person silhouette using the app’s existing colors; checked on phone and desktop.

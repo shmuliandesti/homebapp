@@ -2820,3 +2820,11 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .list-select-circle.selected { background:var(--brand); border-color:var(--brand); }
 .list-row .list-select-circle.selected .lic { color:var(--on-brand, white); }
 @media (max-width:420px) { .template-open { gap:10px; padding-left:14px; } .template-row { padding-right:10px; } .template-row > .btn { padding-inline:10px; } }
+
+/* Uploaded person icons keep the existing circle dimensions. */
+.person-initial, .avatar, .who-face { overflow: hidden; }
+.person-photo { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.member-photo-edit { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 12px; }
+.member-photo-edit .avatar { width: 56px; height: 56px; }
+.member-photo-edit > p, .member-photo-edit > button { grid-column: 1 / -1; }
+.member-photo-edit input[type=file] { max-width: 100%; }

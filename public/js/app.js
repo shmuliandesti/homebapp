@@ -33,6 +33,7 @@ import * as bd from './braindump.js';
 import * as asst from './assistant.js';
 import * as push from './push.js';
 import * as access from './access.js';
+import * as photos from './person-photo.js';
 import * as sit from './sitter.js';
 import * as hearth from './hearth.js';
 import { normalizeNav, toggleNav, canTurnOff, NAV_MAX, NAV_REQUIRED, NAV_HINT } from './navrule.js';
@@ -608,7 +609,10 @@ const xSeg = (act, cur, items, label = '') => `<div class="x-seg" role="group" a
 const xBar = (pct, tone = '') => `<div class="x-bar ${tone}" role="presentation"><i style="width:${Math.max(0, Math.min(100, Math.round(pct || 0)))}%"></i></div>`;
 const clock = (s) => String(s).replace(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i, (_, h, m, ap) => `${h}:${m || '00'} ${ap.toUpperCase()}`);
 const tRow = (time, color, title, attrs = '', tag = 'button') => `<${tag}${tag === 'button' ? ' type="button"' : ''} class="t-row" ${attrs}><span class="t-time">${esc(clock(time))}</span><span class="t-dot" style="--c:${color}" aria-hidden="true"></span><span class="t-title">${title}</span>${tag === 'div' ? '' : icon('chevron', 18)}</${tag}>`;
-const personSymbol = (m) => m.id === 'family' || !m.id ? icon('everyone', 28) : esc(initials(m.name));
+const photoImage = (m) => { const src = photos.visiblePhoto(m, store?.doc?.family); return src ? `<img class="person-photo" src="${esc(src)}" width="192" height="192" alt="" decoding="async">` : ''; };
+const personSymbol = (m) => m.id === 'family' || !m.id ? icon('everyone', 28) : photoImage(m) || esc(initials(m.name));
+const avatarSymbol = (m) => m.id === 'family' ? icon('everyone', 28) : photoImage(m) || esc(m.emoji || initials(m.name));
+const photoViewer = () => { const v = bdViewer(); return member(session?.parentId)?.role === 'kid' ? { role: 'child' } : v; };
 const whoRow = (label, act, attr, list, on) => `<div class="home-people who-row" role="group" aria-label="${label}">${list.map((m) => `<button type="button" data-act="${act}" data-${attr}="${esc(m.id)}" aria-pressed="${on(m)}"><span class="person-initial" aria-hidden="true">${personSymbol(m)}</span><span>${esc(m.name)}</span></button>`).join('')}</div>`;
 const xCheck = (attrs, on, label) => `<button type="button" class="x-check" ${attrs} aria-pressed="${!!on}" aria-label="${esc(label)}">${icon('check', 14)}</button>`;
 const kindBadge = (k) => (k && kosher() ? xBadge(k, k) : '');
@@ -840,7 +844,7 @@ function viewHomeSimple(id) {
   const toMinS = (x) => { const m = /^(\d{1,2}):(\d{2})/.exec(x || ''); return m ? +m[1] * 60 + +m[2] : -1; };
   const evs = occurrences(store.list('events'), t, t).filter((e) => hearth.eventFor(e, id)).sort((a, b) => (a.allDay ? -1 : toMinS(a.start)) - (b.allDay ? -1 : toMinS(b.start)))
     .filter((e) => e.allDay || toMinS(e.end || e.start) >= nowMin);
-  const chip = (m) => `<button type="button" class="sv-who${id === m.id ? ' on' : ''}" data-act="simple-who" data-v="${esc(m.id)}" aria-pressed="${id === m.id}"><span class="avatar" style="background:${m.color}">${m.id === 'family' ? icon('everyone', 28) : esc(m.emoji || initials(m.name))}</span><span>${esc(m.name)}</span></button>`;
+  const chip = (m) => `<button type="button" class="sv-who${id === m.id ? ' on' : ''}" data-act="simple-who" data-v="${esc(m.id)}" aria-pressed="${id === m.id}"><span class="avatar" style="background:${m.color}">${avatarSymbol(m)}</span><span>${esc(m.name)}</span></button>`;
   const rows = []; for (const k of kid ? [who] : who ? [] : kids()) for (const c of choresFor(k.id, t)) rows.push({ c, k, done: !!choreDone(c.id, t) });
   const choreRow = ({ c, k, done }) => { const emo = choreview.choreEmoji(c);
     return `<button type="button" class="sv-chore${done ? ' done' : ''}" data-act="toggle-chore" data-from="home" data-id="${esc(c.id)}" data-day="${t}" aria-pressed="${done}"><span class="sv-box" aria-hidden="true">${done ? icon('check', 22) : ''}</span><span class="sv-ct">${emo ? esc(emo) + ' ' : ''}${esc(c.title)}</span>${kid ? '' : `<span class="sv-by">${esc(k.name)}</span>`}</button>`; };
@@ -918,7 +922,7 @@ function kidChoresMini(k, day) {
   const cs = choresFor(k.id, day); const done = cs.filter((c) => choreDone(c.id, day)).length;
   const pct = cs.length ? Math.round((done / cs.length) * 100) : 0;
   return `<div class="kid-mini" style="--kid:${k.color}">
-    <div class="km-head"><span class="avatar sm" style="background:${k.color}">${esc(k.emoji || initials(k.name))}</span>
+    <div class="km-head"><span class="avatar sm" style="background:${k.color}">${avatarSymbol(k)}</span>
       <div class="km-meta"><b>${esc(k.name)}</b><div class="km-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${cs.length}" aria-valuenow="${done}" aria-label="${esc(k.name)}: ${done} of ${cs.length} done"><span style="width:${pct}%"></span></div></div>
       <span class="km-count">${done}/${cs.length}</span><span class="stars sm">⭐ ${starsOf(k.id)}</span></div>
     ${cs.length ? `<div class="km-chips">${cs.map((c) => { const d = choreDone(c.id, day); return `<button class="chore-chip ${d ? 'done' : ''}" data-act="toggle-chore" data-id="${c.id}" data-day="${day}" aria-pressed="${!!d}"><span class="emo" aria-hidden="true">${esc(c.emoji || '⭐')}</span><span class="t">${esc(c.title)}</span>${streakHtml(c)}<span class="v">${d ? '✓' : '+' + (c.stars || 1)}</span></button>`; }).join('')}</div>` : '<p class="small muted" style="margin:6px 0 0">No chores today.</p>'}
@@ -939,7 +943,7 @@ function moneyMini(snap) {
 function kidChores(k, day, compact = false) {
   const cs = choresFor(k.id, day);
   return `<div class="card kid-card" style="--kid:${k.color};box-shadow:none;border:1px solid var(--line)">
-    <div class="row" style="margin-bottom:10px"><span class="avatar" style="background:${k.color}">${esc(k.emoji || initials(k.name))}</span><b style="flex:1;font-size:1.1rem">${esc(k.name)}</b><span class="stars">⭐ ${starsOf(k.id)}</span></div>
+    <div class="row" style="margin-bottom:10px"><span class="avatar" style="background:${k.color}">${avatarSymbol(k)}</span><b style="flex:1;font-size:1.1rem">${esc(k.name)}</b><span class="stars">⭐ ${starsOf(k.id)}</span></div>
     <div class="grid" style="gap:8px">${cs.map((c) => { const d = choreDone(c.id, day); return `<button class="chore-btn ${d ? 'done' : ''}" data-act="toggle-chore" data-id="${c.id}" data-day="${day}" aria-pressed="${!!d}"><span class="emo" aria-hidden="true">${esc(c.emoji || '⭐')}</span><span class="t">${esc(c.title)}</span><span class="v">${d ? '✓' : '+' + (c.stars || 1) + '★'}</span></button>`; }).join('') || `<p class="empty">No chores today${compact ? '' : ' — tap + to add one'}.</p>`}</div>
   </div>`;
 }
@@ -1060,7 +1064,7 @@ function viewChores() {
   const kidLinks = `<div class="kid-links">${(sel ? shown : ks).map((k) => `<button type="button" class="kid-mode-link" data-act="kid-mode" data-v="${esc(k.id)}">${sel ? 'Open Kid mode' : `Kid mode · ${esc(k.name)}`}</button>`).join('')}</div>`;
   if (isRw) {
     // Board 12: a star tile per child (tap one to see only theirs), then one card per reward.
-    const starTiles = `<div class="star-tiles" role="group" aria-label="Whose rewards">${ks.map((k) => `<button type="button" class="star-tile" data-act="chore-kid" data-v="${sel === k.id ? '' : esc(k.id)}" aria-pressed="${sel === k.id}"><span class="person-initial" aria-hidden="true">${esc(initials(k.name))}</span><b>${esc(k.name)}</b><span>${icon('star', 20)} ${starsOf(k.id)} star${starsOf(k.id) === 1 ? '' : 's'}</span></button>`).join('')}</div>`;
+    const starTiles = `<div class="star-tiles" role="group" aria-label="Whose rewards">${ks.map((k) => `<button type="button" class="star-tile" data-act="chore-kid" data-v="${sel === k.id ? '' : esc(k.id)}" aria-pressed="${sel === k.id}"><span class="person-initial" aria-hidden="true">${personSymbol(k)}</span><b>${esc(k.name)}</b><span>${icon('star', 20)} ${starsOf(k.id)} star${starsOf(k.id) === 1 ? '' : 's'}</span></button>`).join('')}</div>`;
     return `<div class="x-wrap pg-rewards">${starTiles}${rewardsCard(shown, rewards)}<a class="section-link" href="#/chores" data-act="task-section" data-v="tasks">${icon('broom', 20)} Chores and routines ${icon('chevron', 18)}</a></div>`;
   }
   const routines = ui.taskSection === 'routines';
@@ -1311,7 +1315,7 @@ const PERSON_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden
 const CAL_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" class="svg-ic"><path d="M7 2.5v3M17 2.5v3" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><rect x="3" y="4.5" width="18" height="16.5" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 9.5h18" stroke="currentColor" stroke-width="2"/><rect x="7" y="13" width="3.4" height="3.4" rx=".8"/></svg>';
 const todoDraft = (list) => (ui.todoDraft ||= {})[list || 'main'] ||= { who: '', due: '' };
 // The assignee button in the add-to-do pill shows the person's own avatar, so it reads as them at a glance.
-const whoAvatar = (id) => { const m = member(id); return m ? `<span class="person-initial who-mini" style="background:${m.color};color:var(--on-color)">${esc(initials(m.name))}</span>` : PERSON_ICON; };
+const whoAvatar = (id) => { const m = member(id); return m ? `<span class="person-initial who-mini" style="background:${m.color};color:var(--on-color)">${personSymbol(m)}</span>` : PERSON_ICON; };
 const dueLabel = fmtTodoDate;
 function whoChip(id, act, attrs) { const m = member(id); return m ? `<button type="button" class="chip-sm who" data-act="${act}" ${attrs} style="--c:${m.color}"><span class="dot"></span>${esc(m.name)}</button>` : ''; }
 function todoForm(list) {
@@ -2375,7 +2379,7 @@ function viewSettings() {
     + `<label class="set-row"><span class="set-ic">${icon('pin', 22)}</span><span class="set-t"><b>Zip code</b><small>For Fun${kosher() ? ' and Shabbos times' : ''}</small></span><input type="text" name="zip" inputmode="numeric" value="${esc(f.zip || '44118')}" aria-label="Zip code" class="short"></label>`
     + setAction('Save', 'type="submit"'), { id: 'set-family', card: 'form', cardAttrs: 'data-form="family"' });
   const people = setGroup('People',
-    members().map((m) => setRow({ tag: 'button', attrs: `type="button" data-act="edit-member" data-id="${m.id}"`, lead: `<span class="avatar" style="background:${m.color}">${esc(m.emoji || initials(m.name))}</span>`, cls: 'has-avatar', label: esc(m.name), help: (m.role === 'kid' ? 'Child' : 'Parent') + (fun.ageYears(m) != null ? ' · ' + esc(fun.ageLabel(fun.ageYears(m))) + (m.birthdate ? ' · birthday ' + esc(fmtDate(m.birthdate, { month: 'short', day: 'numeric' })) : '') : ''), end: CHEV() })).join('')
+    `<label class="set-row"><span class="set-ic">${icon('users', 22)}</span><span class="set-t"><b>Photo icons</b><small>Parents upload pictures. Off shows initials or emojis without deleting pictures.</small></span><span class="set-end"><input type="checkbox" class="switch" data-act="photo-icons" aria-label="Photo icons for the whole family" ${photos.photosEnabled(f) ? 'checked' : ''} ${photos.canManagePhotos(photoViewer()) ? '' : 'disabled'}></span></label>` + members().map((m) => setRow({ tag: 'button', attrs: `type="button" data-act="edit-member" data-id="${m.id}"`, lead: `<span class="avatar" aria-hidden="true" style="background:${m.color}">${avatarSymbol(m)}</span>`, cls: 'has-avatar', label: esc(m.name), help: (m.role === 'kid' ? 'Child' : 'Parent') + (fun.ageYears(m) != null ? ' · ' + esc(fun.ageLabel(fun.ageYears(m))) + (m.birthdate ? ' · birthday ' + esc(fmtDate(m.birthdate, { month: 'short', day: 'numeric' })) : '') : ''), end: CHEV() })).join('')
     + setRow({ tag: 'button', attrs: 'type="button" data-act="new-member"', ic: 'plus', label: 'Add a person', cls: 'set-add' }), { id: 'set-people' });
   const datesG = setGroup('Birthdays & dates',
     dates.map((d) => setRow({ tag: 'button', attrs: `type="button" data-act="edit-date" data-id="${d.id}"`, ic: 'gift', label: esc(d.label), help: esc(fmtDate(d.date, { month: 'long', day: 'numeric', year: 'numeric' })) + (d.heb && kosher() ? ' · Hebrew date' : ''), end: CHEV() })).join('')
@@ -2773,7 +2777,7 @@ function planSheet(start) {
 // Calendar people filter: one stacked-faces button; its popover lists Everyone + each person.
 function whoButton() {
   const ms = members(); const open = !!ui.calWhoOpen; const any = ui.calWho.size > 0;
-  const faces = ms.map((m) => `<span class="who-face ${any && !ui.calWho.has(m.id) ? 'off' : ''}" style="background:${m.color}" aria-hidden="true">${esc(initialOf(m.name))}</span>`).join('');
+  const faces = ms.map((m) => `<span class="who-face ${any && !ui.calWho.has(m.id) ? 'off' : ''}" style="background:${m.color}" aria-hidden="true">${photoImage(m) || esc(initialOf(m.name))}</span>`).join('');
   const label = whoLabel(ui.calWho, ms);
   const row = (m) => { const on = m.id === 'family' ? !any : ui.calWho.has(m.id); return `<button class="who-opt ${on ? 'sel' : ''}" role="menuitemcheckbox" aria-checked="${on}" data-act="toggle-member" data-id="${m.id}"><span aria-hidden="true">${m.id === 'family' ? icon('everyone', 22) : `<span class="dot" style="background:${m.color}"></span>`}</span><span class="who-name">${esc(m.name)}</span><span class="who-check" aria-hidden="true">${on ? '✓' : ''}</span></button>`; };
   return `<div class="who-wrap">
@@ -2998,9 +3002,12 @@ function redeemSheet(r, k) {
 }
 function memberSheet(m) {
   const isNew = !m;
+  const mayPhoto = photos.canManagePhotos(photoViewer());
+  let photo = photos.safePhoto(m?.photo), photoBusy = false;
   m = m || { name: '', role: 'kid', color: COLORS[members().length % COLORS.length], emoji: '' };
   const d = sheet(`<h2>${isNew ? 'Add a person' : 'Edit ' + esc(m.name)}</h2>
     <label class="field">Name <input type="text" name="name" value="${esc(m.name)}" required></label>
+    ${mayPhoto && photos.photosEnabled(store.doc.family) ? `<div class="member-photo-edit"><span class="avatar" data-photo-preview style="background:${m.color}">${avatarSymbol(m)}</span><label class="field">Upload picture<input type="file" data-person-photo accept="image/jpeg,image/png,image/webp" aria-label="Upload person picture"></label><button type="button" class="btn small" data-photo-remove ${photo ? '' : 'hidden'}>Remove picture</button><p class="small muted">JPG, PNG or WebP, up to 8 MB. Centered and cropped to a circle. Saved with your family data.</p><p class="small" data-photo-status role="status"></p></div>` : `<p class="small muted">${mayPhoto ? 'Turn on Photo icons in People settings to upload a picture.' : 'Parents manage photo icons.'}</p>`}
     <div class="grid two"><label class="field">Role <select name="role"><option value="parent" ${m.role === 'parent' ? 'selected' : ''}>Parent</option><option value="kid" ${m.role === 'kid' ? 'selected' : ''}>Child</option></select></label>
     <label class="field">Emoji (optional) <input type="text" name="emoji" value="${esc(m.emoji || '')}" maxlength="4"></label></div>
     <div class="grid two"><label class="field">Birthday (optional) <input type="date" name="birthdate" value="${esc(m.birthdate || '')}" max="${today()}"></label>
@@ -3019,9 +3026,24 @@ function memberSheet(m) {
     <div class="field"><span>Color</span><div class="swatches">${COLORS.map((c) => `<button type="button" data-color="${c}" style="background:${c}" aria-label="Color ${c}" aria-pressed="${c === m.color}"></button>`).join('')}</div><input type="hidden" name="color" value="${m.color}"></div>
     <div class="sheet-actions">${!isNew ? '<button class="btn danger" value="delete" formnovalidate>Remove</button>' : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
     (f, action) => {
+      if (photoBusy) { toast('Wait for the picture to finish.'); return false; }
       if (action === 'delete') { if (members().filter((x) => x.role === 'parent').length <= 1 && m.role === 'parent') { toast('Keep at least one parent'); return false; } store.remove('members', m.id); return; }
-      store.upsert('members', { ...(isNew ? {} : m), name: String(f.get('name')).trim(), role: String(f.get('role')), emoji: String(f.get('emoji') || ''), age: String(f.get('age') || ''), birthdate: /^\d{4}-\d{2}-\d{2}$/.test(String(f.get('birthdate') || '')) ? String(f.get('birthdate')) : '', hebBday: kosher() ? !!f.get('hebBday') : !!m.hebBday, color: String(f.get('color')) });
+      store.upsert('members', { ...(isNew ? {} : m), ...(photos.canManagePhotos(photoViewer()) && photos.photosEnabled(store.doc.family) ? { photo } : {}), name: String(f.get('name')).trim(), role: String(f.get('role')), emoji: String(f.get('emoji') || ''), age: String(f.get('age') || ''), birthdate: /^\d{4}-\d{2}-\d{2}$/.test(String(f.get('birthdate') || '')) ? String(f.get('birthdate')) : '', hebBday: kosher() ? !!f.get('hebBday') : !!m.hebBday, color: String(f.get('color')) });
     });
+  const paintPhoto = () => {
+    const preview = d.querySelector('[data-photo-preview]');
+    if (preview) preview.innerHTML = photo ? `<img class="person-photo" src="${esc(photo)}" width="192" height="192" alt="" decoding="async">` : esc(m.emoji || initials(m.name));
+    const remove = d.querySelector('[data-photo-remove]'); if (remove) remove.hidden = !photo;
+  };
+  d.querySelector('[data-photo-remove]')?.addEventListener('click', () => { if (!photos.canManagePhotos(photoViewer())) return; photo = ''; paintPhoto(); });
+  d.querySelector('[data-person-photo]')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0]; if (!file || !photos.canManagePhotos(photoViewer()) || !photos.photosEnabled(store.doc.family)) return;
+    const status = d.querySelector('[data-photo-status]'); photoBusy = true; status.textContent = 'Preparing picture…';
+    const save = d.querySelector('button[value="save"]'); save.disabled = true;
+    try { photo = await photos.preparePhoto(file); paintPhoto(); status.textContent = 'Picture ready. Tap Save to keep it.'; }
+    catch (error) { status.textContent = error.message || 'This picture could not be opened.'; }
+    finally { photoBusy = false; save.disabled = false; e.target.value = ''; }
+  });
   d.querySelector('.swatches').addEventListener('click', (e) => {
     const b = e.target.closest('[data-color]'); if (!b) return;
     d.querySelectorAll('[data-color]').forEach((x) => x.setAttribute('aria-pressed', x === b));
@@ -4262,6 +4284,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('change', async (e) => {
   if (!store) return;
   const el = e.target; const a = el.dataset?.act;
+  if (a === 'photo-icons') { if (!photos.canManagePhotos(photoViewer())) { el.checked = photos.photosEnabled(store.doc.family); toast('Parents manage photo icons.'); return; } store.setFamily({ photoIcons: el.checked }); toast(el.checked ? 'Photo icons on' : 'Photo icons off'); rerender(); }
   if (a === 'todo-due') { const key = el.dataset.list || 'main'; todoDraft(key === 'main' ? '' : key).due = el.value; rerender(); }
   if (a === 'morning-toggle') { setMorningPrefs({ on: el.checked, last: el.checked && x15.morningDue(new Date(), morningPrefs().time || '07:30', '') ? today() : morningPrefs().last }); toast(el.checked ? 'Morning summary on' : 'Morning summary off'); if (el.checked) enablePush(true); }
   if (el.id === 'morning-time') { setMorningPrefs({ time: el.value }); toast('Saved'); }
