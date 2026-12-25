@@ -1113,7 +1113,7 @@ function viewGrocery(list = 'grocery') {
   if (!own) return `<div class="g-list lst gro-page">
     <form class="g-add add-pill" data-form="grocery" data-list="grocery"><label class="sr" for="g-new">Add grocery item</label><span class="add-plus" aria-hidden="true">${icon('plus', 20)}</span><input id="g-new" class="list-add-in" type="text" placeholder="Add an item" autocomplete="off" enterkeyhint="done"><button class="add-go" type="submit" aria-label="Add">${icon('plus', 20)}</button></form>
     <div class="sec-head"><h2>${usuals.length ? 'Usuals' : ''}</h2>${optBtn}</div>${usualChips}
-    <div class="g-open">${openHtml}</div>${open.length ? SWIPE_HINT : ''}${doneHtml}
+    <div class="g-open">${openHtml}</div>${doneHtml}
     <button type="button" class="shop-info" data-act="new-store-list">${icon('cart', 28)}<span><b>Shopping at a store?</b><small>Make a list with a store. It uses the ZIP code in Settings and opens each item in a separate shopping tab.</small></span></button>
   </div>`;
   const sv = integration ? storeShoppingState(list, integration).view : { show: false };
@@ -1121,7 +1121,7 @@ function viewGrocery(list = 'grocery') {
     ${shopProgress(sv)}
     <form class="shop-add" data-form="grocery" data-list="${esc(list)}"><label class="sr" for="${esc(inId)}">Add ${esc(clists.listName(list, store.list('lists')))} item</label><input id="${esc(inId)}" class="list-add-in" type="text" placeholder="Add an item" autocomplete="off" enterkeyhint="done"><button class="btn shop-add-btn" type="submit">Add</button></form>
     <div class="sec-head"><span></span>${optBtn}</div>${usualChips}
-    <div class="shop-card g-open">${openHtml}</div>${open.length ? SWIPE_HINT : ''}${doneHtml}
+    <div class="shop-card g-open">${openHtml}</div>${doneHtml}
     <div class="custom-store-card"><span class="custom-store-caption">Store for this list</span><button type="button" class="custom-store-choice" data-act="list-more" data-id="${esc(list)}" aria-label="Change store integration">${integration ? `<span class="store-logo store-logo-${esc(integration.id)}" aria-hidden="true">${shopstores.storeIcon(integration.id)}</span><span>${esc(integration.name)}</span>` : `${icon('basket', 26)}<span>Choose a store</span>`}${icon('chevron', 18)}</button></div>
     ${integration ? shopActions(sv, { name: integration.name, start: 'store-next', next: 'store-next', restart: 'store-restart', stop: 'store-stop', attrs: `data-list="${esc(list)}"`, tone: 'terra', startHelp: integration.manualSearch ? 'Opens Shipt in a separate tab. Search for the current item there.' : 'Opens each item in a separate tab.' }) : ''}
   </div>`;
@@ -1163,7 +1163,6 @@ function groceryItemSheet(g) {
 }
 // ---- 🪄 Organize (js/organize.js). One tap sends the open items' names to the assistant, saves the category it
 // returns on each item (`group`, synced like any field) and shows Undo. Dates, people and done never change.
-const SWIPE_HINT = '<p class="swipe-hint">Swipe to Delete</p>';
 const ORG_ERR = {
   sync: 'Organize works once family sync is on. Turn it on in Settings, then try again.',
   credits: 'Organize is out of AI credits right now. Nothing was changed.',
@@ -1304,7 +1303,7 @@ function viewTodos() {
   const holBody = (items) => (!items.length ? '<ul class="todo-list"><p class="empty">No to-dos for this holiday yet.</p></ul>' : org.isOrganized(items) ? org.sections(items).map(([g, l]) => `<h3 class="todo-group">${esc(g)}</h3><ul class="todo-list">${l.map(todoRow).join('')}</ul>`).join('') : `<ul class="todo-list">${items.map(todoRow).join('')}</ul>`);
   return `<div class="lst todo-page">${todoForm('')}
     <div class="sec-head"><span></span>${organizeBtn('todos:')}</div>
-    ${mainHtml}${main.length ? SWIPE_HINT : '<p class="empty">Nothing to do — enjoy it.</p>'}
+    ${mainHtml}${main.length ? '' : '<p class="empty">Nothing to do — enjoy it.</p>'}
     ${hols.length ? '<hr class="lst-rule">' : ''}${hols.map((h) => `<section class="todo-sec hol-todos" data-hol="${h.id}"><div class="sec-head"><h2>${esc(h.name)} <small>${esc(holidayWhen(h))}</small></h2>${organizeBtn(`todos:${hol.holListId(h.id)}`)}</div>${todoForm(hol.holListId(h.id))}${holBody(sortTodos(all.filter((x) => !x.done && x.listId === hol.holListId(h.id))))}</section>`).join('')}
     ${done.length ? `<div class="g-done"><button type="button" class="g-done-toggle" data-act="todo-done" aria-expanded="${doneOpen}"><span>Done (${done.length})</span><span class="g-chev ${doneOpen ? 'up' : ''}" aria-hidden="true">${icon('chevron', 18)}</span></button>${doneOpen ? `<ul class="todo-list g-done-list">${done.map(todoRow).join('')}</ul>` : ''}</div>` : ''}
   </div>`;
