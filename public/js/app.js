@@ -522,7 +522,10 @@ function pageIntro(r, titles, sub) {
   if (r === 'lists' && !ui.listOpen) more = `<span class="intro-list-actions"><button type="button" class="icon-btn" data-act="export-mode" aria-label="${ui.exportMode ? 'Done selecting' : 'Share/Export lists'}" title="${ui.exportMode ? 'Done selecting' : 'Share/Export lists'}" aria-pressed="${!!ui.exportMode}">${icon(ui.exportMode ? 'x' : 'share',22)}</button></span>`;
   if (r === 'meals' && ui.mealTab === 'leftovers') { title = 'Leftovers'; tag = 'Good food goes further.'; }
   if (r === 'chores') tag = ({ routines: 'Good habits, brighter days.', rewards: 'Positive choices, real progress.' })[ui.taskSection] || tag;
-  return `<div class="page-intro${more ? ' has-more' : ''}"><h1>${esc(title)}</h1><p>${esc(tag)}</p>${more}${meta ? `<small>${esc(meta)}</small>` : ''}</div>`;
+  const listHub = r === 'lists' && !ui.listOpen;
+  const selected = listHub && ui.exportMode ? ui.listMulti?.size || 0 : 0;
+  const shareBox = selected ? `<div class="list-share-popover"><span role="status" aria-label="${selected} list${selected === 1 ? '' : 's'} selected">${selected}</span><button type="button" class="icon-btn" data-act="lists-pdf" aria-label="Share/Export selected lists" title="Share/Export selected lists">${icon('share',20)}</button></div>` : '';
+  return `<div class="page-intro${more ? ' has-more' : ''}${listHub ? ' has-list-sharing' : ''}"><h1>${esc(title)}</h1><p>${esc(tag)}</p>${more}${shareBox}${meta ? `<small>${esc(meta)}</small>` : ''}</div>`;
 }
 function rerender() {
   if (!store || ui.locked) return;
@@ -987,9 +990,7 @@ function viewLists() {
     const create = ui.newList ? `<form class="new-list-card" data-form="new-list"><h2>Create a new list</h2>
       <label class="nl-name" for="nl-name">Name</label><input type="text" id="nl-name" name="name" maxlength="${clists.NAME_MAX}" placeholder="e.g. Weekend supplies" autocomplete="off" enterkeyhint="done" required>
       ${storePicker(ui.newListStore || '')}<button class="btn primary page-action" type="submit">Save list</button></form>` : '';
-    const sel = ui.listMulti || new Set();
-    const multiBar = sel.size ? `<div class="pdf-bar" style="background:var(--brand);color:white;padding:12px 16px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><span>${sel.size} list${sel.size===1?'':'s'} selected</span><button type="button" class="btn" data-act="lists-pdf" style="background:white;color:var(--brand)">Share/Export</button></div>` : '';
-    return `<div class="x-wrap lists-hub" role="group" aria-label="Lists">${multiBar}${ordered.map(rowOf).join('')}<button type="button" class="btn primary page-action" data-act="new-list" aria-expanded="${!!ui.newList}">${icon('plus', 20)} New list</button>${create}${templatesCard()}</div>`;
+    return `<div class="x-wrap lists-hub" role="group" aria-label="Lists">${ordered.map(rowOf).join('')}<button type="button" class="btn primary page-action" data-act="new-list" aria-expanded="${!!ui.newList}">${icon('plus', 20)} New list</button>${create}${templatesCard()}</div>`;
   }
   return `<div class="x-wrap list-detail">${custom ? viewGrocery(custom.id) : tab === 'grocery' ? viewGrocery() : viewTodos()}</div>`;
 }

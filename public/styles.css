@@ -2807,6 +2807,14 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .page-lists .page-intro.has-more { padding-right:100px; }
 .intro-list-actions { position:absolute; right:0; top:4px; display:flex; align-items:center; gap:4px; }
 .intro-list-actions .intro-more { position:static; flex:none; }
+.intro-list-actions .icon-btn { background:transparent; border:0; box-shadow:none; }
+.page-lists .page-intro.has-list-sharing { padding-right:0; position:relative; }
+.page-intro.has-list-sharing h1 { padding-right:48px; }
+.page-intro.has-list-sharing p { padding-right:88px; min-height:44px; }
+.list-share-popover { position:absolute; right:0; top:44px; display:flex; align-items:center; gap:4px; padding:0 4px 0 10px; height:40px; border-radius:10px; background:var(--brand); color:var(--on-color, white); }
+.list-share-popover > span { min-width:14px; text-align:center; font-size:.85rem; font-weight:700; }
+.list-share-popover .icon-btn { width:40px; height:40px; border:0; background:transparent; color:inherit; box-shadow:none; }
+.list-share-popover .lic { color:inherit; }
 .list-select-circle { width:30px; height:30px; border:2px solid var(--muted); border-radius:50%; display:grid; place-items:center; }
 .list-select-circle.selected { background:var(--brand); border-color:var(--brand); }
 .list-row .list-select-circle.selected .lic { color:var(--on-brand, white); }
