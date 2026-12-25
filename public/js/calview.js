@@ -1,3 +1,5 @@
+import { eventShown } from './whofilter.js';
+
 // Calendar Week (tight day rows) and Month (wrapped titles) helpers — plain data, no DOM,
 // so a future native app can reuse the same rules (Esti picked Week A + Month A, 2026-11-08 11:50 AM).
 
@@ -56,4 +58,13 @@ export function softHyphenate(text) {
     let out = '', last = 0; for (const p of pts) { out += word.slice(last, p) + SHY; last = p; }
     return out + word.slice(last);
   });
+}
+
+// Only explicitly dated records belong in the month; meal ideas and undated tasks stay off it.
+export function monthEntries(day, events, meals, tasks, types, who = new Set()) {
+  return [
+    ...(types.has('events') ? weekOrder(events.filter(e => e.on === day && eventShown(e, who))).map(e => ({ ...e, type: 'event' })) : []),
+    ...(types.has('meals') ? meals.filter(m => m.date === day).map(m => ({ ...m, type: 'meal' })) : []),
+    ...(types.has('tasks') ? tasks.filter(t => t.due === day && !t.deleted && eventShown({ who: t.who ? [t.who] : [] }, who)).map(t => ({ ...t, type: 'task' })) : []),
+  ];
 }

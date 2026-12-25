@@ -42,8 +42,10 @@ const app = document.getElementById('app');
 let store = null;
 let session = getSession();
 const ui = {
-  calView: 'month',   // Clean UI: the compact month grid opens first (Esti's Option 2)
+  calView: 'month',
   calDate: today(),
+  calTypes: new Set(['events', 'meals', 'tasks']),
+  calFiltersOpen: false,
   calWho: new Set(),    // empty = Everyone
   recipeCat: '',
   listTab: localStorage.getItem('homebase.listTab') || 'grocery',
@@ -1399,9 +1401,6 @@ function calRange() {
   const s = startOfWeek(startOfMonth(d));
   return [s, addDays(s, 41)];
 }
-// Calendar, Option 2 "Compact Grid + Split" (Esti, Dec 19): Month | Week | Agenda, multi-select people pills
-// (Everyone ↔ people; family events always show; all picked collapses to Everyone), a compact 7-column grid with
-// dots, two Bento tiles for the selected day and the next one, then that day's events.
 function calPeoplePills() {
   const any = ui.calWho.size > 0;
   return whoRow('Show events for', 'cal-who', 'id', [FAMILY, ...members()], (m) => (m.id === 'family' ? !any : ui.calWho.has(m.id)));
@@ -1418,6 +1417,27 @@ function calDayCard(day, occ, jl, title) {
   return xCard(title, (rows.join('') || '<p class="x-empty">Free. Nothing planned.</p>') + `<button type="button" class="x-link x-more" data-act="new-event" data-day="${day}">+ Add to ${esc(fmtDate(day, { weekday: 'long' }))}</button>`,
     { cls: 'day-card' });
 }
+function calendarEntries(day, occ) {
+  const meals = plannedOn(day).map(({ slot, label, p }) => ({ ...p, slot, title: `${label}: ${planName(p)}` }));
+  return cv.monthEntries(day, occ, meals, store.list('todos'), ui.calTypes, ui.calWho);
+}
+function calendarEntryHtml(e) {
+  const event = e.type === 'event'; const meal = e.type === 'meal';
+  const attrs = event ? `data-act="edit-event" data-id="${esc(e.id)}" data-on="${esc(e.on)}"` : meal ? `data-act="pick-meal" data-day="${esc(e.date)}" data-slot="${esc(e.slot)}"` : `data-act="todo-edit" data-id="${esc(e.id)}"`;
+  const time = event && !e.allDay && e.start ? fmtTime(e.start) + ' ' : '';
+  const color = event ? evColor(e) : meal ? 'var(--brand)' : (member(e.who)?.color || 'var(--terra)');
+  return `<button type="button" class="cal-entry cal-${e.type} ${e.done ? 'done' : ''}" ${attrs} style="--entry-color:${color}" aria-label="${event ? 'Event' : meal ? 'Meal' : 'Task'}: ${esc(time + e.title)}" title="${esc(time + e.title)}">${icon(event ? 'calendar' : meal ? 'utensils' : 'check-circle', 13)}<span>${esc(time + e.title)}</span></button>`;
+}
+function calendarDaySheet(day) {
+  const occ = occurrences(visibleEvents(), day, day);
+  const js = ui.calTypes.has('events') ? jewishOn(jewishRange(day, day), day) : [];
+  const dialog = sheet(`<h2>${esc(fmtDate(day))}</h2><div class="cal-day-detail">${js.map(jRow).join('')}${calendarEntries(day, occ).map(calendarEntryHtml).join('') || '<p class="x-empty">Nothing planned.</p>'}</div><div class="sheet-actions"><button class="btn ghost" value="cancel" formnovalidate>Close</button><button type="button" class="btn primary" data-act="new-event" data-day="${day}">Add event</button></div>`, () => {});
+  dialog.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]');
+    if (!el || !actions[el.dataset.act]) return;
+    e.preventDefault(); dialog.close(); actions[el.dataset.act](el);
+  });
+}
 function viewCalendarBento() {
   if (!['day', 'week', 'month', 'agenda'].includes(ui.calView)) ui.calView = 'month';
   const sel = ui.calDate; const d = parse(sel); const t = today();
@@ -1429,28 +1449,19 @@ function viewCalendarBento() {
   const title = ui.calView === 'month' ? `${MONTHS[d.getMonth()]} ${d.getFullYear()}` : ui.calView === 'week' ? `${fmtDate(from, { month: 'short', day: 'numeric' })} – ${fmtDate(to, { month: 'short', day: 'numeric' })}` : ui.calView === 'agenda' ? `${fmtDate(from, { month: 'short', day: 'numeric' })} – ${fmtDate(to, { month: 'short', day: 'numeric' })}` : fmtDate(sel);
   const nav = `<div class="x-cal-nav"><button class="icon-btn" data-act="cal-move" data-v="-1" aria-label="Previous">‹</button><span class="title">${esc(title)}</span><button class="btn small" data-act="cal-today">Today</button><button class="icon-btn" data-act="cal-move" data-v="1" aria-label="Next">›</button></div>`;
   const seg = xSeg('cal-view', ui.calView === 'day' ? 'agenda' : ui.calView, [['month', 'Month'], ['week', 'Week'], ['agenda', 'Agenda']], 'Calendar view');
-  let body = ''; let after = '';
+  let body = '';
   if (ui.calView === 'month') {
     const month = d.getMonth();
     const weeks = [...Array(6)].map((_, w) => addDays(from, w * 7)).filter((ws, w) => w < 5 || parse(ws).getMonth() === month);
-    const holy = (day) => jewishOn(jl, day).some((j) => j.category === 'holiday' && j.yomtov);
-    const cells = weeks.flatMap((ws) => [...Array(7)].map((_, i) => addDays(ws, i))).map((day) => {
-      const evs = occ.filter((o) => o.on === day); const dots = evs.slice(0, 3).map((o) => {
-  const cols = evColors(o);
-  if (cols.length > 1) return `<i style="background:linear-gradient(90deg,${cols.map((c,i)=>c+' '+(i*100/cols.length)+'%').join(',')})"></i>`;
-  return `<i style="--c:${cols[0] || 'var(--brand)'}"></i>`;
-}).join('');
-      const jd = jewishOn(jl, day).some((j) => j.category === 'holiday');
-      const cls = [parse(day).getMonth() !== month ? 'other' : '', day === t ? 'today' : '', day === sel ? 'sel' : '', kosher() && (dow(day) === 6 || holy(day)) ? 'shab' : ''].join(' ');
-      return `<button type="button" class="x-day ${cls}" data-act="cal-pick" data-day="${day}" aria-pressed="${day === sel}" aria-label="${esc(fmtDate(day))}: ${evs.length} event${evs.length === 1 ? '' : 's'}${jd ? ', Jewish holiday' : ''}"><span>${parse(day).getDate()}</span><span class="x-dots">${dots}${jd && !dots ? '<i style="--c:var(--shabbos)"></i>' : ''}</span></button>`;
+    const cells = weeks.flatMap(ws => [...Array(7)].map((_, i) => addDays(ws, i))).map(day => {
+      const entries = calendarEntries(day, occ);
+      const js = ui.calTypes.has('events') ? jewishOn(jl, day).filter(j => j.category !== 'havdalah' && j.category !== 'parashat') : [];
+      const holy = jewishOn(jl, day).some(j => j.category === 'holiday' && j.yomtov);
+      const cls = [parse(day).getMonth() !== month ? 'other' : '', day === t ? 'today' : '', kosher() && (dow(day) === 6 || holy) ? 'shab' : ''].join(' ');
+      return `<section class="cal-month-day ${cls}" role="gridcell" aria-label="${esc(fmtDate(day))}" data-testid="calendar-day-${day}"><button type="button" class="cal-date" data-act="cal-day-open" data-day="${day}" aria-label="Open ${esc(fmtDate(day))}">${parse(day).getDate()}</button><div class="cal-day-content">${js.map(j => `<div class="cal-entry cal-holiday">${icon('star-david', 12)}<span>${esc(jLabel(j, false))}${j.time ? ' ' + esc(j.time) : ''}</span></div>`).join('')}${entries.map(calendarEntryHtml).join('')}</div></section>`;
     }).join('');
-    const grid = `<section class="x-card cal-month-card">${nav}<div class="x-grid" role="grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<div class="dh" aria-hidden="true">${x}</div>`).join('')}${cells}</div></section>`;
-    const monthStart = iso(new Date(d.getFullYear(), d.getMonth(), 1));
-    const monthEnd = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0));
-    const upcoming = occ.filter((o) => o.on >= monthStart && o.on <= monthEnd);
-    const upList = upcoming.length ? `<section class="x-card cal-upcoming"><header class="x-head"><h2>Upcoming this month</h2>${xBadge(`${upcoming.length} event${upcoming.length === 1 ? '' : 's'}`)}</header><div class="x-body">${upcoming.map((o) => sw.swipeRow(o.id, o.title, tRow(o.allDay ? 'All day' : fmtTime(o.start), evColor(o), `<b>${esc(o.title || 'Event')}</b> <span class="x-muted">${esc(fmtDate(o.on, { weekday: 'short', month: 'short', day: 'numeric' }))}</span>`, `data-act="edit-event" data-id="${esc(o.id)}" data-on="${esc(o.on)}" title="${esc(whoNames(o))}"`), 'div', 'cal-swipe')).join('')}</div></section>` : '';
-    body = grid + calDayCard(sel, occ, jl, fmtDate(sel, { weekday: 'long', month: 'long', day: 'numeric' })) + upList;
-    after = '';
+    const filters = `<div class="cal-filter-wrap"><button type="button" class="btn small cal-filter-button" data-act="cal-filter-open" aria-expanded="${ui.calFiltersOpen}" aria-label="Calendar filters">${icon('filter', 18)} Filters</button>${ui.calFiltersOpen ? `<div class="cal-filter-options" role="group" aria-label="Show on calendar">${[['events','calendar','Events'],['meals','utensils','Meals'],['tasks','check-circle','Dated tasks']].map(([k, ic, label]) => `<button type="button" role="checkbox" aria-checked="${ui.calTypes.has(k)}" data-act="cal-type" data-v="${k}">${icon(ic, 18)} ${label}<span aria-hidden="true">${ui.calTypes.has(k) ? '✓' : '○'}</span></button>`).join('')}</div>` : ''}</div>`;
+    body = `<section class="x-card cal-month-card"><div class="cal-month-toolbar">${nav}${filters}</div><div class="cal-type-legend">${[['events','calendar','Events'],['meals','utensils','Meals'],['tasks','check-circle','Dated tasks']].map(([k,ic,label]) => `<span class="${ui.calTypes.has(k) ? '' : 'off'}">${icon(ic,14)}${label}</span>`).join('')}</div><div class="cal-full-grid" role="grid" aria-label="${esc(title)} calendar">${DOW.map(x => `<div class="dh" role="columnheader">${esc(x)}</div>`).join('')}${cells}</div></section>`;
   } else if (ui.calView === 'week') {
     body = viewCalendar({ bodyOnly: true });
   } else {
@@ -1459,7 +1470,7 @@ function viewCalendarBento() {
       return calDayCard(day, occ, jl, `${day === t ? 'Today · ' : ''}${fmtDate(day, { weekday: 'long', month: 'short', day: 'numeric' })}`); }).join('') || '<p class="x-empty">Nothing in the next two weeks.</p>';
   }
   const strip = `<div class="calendar-strip" role="group" aria-label="Choose day">${Array.from({length:7}, (_, i) => addDays(startOfWeek(sel), i)).map((day) => `<button type="button" data-act="cal-pick" data-day="${day}" aria-pressed="${day === sel}" aria-label="${esc(fmtDate(day))}"><small>${esc(fmtDate(day, {weekday:'short'}))}</small><b>${parse(day).getDate()}</b></button>`).join('')}</div>`;
-  return `<div class="x-wrap pg-cal">${calPeoplePills()}${seg}${ui.calView === 'month' ? '' : nav}${body}<button type="button" class="btn primary page-action" data-act="new-event" data-day="${sel}">${icon('plus', 20)} Add event</button>${ui.calView === 'month' ? after : ''}</div>`;
+  return `<div class="x-wrap pg-cal ${ui.calView === 'month' ? 'cal-full-month' : ''}">${calPeoplePills()}${seg}${ui.calView === 'month' ? '' : nav}${body}<button type="button" class="btn primary page-action" data-act="new-event" data-day="${sel}">${icon('plus', 20)} Add event</button></div>`;
 }
 function viewCalendar(o = {}) {
   if (!o.bodyOnly) return viewCalendarBento();   // Clean UI: Option 2 (Compact Grid + Split)
@@ -4050,6 +4061,9 @@ const actions = {
   'todo-edit': (el) => { const t = store.get('todos', el.dataset.id); if (t) todoSheet(t); },
   'toggle-todo': (el) => completeTodo(store.get('todos', el.dataset.id)),
   'del-todo': (el) => store.remove('todos', el.dataset.id),
+  'cal-filter-open': () => { ui.calFiltersOpen = !ui.calFiltersOpen; rerender(); },
+  'cal-type': (el) => { const k = el.dataset.v; if (ui.calTypes.has(k)) ui.calTypes.delete(k); else ui.calTypes.add(k); rerender(); },
+  'cal-day-open': (el) => calendarDaySheet(el.dataset.day),
   'cal-view': (el) => { ui.calView = el.dataset.v; rerender(); },
   'cal-pick': (el) => { ui.calDate = el.dataset.day; rerender(); },
   'home-who': (el) => { ui.homeWho = el.dataset.v; rerender(); },

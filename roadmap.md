@@ -63,3 +63,7 @@
 
 # Everyone reference icon
 - [x] Match the supplied three-person silhouette using the app’s existing colors; checked on phone and desktop.
+
+# Full month calendar
+- [x] Replace the split month layout with a full grid and in-day events, meals and dated tasks.
+- [x] Add independent top filters and verify editing and filtering on phone, tablet and desktop.
