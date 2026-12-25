@@ -22,6 +22,7 @@ import * as glist from './lists.js';
 import { icon, iconFilled } from './icons.js';
 import * as x15 from './extras.js';
 import * as sw from './swipe.js';
+import * as org from './organize.js';
 import * as choreview from './choreview.js';
 import * as bd from './braindump.js';
 import * as asst from './assistant.js';
@@ -487,6 +488,20 @@ function viewMore() {
 const HOME_MORE_KEY = 'homebase.homeMore.v1';
 const simpleWho = () => { let v = ''; try { v = localStorage.getItem(hearth.SIMPLE_KEY) || ''; } catch {} return hearth.simpleWho(v, members().map((m) => m.id)); };
 const setSimple = (v) => { try { v ? localStorage.setItem(hearth.SIMPLE_KEY, v) : localStorage.removeItem(hearth.SIMPLE_KEY); } catch {} };
+// Opening a list adds its own step to the browser history on top of the Lists page, so Back (the phone's button,
+// a back swipe or the arrow in the top bar) returns to Lists, never to Home.
+function openListPage(k) {
+  ui.listTab = k; ui.listOpen = true; localStorage.setItem('homebase.listTab', k);
+  const there = route() === 'lists';
+  if (!there) location.hash = '#/lists';
+  history.pushState({ hbList: 1 }, '', '#/lists'); ui.listHist = true;
+  if (there) { rerender(); window.scrollTo(0, 0); }
+}
+window.addEventListener('popstate', () => {
+  if (!ui.listHist || history.state?.hbList) return;
+  ui.listHist = false;
+  if (ui.listOpen && route() === 'lists') { ui.listOpen = false; rerender(); window.scrollTo(0, 0); }
+});
 const route = () => { const r = location.hash.replace(/^#\/?/, '').split('/')[0] || 'home'; return r === 'wall' ? 'home' : r; };
 let lastRoute = null;
 // Approved previews: every page opens with a serif title and one calm line; a list opens as its own page.
@@ -1080,15 +1095,17 @@ function viewGrocery(list = 'grocery') {
   const open = items.filter((i) => !i.done);
   const done = items.filter((i) => i.done);
   const byAisleOn = list === 'grocery' || localStorage.getItem('homebase.grocery.byAisle') !== 'off'; // groceries always by aisle
-  const byAisle = byAisleOn ? AISLES.map((a) => [a, open.filter((i) => (i.aisle || guessAisle(i.name)) === a)]).filter(([, l]) => l.length) : (open.length ? [['', open.slice().sort((a, b) => (a.orderAt || a.updatedAt || 0) - (b.orderAt || b.updatedAt || 0))]] : []);
+  // 🪄 Organize: once a list has been organized, its open items show under their saved categories, Other last.
+  const organized = org.isOrganized(items);
+  const byAisle = organized ? org.sections(open) : byAisleOn ? AISLES.map((a) => [a, open.filter((i) => (i.aisle || guessAisle(i.name)) === a)]).filter(([, l]) => l.length) : (open.length ? [['', open.slice().sort((a, b) => (a.orderAt || a.updatedAt || 0) - (b.orderAt || b.updatedAt || 0))]] : []);
   const usuals = x15.topUsuals(store.list('usuals').filter((u) => u.list === list), open.map((i) => i.name));
   const inId = own ? `g-new-${list}` : 'g-new';
   const doneOpen = !!(ui.groceryDoneOpen && ui.groceryDoneOpen[list]);
-  // Board 19 (Groceries): add pill with a round +, Usuals with List options beside it, aisle sections with square
-  // checks, a "Done (N)" bar, and the store note. Board 22 (her own lists): Add button, List options, round checks with
+  // Board 19 (Groceries): add pill with a round +, Usuals with 🪄 Organize beside it, aisle sections with square
+  // checks, a "Done (N)" bar, and the store note. Board 22 (her own lists): Add button, 🪄 Organize, round checks with
   // a quantity, the store card and Start shopping. Same data and actions for both.
   const row = own ? walmartRow : groceryRow;
-  const optBtn = `<button type="button" class="list-opt" data-act="grocery-menu" data-list="${esc(list)}">${own ? icon('list', 18) : ''}<span>List options</span>${icon('chevron', 16)}</button>`;
+  const optBtn = organizeBtn(`grocery:${list}`);
   const usualChips = usuals.length ? `<div class="chips scroll g-usuals" aria-label="Usuals">${usuals.map((u) => `<button type="button" class="pill" data-act="usual-add" data-id="${esc(u.id)}">${icon('plus', 14)} ${esc(u.name)}</button>`).join('')}</div>` : '';
   const openHtml = byAisle.map(([a, l]) => `<div class="g-aisle">${a ? `<h3>${esc(a)}</h3>` : ''}<ul class="g-items">${l.map(row).join('')}</ul></div>`).join('') || (done.length ? '<p class="empty">All done.</p>' : '<p class="empty">The list is empty. Add items here, or tap “Add to list” on a meal.</p>');
   const doneHtml = done.length ? `<div class="g-done"><button type="button" class="g-done-toggle" data-act="grocery-done" data-list="${esc(list)}" aria-expanded="${doneOpen}"><span>Done (${done.length})</span><span class="g-chev ${doneOpen ? 'up' : ''}" aria-hidden="true">${icon('chevron', 18)}</span></button>
@@ -1096,7 +1113,7 @@ function viewGrocery(list = 'grocery') {
   if (!own) return `<div class="g-list lst gro-page">
     <form class="g-add add-pill" data-form="grocery" data-list="grocery"><label class="sr" for="g-new">Add grocery item</label><span class="add-plus" aria-hidden="true">${icon('plus', 20)}</span><input id="g-new" class="list-add-in" type="text" placeholder="Add an item" autocomplete="off" enterkeyhint="done"><button class="add-go" type="submit" aria-label="Add">${icon('plus', 20)}</button></form>
     <div class="sec-head"><h2>${usuals.length ? 'Usuals' : ''}</h2>${optBtn}</div>${usualChips}
-    <div class="g-open">${openHtml}</div>${doneHtml}
+    <div class="g-open">${openHtml}</div>${open.length ? SWIPE_HINT : ''}${doneHtml}
     <button type="button" class="shop-info" data-act="new-store-list">${icon('cart', 28)}<span><b>Shopping at a store?</b><small>Make a list with a store. It uses the ZIP code in Settings and opens each item in a separate shopping tab.</small></span></button>
   </div>`;
   const sv = integration ? storeShoppingState(list, integration).view : { show: false };
@@ -1104,7 +1121,7 @@ function viewGrocery(list = 'grocery') {
     ${shopProgress(sv)}
     <form class="shop-add" data-form="grocery" data-list="${esc(list)}"><label class="sr" for="${esc(inId)}">Add ${esc(clists.listName(list, store.list('lists')))} item</label><input id="${esc(inId)}" class="list-add-in" type="text" placeholder="Add an item" autocomplete="off" enterkeyhint="done"><button class="btn shop-add-btn" type="submit">Add</button></form>
     <div class="sec-head"><span></span>${optBtn}</div>${usualChips}
-    <div class="shop-card g-open">${openHtml}</div>${doneHtml}
+    <div class="shop-card g-open">${openHtml}</div>${open.length ? SWIPE_HINT : ''}${doneHtml}
     <div class="custom-store-card"><span class="custom-store-caption">Store for this list</span><button type="button" class="custom-store-choice" data-act="list-more" data-id="${esc(list)}" aria-label="Change store integration">${integration ? `<span class="store-logo store-logo-${esc(integration.id)}" aria-hidden="true">${shopstores.storeIcon(integration.id)}</span><span>${esc(integration.name)}</span>` : `${icon('basket', 26)}<span>Choose a store</span>`}${icon('chevron', 18)}</button></div>
     ${integration ? shopActions(sv, { name: integration.name, start: 'store-next', next: 'store-next', restart: 'store-restart', stop: 'store-stop', attrs: `data-list="${esc(list)}"`, tone: 'terra', startHelp: integration.manualSearch ? 'Opens Shipt in a separate tab. Search for the current item there.' : 'Opens each item in a separate tab.' }) : ''}
   </div>`;
@@ -1144,12 +1161,65 @@ function groceryItemSheet(g) {
       if (moved) toast(`Moved to ${listName(clists.listName(k, lrows))}`);
     }, 'Edit item');
 }
-function groceryMenuSheet(list) {
-  const on = localStorage.getItem('homebase.grocery.byAisle') !== 'off';
-  sheet(`<h2>List options</h2>
-    ${list === 'grocery' ? '' : `<label class="item switch-row aisle-toggle"><span class="t"><b>Sort by aisle</b></span><input type="checkbox" class="switch" name="byAisle" ${on ? 'checked' : ''}></label>`}
-    <div class="sheet-actions"><span class="spacer"></span><button class="btn primary" value="save">Done</button></div>`,
-    (f) => { localStorage.setItem('homebase.grocery.byAisle', f.get('byAisle') ? 'on' : 'off'); rerender(); });
+// ---- 🪄 Organize (js/organize.js). One tap sends the open items' names to the assistant, saves the category it
+// returns on each item (`group`, synced like any field) and shows Undo. Dates, people and done never change.
+const SWIPE_HINT = '<p class="swipe-hint">Swipe to Delete</p>';
+const ORG_ERR = {
+  sync: 'Organize works once family sync is on. Turn it on in Settings, then try again.',
+  credits: 'Organize is out of AI credits right now. Nothing was changed.',
+  busy: 'Organize is busy. Give it a moment and try again.',
+  offline: 'I couldn’t reach Organize. Check the internet and try again.',
+};
+const organizeBtn = (scope) => { const busy = ui.organizing === scope; return `<button type="button" class="list-opt org-btn" data-act="organize" data-scope="${esc(scope)}" ${busy ? 'disabled aria-busy="true"' : ''}><span aria-hidden="true">🪄</span><span>${busy ? 'Organizing…' : 'Organize'}</span></button>`; };
+const mainTodo = (x) => !x.listId || !x.listId.startsWith('hol:') || !store.get('holidays', x.listId.slice(4));
+// A scope names one list: "grocery:<list key>", "todos:" (the main to-dos) or "todos:<holiday list id>".
+function orgScope(scope) {
+  const at = scope.indexOf(':'); const coll = scope.slice(0, at); const key = scope.slice(at + 1);
+  if (coll === 'grocery') return { coll, kind: 'shopping', items: store.list('grocery').filter((g) => onList(g, key)) };
+  const all = store.list('todos');
+  return { coll: 'todos', kind: 'todos', items: key ? all.filter((x) => x.listId === key) : all.filter(mainTodo) };
+}
+function setGroups(coll, groupOf) {
+  const stamp = Date.now(); let n = 0;
+  for (const it of store.doc[coll] || []) {
+    if (it.deleted || !(it.id in groupOf)) continue;
+    const g = groupOf[it.id] || '';
+    if ((it.group || '') === g) continue;
+    if (g) it.group = g; else delete it.group;
+    it.updatedAt = stamp; n++;
+  }
+  if (n) store.changed();
+  return n;
+}
+function organizeConsent(scope) {
+  if (bdViewer().role === 'child') { toast('Ask a parent to turn on Organize on this device.'); return; }
+  sheet(`<h2>Before you organize</h2>
+    <p>Organize uses AI to group this list. Home Base sends only <b>the names of the items on this list</b> to <b>OpenAI’s AI models</b>, through Lovable’s AI service. Nothing is kept on the server.</p>
+    <p class="small muted">This is the same permission Brain Dump uses. You can withdraw it any time in Settings. <a href="/privacy" target="_blank" rel="noopener">Read the privacy policy</a></p>
+    <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Not now</button><button class="btn bd-agree" value="save">Agree and organize</button></div>`,
+    () => { try { localStorage.setItem(BD_CONSENT_KEY, String(Date.now())); } catch {} organizeList(scope); });
+}
+async function organizeList(scope) {
+  if (ui.organizing) return;
+  const first = orgScope(scope);
+  if (!org.canOrganize(first.items)) { toast('Nothing to organize yet. Add a few items first.'); return; }
+  if (session?.mode !== 'cloud' || !session.vaultId) { toast(ORG_ERR.sync); return; }
+  if (!bdConsent()) { organizeConsent(scope); return; }
+  if (navigator.onLine === false) { toast(ORG_ERR.offline); return; }
+  ui.organizing = scope; rerender();
+  let res; let data = null;
+  try {
+    res = await fetch('/api/organize', { method: 'POST', headers: { 'content-type': 'application/json', 'x-homebase-vault': session.vaultId }, body: JSON.stringify({ kind: first.kind, items: org.payload(first.items) }) });
+    data = await res.json();
+  } catch { ui.organizing = ''; rerender(); toast(ORG_ERR.offline); return; }
+  ui.organizing = '';
+  if (!res.ok || !data || !data.ok) { rerender(); toast(ORG_ERR[data && data.error] || 'Organize couldn’t sort this list just now. Nothing was changed.'); return; }
+  // The list may have changed while waiting: categorize what is open now (anything new goes to Other).
+  const now = orgScope(scope).items;
+  const prev = org.snapshot(now);
+  if (!setGroups(first.coll, org.cleanGroups(data, now))) { rerender(); toast('Already organized.'); return; }
+  undoStack.push({ kind: 'organize', coll: first.coll, prev, label: 'List organized' });
+  showUndoBar();
 }
 function groceryRow(i) {
   const amt = i.amounts && i.amounts.length ? glist.amountText(i.amounts) : '';
@@ -1176,6 +1246,7 @@ function undoGrocery() {
   const snap = undoStack.pop();
   hideUndoBar();
   if (!snap) return;
+  if (snap.kind === 'organize') { setGroups(snap.coll, Object.fromEntries(snap.prev.map((x) => [x.id, x.group]))); return; }
   const coll = snap.coll || 'grocery';
   sw.restoreInto(store.doc[coll] || (store.doc[coll] = []), snap);
   store.changed();
@@ -1189,7 +1260,7 @@ function showUndoBar() {
     b.querySelector('.undo-btn').addEventListener('click', (e) => { e.stopPropagation(); undoGrocery(); });
     document.body.appendChild(b);
   }
-  b.querySelector('.undo-t').textContent = sw.undoLabel(snap.item.name || 'item');
+  b.querySelector('.undo-t').textContent = snap.label || sw.undoLabel(snap.item.name || 'item');
   document.getElementById('toast')?.classList.remove('show');
   b.classList.add('show');
   clearTimeout(undoTimer); undoTimer = setTimeout(() => { undoStack.clear(); hideUndoBar(); }, sw.UNDO_MS);
@@ -1223,14 +1294,18 @@ function viewTodos() {
   // Board 19 (To-dos): add pill, then Today, Later, each holiday's preparation, and a "Done (N)" bar.
   const t = today(); const all = store.list('todos');
   const hols = store.list('holidays').sort((a, b) => (a.start || '') < (b.start || '') ? -1 : 1);
-  const main = sortTodos(all.filter((x) => !x.done && (!x.listId || !x.listId.startsWith('hol:') || !store.get('holidays', x.listId.slice(4)))));
+  const main = sortTodos(all.filter((x) => !x.done && mainTodo(x)));
   const now = main.filter((x) => x.due && x.due <= t); const later = main.filter((x) => !(x.due && x.due <= t));
   const done = sortTodos(all.filter((x) => x.done));
   const sec = (title, items) => (items.length ? `<section class="todo-sec"><h2>${esc(title)}</h2><ul class="todo-list">${items.map(todoRow).join('')}</ul></section>` : '');
   const doneOpen = !!ui.todoDoneOpen;
+  // 🪄 Organize: an organized list shows its categories (Other last) in place of Today and Later; the due badge stays on each row.
+  const mainHtml = org.isOrganized(main) ? org.sections(main).map(([g, l]) => sec(g, l)).join('') : `${sec('Today', now)}${sec(now.length ? 'Later' : 'To do', later)}`;
+  const holBody = (items) => (!items.length ? '<ul class="todo-list"><p class="empty">No to-dos for this holiday yet.</p></ul>' : org.isOrganized(items) ? org.sections(items).map(([g, l]) => `<h3 class="todo-group">${esc(g)}</h3><ul class="todo-list">${l.map(todoRow).join('')}</ul>`).join('') : `<ul class="todo-list">${items.map(todoRow).join('')}</ul>`);
   return `<div class="lst todo-page">${todoForm('')}
-    ${sec('Today', now)}${sec(now.length ? 'Later' : 'To do', later)}${main.length ? '' : '<p class="empty">Nothing to do — enjoy it.</p>'}
-    ${hols.length ? '<hr class="lst-rule">' : ''}${hols.map((h) => `<section class="todo-sec hol-todos" data-hol="${h.id}"><h2>${esc(h.name)} <small>${esc(holidayWhen(h))}</small></h2>${todoForm(hol.holListId(h.id))}<ul class="todo-list">${sortTodos(all.filter((x) => !x.done && x.listId === hol.holListId(h.id))).map(todoRow).join('') || '<p class="empty">No to-dos for this holiday yet.</p>'}</ul></section>`).join('')}
+    <div class="sec-head"><span></span>${organizeBtn('todos:')}</div>
+    ${mainHtml}${main.length ? SWIPE_HINT : '<p class="empty">Nothing to do — enjoy it.</p>'}
+    ${hols.length ? '<hr class="lst-rule">' : ''}${hols.map((h) => `<section class="todo-sec hol-todos" data-hol="${h.id}"><div class="sec-head"><h2>${esc(h.name)} <small>${esc(holidayWhen(h))}</small></h2>${organizeBtn(`todos:${hol.holListId(h.id)}`)}</div>${todoForm(hol.holListId(h.id))}${holBody(sortTodos(all.filter((x) => !x.done && x.listId === hol.holListId(h.id))))}</section>`).join('')}
     ${done.length ? `<div class="g-done"><button type="button" class="g-done-toggle" data-act="todo-done" aria-expanded="${doneOpen}"><span>Done (${done.length})</span><span class="g-chev ${doneOpen ? 'up' : ''}" aria-hidden="true">${icon('chevron', 18)}</span></button>${doneOpen ? `<ul class="todo-list g-done-list">${done.map(todoRow).join('')}</ul>` : ''}</div>` : ''}
   </div>`;
 }
@@ -3746,7 +3821,7 @@ const actions = {
   'usual-add': (el) => { const u = store.get('usuals', el.dataset.id); if (!u) return; const n = addGrocery([u.name], '', u.list || 'grocery'); toast(n ? `Added ${u.name}` : 'Already on the list'); },
   'grocery-aisle': (el) => { const g = store.get('grocery', el.dataset.id); if (g) aisleSheet(g); },
   'grocery-item': (el) => { const g = store.get('grocery', el.dataset.id); if (g) groceryItemSheet(g); },
-  'grocery-menu': (el) => groceryMenuSheet(el.dataset.list || 'grocery'),
+  organize: (el) => { organizeList(el.dataset.scope || 'grocery:grocery'); },
   'kid-mode': (el) => { ui.kidMode = el.dataset.v; ui.kidSkip = new Set(); rerender(); window.scrollTo(0, 0); },
   'kid-exit': () => { ui.kidMode = null; rerender(); },
   'kid-skip': (el) => { (ui.kidSkip ||= new Set()).add(`${el.dataset.id}#${el.dataset.step}`); rerender(); },
@@ -3850,7 +3925,7 @@ const actions = {
     if (listLongPressed) { const v = listLongPressed; listLongPressed = false; if (v === el.dataset.v) { listMenuSheet(v); return; } }
     // tapping her list's tab again (or its ⋯) opens Rename / Delete
     if (el.dataset.custom && ui.listTab === el.dataset.v && route() === 'lists' && !el.classList.contains('list-row')) { listMenuSheet(el.dataset.v); return; }
-    ui.listTab = el.dataset.v; ui.listOpen = true; localStorage.setItem('homebase.listTab', ui.listTab); if (route() !== 'lists') location.hash = '#/lists'; else rerender();
+    openListPage(el.dataset.v);
   },
   // On the Lists page, New list opens "Create a new list" right below the button; elsewhere it opens as a sheet.
   'coupon-upload': () => { toast('Coupon scan: photo → barcode (coming soon)'); },
@@ -3871,7 +3946,7 @@ const actions = {
     const st = storeShoppingState(el.dataset.list, integration); if (!st.view.show) return;
     try { localStorage.setItem(storeRunKey(el.dataset.list, integration), JSON.stringify(walmart.newRun(st.fresh))); } catch {} rerender();
   },
-  'lists-hub': () => { ui.listOpen = false; rerender(); window.scrollTo(0, 0); },
+  'lists-hub': () => { if (ui.listHist && history.state?.hbList) { history.back(); return; } ui.listOpen = false; rerender(); window.scrollTo(0, 0); },
   'meal-day': (el) => { const cur = ui.mealDay || null; ui.mealDay = cur === el.dataset.day ? null : el.dataset.day; rerender(); },
   'store-next': (el) => shopStoreNext(el.dataset.list),
   'store-stop': (el) => stopStoreRun(el.dataset.list),
@@ -3889,8 +3964,8 @@ const actions = {
   'cal-view': (el) => { ui.calView = el.dataset.v; rerender(); },
   'cal-pick': (el) => { ui.calDate = el.dataset.day; rerender(); },
   'home-who': (el) => { ui.homeWho = el.dataset.v; rerender(); },
-  'home-shortcut': (el) => { const k = el.dataset.v; if (k === 'grocery') { ui.listTab = 'grocery'; ui.listOpen = true; localStorage.setItem('homebase.listTab', 'grocery'); } if (k === 'rewards') ui.taskSection = 'rewards'; else if (k === 'chores') ui.taskSection = 'tasks'; location.hash = el.getAttribute('href'); },
-  'home-open-list': () => { const k = shopList(); const wm = store.list('grocery').some((g) => !g.done && onList(g, k)); ui.listTab = wm ? k : 'grocery'; ui.listOpen = true; localStorage.setItem('homebase.listTab', ui.listTab); location.hash = '#/lists'; },
+  'home-shortcut': (el) => { const k = el.dataset.v; if (k === 'grocery') { openListPage('grocery'); return; } if (k === 'rewards') ui.taskSection = 'rewards'; else if (k === 'chores') ui.taskSection = 'tasks'; location.hash = el.getAttribute('href'); },
+  'home-open-list': () => { const k = shopList(); const wm = store.list('grocery').some((g) => !g.done && onList(g, k)); openListPage(wm ? k : 'grocery'); },
   'cal-move': (el) => { const n = Number(el.dataset.v); ui.calDate = ui.calView === 'month' ? addMonths(ui.calDate, n) : addDays(ui.calDate, n * (ui.calView === 'week' ? 7 : ui.calView === 'agenda' ? 14 : 1)); rerender(); },
   'cal-today': () => { ui.calDate = today(); rerender(); },
   'goto-day': (el) => { ui.calDate = el.dataset.day; ui.calView = 'day'; rerender(); },
@@ -3985,7 +4060,7 @@ const actions = {
   'change-pass': () => changePassSheet(),
 };
 // The Lists tab and the Lists shortcuts always open the page of all lists, never the last opened list.
-document.addEventListener('click', (e) => { const a = e.target.closest?.('.tabbar a[href="#/lists"], .more-entry[href="#/lists"], .wh-tile[data-v="lists"]'); if (a && ui.listOpen) { ui.listOpen = false; if (route() === 'lists') rerender(); } }, true);
+document.addEventListener('click', (e) => { const a = e.target.closest?.('.tabbar a[href="#/lists"], .more-entry[href="#/lists"], .wh-tile[data-v="lists"]'); if (a && ui.listOpen) { if (ui.listHist && history.state?.hbList && route() === 'lists') { e.preventDefault(); history.back(); return; } ui.listOpen = false; if (route() === 'lists') rerender(); } }, true);
 document.addEventListener('click', (e) => {
   if (!store) return;
   if (ui.funOpen && !e.target.closest('.fun-top')) { ui.funOpen = null; rerender(); }   // Fun filter panel: a tap outside closes it
@@ -3998,7 +4073,7 @@ document.addEventListener('click', (e) => {
   if (el.tagName === 'INPUT' && el.type === 'file') return;
   if (el.tagName === 'SELECT') return;
   if (a === 'pick-meal' && e.target.closest('.hm-counts')) return; // holiday meal card: stepper taps (incl. gaps/labels) never open the meal sheet
-  if (el.tagName === 'INPUT' && (a === 'ynab-demo' || a === 'nav-toggle' || a === 'kosher-toggle' || a === 'aisle-toggle' || a === 'morning-toggle')) return;
+  if (el.tagName === 'INPUT' && (a === 'ynab-demo' || a === 'nav-toggle' || a === 'kosher-toggle' || a === 'morning-toggle')) return;
   if (actions[a]) { if (el.tagName !== 'INPUT') e.preventDefault(); actions[a](el); }
 });
 // ---- Zmanim sheet (js/zmanim.js): tap the Shabbos card on Home → every zman for the day, ‹ › to step days.
@@ -4122,7 +4197,6 @@ document.addEventListener('change', async (e) => {
   if (a === 'todo-due') { const key = el.dataset.list || 'main'; todoDraft(key === 'main' ? '' : key).due = el.value; rerender(); }
   if (a === 'morning-toggle') { setMorningPrefs({ on: el.checked, last: el.checked && x15.morningDue(new Date(), morningPrefs().time || '07:30', '') ? today() : morningPrefs().last }); toast(el.checked ? 'Morning summary on' : 'Morning summary off'); if (el.checked && typeof Notification !== 'undefined' && Notification.permission === 'default') askNotify(); }
   if (el.id === 'morning-time') { setMorningPrefs({ time: el.value }); toast('Saved'); }
-  if (a === 'aisle-toggle') { localStorage.setItem('homebase.grocery.byAisle', el.checked ? 'on' : 'off'); rerender(); }
   if (a === 'kosher-toggle') { store.setFamily({ kosher: el.checked }); ui.jewish.clear(); toast(el.checked ? 'Kosher / Jewish features on' : 'Kosher / Jewish features off'); rerender(); }
   if (a === 'set-simple') { setSimple(el.value); toast(el.value ? 'Simple view is on for Home' : 'Simple view is off'); rerender(); }
   if (a === 'set-me') { session.parentId = el.value; setSession(session); rerender(); }

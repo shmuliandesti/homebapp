@@ -77,6 +77,10 @@ function Privacy() {
           <li>the recent messages of your conversation, so follow-ups make sense.</li>
         </ul>
         <p>
+          <strong>Organize on a list</strong> uses the same permission. When you tap it, Home Base sends only
+          the names of the items on that list, so they can be grouped into categories.
+        </p>
+        <p>
           <strong>Who receives it:</strong> OpenAI's AI models, reached through Lovable's AI service.
           OpenAI turns speech into text and writes the answer and the suggested changes.
         </p>

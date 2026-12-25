@@ -14,29 +14,26 @@ On every list, the "List options" button goes away. In its place is "🪄 Organi
 ## What changes for you
 
 1. **Grocery, store lists and your own lists**
-   - "List options" is removed, along with its sheet and the "Sort by aisle" switch.
-   - "🪄 Organize" sits in the same spot.
-   - Tapping it groups the open items under category headings chosen from the items themselves (for example Produce, Dairy, Baking, Cleaning), with "Other" always last.
-   - Until a list is organized for the first time, it looks as it does today.
-
+  - "List options" is removed, along with its sheet and the "Sort by aisle" switch.
+  - "🪄 Organize" sits in the same spot.
+  - Tapping it groups the open items under category headings chosen from the items themselves (for example Produce, Dairy, Baking, Cleaning), with "Other" always last.
+  - Until a list is organized for the first time, it looks as it does today.
 2. **To-dos and holiday preparation lists**
-   - "🪄 Organize" is added beside the add bar.
-   - To-dos are grouped by what they are about (for example Errands, Home, School, Calls), with "Other" last. Each holiday's preparation list is organized inside its own section.
-   - Due dates, who it is assigned to, and done/not done never change. The due date still shows on each row.
-
+  - "🪄 Organize" is added beside the add bar.
+  - To-dos are grouped by what they are about (for example Errands, Home, School, Calls), with "Other" last. Each holiday's preparation list is organized inside its own section.
+  - Due dates, who it is assigned to, and done/not done never change. The due date still shows on each row.
 3. **How Organize behaves**
-   - Works immediately, no review step. A short "Organizing…" state shows on the button.
-   - An Undo bar appears afterwards and restores the previous grouping.
-   - Categories only appear when at least two items share them; single leftovers go to "Other".
-   - Items added later sit under "Other" until you tap Organize again.
-   - Done items stay in the "Done (N)" bar as now.
-   - Swipe to trash, tapping to edit, usuals, recipe badges and store shopping all stay as they are.
-   - The categories sync to the rest of the family's devices.
-
+  - Works immediately, no review step. A short "Organizing…" state shows on the button.
+  - An Undo bar appears afterwards and restores the previous grouping.
+  - Categories only appear when at least two items share them; single leftovers go to "Other".
+  - Items added later sit under "Other" until you tap Organize again.
+  - Done items stay in the "Done (N)" bar as now.
+  - Swipe to trash (with text "Swipe to Delete"), tapping to edit, usuals, recipe badges and store shopping all stay as they are.
+  - The categories sync to the rest of the family's devices.
 4. **When it can't run**
-   - With fewer than two open items, the button says there is nothing to organize.
-   - If the device is offline or the family isn't synced yet, a short message explains why and the list is left untouched.
-   - The first time, it uses the same "what is sent" agreement as Brain Dump, since item names are sent to the assistant.
+  - With fewer than two open items, the button says there is nothing to organize.
+  - If the device is offline or the family isn't synced yet, a short message explains why and the list is left untouched.
+  - The first time, it uses the same "what is sent" agreement as Brain Dump, since item names are sent to the assistant.
 
 ## Build steps
 
@@ -47,6 +44,7 @@ On every list, the "List options" button goes away. In its place is "🪄 Organi
 5. Wire Undo into the existing Undo bar.
 6. Update the existing test that expects the old menu; run all tests.
 7. Check on phone and desktop with the real assistant: organize a grocery list, a custom list and To-dos, confirm "Other", Undo, and that dates and assignments are unchanged.
+8. When going into a list and then press back, it should go to the main lists page, not the home page.
 
 ## Technical details
 

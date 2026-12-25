@@ -139,9 +139,11 @@ test('Grocery clean look B: aisle headers, Done (N) fold, every action still rea
   assert.ok(v.includes('AISLES') && v.includes('guessAisle') && v.includes("'homebase.grocery.byAisle'"), 'aisle grouping kept');
   assert.ok(v.includes('Done (${done.length})') && v.includes('data-act="grocery-done"') && v.includes('data-act="clear-grocery"'), 'done fold with clear inside');
   assert.ok(v.includes('placeholder="Add an item"') && !v.includes('…'), 'slim add pill, no ellipsis');
-  assert.ok(v.includes('data-act="grocery-menu"') && body('groceryMenuSheet').includes('Sort by aisle'), 'by-aisle toggle in the ⋯ menu');
+  // Dec 25: "List options" is gone; 🪄 Organize takes its place on every list.
+  assert.ok(v.includes('organizeBtn(') && !app.includes('List options</') && !app.includes('groceryMenuSheet') && !app.includes('Sort by aisle'), 'Organize replaces List options');
+  assert.ok(body('viewTodos').includes("organizeBtn('todos:')") && app.includes('🪄'), 'Organize on To-dos');
   const s = body('groceryItemSheet');
   // Board 22 (Dec 20): Aisle and Move to list are pickers on the Edit item screen.
   for (const k of ['name="aisle"', 'name="list"', 'recipe:', 'value="del"', 'name="name"']) assert.ok(s.includes(k), 'item sheet: ' + k);
-  assert.ok(app.includes("'grocery-item':") && app.includes("'grocery-done':") && app.includes("'grocery-menu':"));
+  assert.ok(app.includes("'grocery-item':") && app.includes("'grocery-done':") && app.includes('organize: (el)') && !app.includes("'grocery-menu'"));
 });

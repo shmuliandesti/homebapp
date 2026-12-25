@@ -36,3 +36,9 @@
 - [x] Keep undated dishes in Meals through Brain Dump review and family sync.
 - [x] Let the family add, edit, schedule and remove unscheduled meals without replacing existing dishes.
 - [x] Verify undated and dated meals, follow-ups, scheduling and phone/desktop screens.
+
+# Organize on lists (plan approved Dec 25)
+- [x] Remove "List options"; add 🪄 Organize to Grocery, store lists, own lists, To-dos and holiday preparation lists.
+- [x] Categories from the items themselves, Other last, synced; Undo restores the previous grouping.
+- [x] Back from an open list returns to the Lists page; "Swipe to Delete" hint under lists.
+- [x] Check with the real assistant on phone and desktop.
