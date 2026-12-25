@@ -4,21 +4,21 @@ import { normalizeNav, toggleNav, canTurnOff, NAV_MIN, NAV_MAX } from '../public
 const R = ['home', 'calendar', 'lists', 'meals', 'chores', 'money', 'holidays', 'fun', 'brain'];
 const D = ['home', 'calendar', 'lists', 'brain'];
 test('Menu Bar: defaults include Brain Dump immediately before More', () => {
-  assert.equal(NAV_MIN, 3); assert.equal(NAV_MAX, 4);
+  assert.equal(NAV_MIN, 2); assert.equal(NAV_MAX, 5);
   assert.deepEqual(normalizeNav(null, R, D), D);
   assert.deepEqual(normalizeNav('junk', R, D), D);
 });
 test('Menu Bar: existing picks migrate with Brain Dump required and last', () => {
   assert.deepEqual(normalizeNav(['home', 'calendar', 'lists'], R, D), D);
-  assert.deepEqual(normalizeNav(['home', 'fun', 'money', 'lists'], R, D), ['home', 'fun', 'money', 'brain']);
-  assert.deepEqual(normalizeNav(['brain', 'calendar', 'home'], R, D), ['calendar', 'home', 'brain']);
-  assert.deepEqual(normalizeNav([], R, D), ['home', 'calendar', 'brain']);
+  assert.deepEqual(normalizeNav(['home', 'fun', 'money', 'lists'], R, D), ['home', 'fun', 'money', 'lists', 'brain']);
+  assert.deepEqual(normalizeNav(['brain', 'calendar', 'home'], R, D), ['home', 'calendar', 'brain']);
+  assert.deepEqual(normalizeNav([], R, D), ['home', 'brain']);
   for (const saved of [null, [], ['fun'], ['a', 'b'], R, ['money', 'chores', 'fun', 'lists'], ['brain', 'brain']]) {
     const bar = normalizeNav(saved, R, D);
-    assert.ok(bar.includes('home'));
+    assert.equal(bar[0], 'home');
     assert.equal(bar.at(-1), 'brain');
     assert.equal(bar.filter(k => k === 'brain').length, 1);
-    assert.ok(bar.length >= 3 && bar.length <= 4);
+    assert.ok(bar.length >= 2 && bar.length <= 5);
   }
 });
 test('Menu Bar: neither required tab can be removed', () => {
@@ -32,9 +32,9 @@ test('Menu Bar: neither required tab can be removed', () => {
 test('Menu Bar: optional sections remain editable without displacing Brain Dump', () => {
   const removed = toggleNav(D, 'lists', false);
   assert.deepEqual(removed.bar, ['home', 'calendar', 'brain']);
-  assert.equal(toggleNav(removed.bar, 'calendar', false).refused, true);
+  assert.deepEqual(toggleNav(removed.bar, 'calendar', false).bar, ['home', 'brain']);
   assert.deepEqual(toggleNav(removed.bar, 'fun', true).bar, ['home', 'calendar', 'fun', 'brain']);
-  const added = toggleNav(D, 'fun', true);
-  assert.deepEqual(added.bar, ['home', 'calendar', 'fun', 'brain']);
-  assert.equal(added.moved, 'lists');
+  const added = toggleNav(['home', 'calendar', 'lists', 'meals', 'brain'], 'fun', true);
+  assert.deepEqual(added.bar, ['home', 'calendar', 'lists', 'fun', 'brain']);
+  assert.equal(added.moved, 'meals');
 });

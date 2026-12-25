@@ -20,6 +20,7 @@ const P = {
   edit: '<path d="M17 3a2.83 2.83 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
   trash: '<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  thought: '<path d="M7 16a4 4 0 0 1-3-6 4 4 0 0 1 4-6 4.5 4.5 0 0 1 8 0 4 4 0 0 1 4 6 4 4 0 0 1-3 6Z"/><circle cx="6" cy="19" r="1.5"/><circle cx="3" cy="22" r=".6"/>',
   mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/>',
   send: '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',

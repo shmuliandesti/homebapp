@@ -453,7 +453,7 @@ function renderWho(doc) {
 
 // ---------------------------------------------------------------- shell
 const ROUTES = [['home', icon('home'), 'Home'], ['calendar', icon('calendar'), 'Calendar'], ['lists', icon('clipboard'), 'Lists'], ['meals', icon('utensils'), 'Meals'], ['chores', icon('star'), 'Tasks'], ['money', icon('wallet'), 'Money'], ['holidays', icon('party'), 'Holidays'], ['fun', icon('ticket'), 'Fun'], ['sitter', icon('heart'), 'Babysitter'], ['brain', icon('mic'), 'Brain Dump']];
-// The Menu Bar (bottom bar) holds 3 or 4 sections + "More" (⋮); Home and Brain Dump are required (navrule.js).
+// The Menu Bar (bottom bar) holds 2 to 5 sections + "More" (⋮); Home and Brain Dump are required (navrule.js).
 // Which ones is chosen per device in Settings.
 const NAV_KEY = 'homebase.nav.v1';
 const NAV_DEFAULT = ['home', 'calendar', 'lists', 'brain'];
@@ -466,7 +466,7 @@ function navBar() {
 }
 const navMore = () => ROUTES.map(([k]) => k).filter((k) => !navBar().includes(k));
 const routeInfo = (k) => ROUTES.find(([r]) => r === k);
-const ROUTE_ICON = { home: 'home', calendar: 'calendar', lists: 'clipboard', meals: 'utensils', chores: 'star', money: 'wallet', holidays: 'party', fun: 'ticket', sitter: 'heart', brain: 'mic' };
+const ROUTE_ICON = { home: 'home', calendar: 'calendar', lists: 'clipboard', meals: 'utensils', chores: 'star', money: 'wallet', holidays: 'party', fun: 'ticket', sitter: 'heart', brain: 'thought' };
 const MORE_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="svg-ic"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>';
 const DOTS_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" class="svg-ic dots"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 const EYE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" class="svg-ic eye"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Zm0-2.3a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z"/></svg>';
@@ -474,7 +474,7 @@ function tabbarHtml(r) {
   const bar = navBar(); const more = navMore();
   // Selected tab: filled icon + pill (styles.css "selected Menu Bar tab"); it pops only when the route just changed.
   const pop = lastRoute !== null && r !== lastRoute ? ' class="pop"' : '';
-  const link = (k) => { const [, ic, l] = routeInfo(k); const on = r === k; return `<a href="#/${k}" ${on ? `aria-current="page"${pop}` : ''}><span class="ic" aria-hidden="true">${on ? iconFilled(ROUTE_ICON[k]) : ic}</span>${l}</a>`; };
+  const link = (k) => { const [, ic, l] = routeInfo(k); const on = r === k; return `<a href="#/${k}" ${on ? `aria-current="page"${pop}` : ''}><span class="ic" aria-hidden="true">${on ? iconFilled(ROUTE_ICON[k]) : k === 'brain' ? icon('thought') : ic}</span>${l}</a>`; };
   const moreActive = more.includes(r) || r === 'more';
   return `<nav class="tabbar" aria-label="Main" style="--tabs:${bar.length + 1}">${bar.map(link).join('')}
     <button type="button" class="more-btn${more.includes(r) && pop ? ' pop' : ''}" data-act="more" aria-haspopup="true" aria-expanded="${r === 'more'}" ${moreActive ? 'aria-current="page"' : ''}><span class="ic">${MORE_ICON}</span>More</button>
@@ -2339,7 +2339,7 @@ function settingsNavRows() {
 }
 
 // Settings, Option 2 "Bento Settings Grid" (Esti, Dec 19): Kosher Mode + Sync Status tiles, the Menu Bar picker as pills
-// (Home and Brain Dump locked, 3 or 4 items, navrule.js), Account & Backup rows; every other setting follows below, unchanged.
+// (Home, Brain Dump and More locked, up to 6 icons, navrule.js), Account & Backup rows; every other setting follows below, unchanged.
 function settingsBento() {
   const cloud = store.adapter.kind === 'cloud'; const st = store.status;
   const live = cloud && st !== 'error' && st !== 'offline' && st !== 'retired' && !store.adapter.offline;
@@ -2349,8 +2349,8 @@ function settingsBento() {
     ${xTile({ label: 'Sync Status', value: cloud ? (live ? 'Live' : st === 'saving' ? 'Saving' : 'Offline') : 'Local', vcls: live ? 'good' : '', sub: cloud ? 'Encrypted vault' : 'This device only', tag: 'div' })}</div>`;
   const pills = ROUTES.filter(([k]) => !NAV_REQUIRED.includes(k)).map(([k, , l]) => { const on = bar.includes(k); const locked = on && !canTurnOff(bar, k);
     return `<button type="button" class="x-pill ${on ? 'on' : ''}" data-act="nav-pill" data-v="${k}" aria-pressed="${on}" ${locked ? 'aria-describedby="nav-hint-x"' : ''}>${esc(l)}</button>`; }).join('');
-  const menu = xCard('Menu Bar (Pick 3 or 4)', `<div class="x-pills" style="padding-top:10px;margin-bottom:8px"><button type="button" class="x-pill dark" data-act="nav-locked" aria-label="Home is always on the Menu Bar">${icon('lock', 14)} Home (locked)</button>${pills}<button type="button" class="x-pill dark" data-act="nav-locked" aria-label="Brain Dump is always on the Menu Bar">${icon('lock', 14)} Brain Dump (locked)</button></div>
-    <p class="x-s" id="nav-hint-x" style="margin:0 0 8px">${bar.length <= 3 ? esc(NAV_HINT) : `${bar.length} of ${NAV_MAX} on the Menu Bar.`} The rest go under ⋮ More. Saved on this device. <button type="button" class="x-link small" data-act="nav-reset">Reset to default</button></p>`, { right: xBadge('Home & Brain Dump locked') });
+  const menu = xCard('Menu Bar (Up to 6 icons)', `<div class="x-pills" style="padding-top:10px;margin-bottom:8px"><button type="button" class="x-pill dark" data-act="nav-locked" aria-label="Home is always on the Menu Bar">${icon('lock', 14)} Home (locked)</button>${pills}<button type="button" class="x-pill dark" data-act="nav-locked" aria-label="Brain Dump is always on the Menu Bar">${icon('lock', 14)} Brain Dump (locked)</button></div>
+    <p class="x-s" id="nav-hint-x" style="margin:0 0 8px">${bar.length <= 3 ? esc(NAV_HINT) : `${bar.length + 1} of ${NAV_MAX + 1} icons on the Menu Bar.`} The rest go under ⋮ More. Saved on this device. <button type="button" class="x-link small" data-act="nav-reset">Reset to default</button></p>`, { right: xBadge('Home & Brain Dump locked') });
   const more = navMore();
   const fam = members();
   const acct = xCard('Account & Backup', [
@@ -2413,7 +2413,7 @@ function viewSettings() {
     { id: 'meal-settings', foot: `Every day has Breakfast, Lunch, Dinner and Snack. Add up to ${CUSTOM_IDS.length} more; each shows every day in the meal planner, and the 👁 filter in Meals can hide any of them. Shared with the family.` });
   const nav = setGroup('Menu Bar',
     settingsNavRows() + setAction('Reset to default', 'type="button" data-act="nav-reset"'),
-    { id: 'nav-settings', foot: `<span id="nav-hint" class="${bar.length <= 3 ? 'nav-hint' : ''}">${bar.length <= 3 ? `${icon('info', 14)} ${NAV_HINT}` : `${bar.length} of ${NAV_MAX} on the Menu Bar. Home and Brain Dump are always on.`}</span> The rest go under ⋮ More. Saved on this device.` });
+    { id: 'nav-settings', foot: `<span id="nav-hint" class="${bar.length <= 3 ? 'nav-hint' : ''}">${bar.length <= 3 ? `${icon('info', 14)} ${NAV_HINT}` : `${bar.length + 1} of ${NAV_MAX + 1} icons on the Menu Bar. Home, Brain Dump and More are always on.`}</span> The rest go under ⋮ More. Saved on this device.` });
   const about = setGroup('About',
     setRow({ ic: 'info', label: 'Home Base', end: '<span class="set-val">v1.5</span>' })
     + (bdConsent() ? setRow({ tag: 'button', attrs: 'type="button" data-bd="withdraw"', ic: 'mic', label: 'Brain Dump permission', help: 'Given on this device. Tap to withdraw and delete the saved conversation.', end: '<span class="set-link">Withdraw</span>' }) : setRow({ tag: 'a', attrs: 'href="#/brain"', ic: 'mic', label: 'Brain Dump permission', help: 'Not given yet on this device', end: CHEV() }))
