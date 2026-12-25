@@ -2798,6 +2798,11 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 /* Quiet household tools: retain Warm Hearth typography and tokens. */
 .list-tools { display:flex; flex-wrap:wrap; gap:6px; }
 .sec-head { flex-wrap:wrap; }
-.templates-section { margin-top:28px; border-top:1px solid var(--line); padding-top:16px; }
-.template-row { padding:14px 0; border-bottom:1px solid var(--line); display:grid; gap:8px; }
-.template-row small { color:var(--muted); }
+.templates-section { margin-top:28px; border-top:1px solid var(--line); padding-top:16px; display:grid; gap:12px; }
+.template-row { padding:0 14px 0 0; gap:8px; cursor:default; }
+.template-open { display:flex; align-items:center; gap:16px; flex:1; min-width:0; align-self:stretch; padding:14px 0 14px 18px; border:0; border-radius:16px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.template-open > .lic { flex:none; color:var(--muted); }
+.template-row > .btn { flex:none; }
+.template-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.lists-share { justify-self:end; }
+@media (max-width:420px) { .template-open { gap:10px; padding-left:14px; } .template-row { padding-right:10px; } .template-row > .btn { padding-inline:10px; } }
