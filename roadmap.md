@@ -68,3 +68,7 @@
 - [x] Replace the split month layout with a full grid and in-day events, meals and dated tasks.
 - [x] Add independent top filters and verify editing and filtering on phone, tablet and desktop.
 - [x] Apply option 3's distinct meal/task shapes and verify whole-word wrapping with titles beside icons on phone, tablet and desktop.
+
+# Month calendar text fit
+- [x] Shorten month-only meal labels and event times; two-line entries with +N more opening full details.
+- [x] Verify crowded days, filters, and full details on phone, tablet and desktop.

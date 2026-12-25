@@ -13,6 +13,14 @@ export function monthSlice(items, max = MONTH_MAX) {
 }
 export const moreLabel = (n) => (n > 0 ? `+${n} more` : '');
 
+// Month-only labels; leave the stored title and the day-detail title untouched.
+export function monthTitle(entry) {
+  const title = entry.type === 'meal' ? (entry.gridTitle ?? entry.title) : entry.title;
+  if (entry.type !== 'event' || entry.allDay || !entry.start) return title;
+  const [h, m] = entry.start.split(':').map(Number);
+  return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''}${h >= 12 ? 'p' : 'a'} ${title}`;
+}
+
 // Week rows: all-day items first, then by start time (stable for equal times).
 export function weekOrder(evs) {
   return (evs || []).map((e, i) => [e, i]).sort(([a, ia], [b, ib]) => {

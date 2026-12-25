@@ -1418,20 +1418,21 @@ function calDayCard(day, occ, jl, title) {
     { cls: 'day-card' });
 }
 function calendarEntries(day, occ) {
-  const meals = plannedOn(day).map(({ slot, label, p }) => ({ ...p, slot, title: `${label}: ${planName(p)}` }));
+  const meals = plannedOn(day).map(({ slot, label, p }) => ({ ...p, slot, title: `${label}: ${planName(p)}`, gridTitle: planName(p) }));
   return cv.monthEntries(day, occ, meals, store.list('todos'), ui.calTypes, ui.calWho);
 }
-function calendarEntryHtml(e) {
+function calendarEntryHtml(e, compact = false) {
   const event = e.type === 'event'; const meal = e.type === 'meal';
   const attrs = event ? `data-act="edit-event" data-id="${esc(e.id)}" data-on="${esc(e.on)}"` : meal ? `data-act="pick-meal" data-day="${esc(e.date)}" data-slot="${esc(e.slot)}"` : `data-act="todo-edit" data-id="${esc(e.id)}"`;
   const time = event && !e.allDay && e.start ? fmtTime(e.start) + ' ' : '';
+  const title = compact ? cv.monthTitle(e) : time + e.title;
   const color = event ? evColor(e) : meal ? 'var(--brand)' : (member(e.who)?.color || 'var(--terra)');
-  return `<button type="button" class="cal-entry cal-${e.type} ${e.done ? 'done' : ''}" ${attrs} style="--entry-color:${color}" aria-label="${event ? 'Event' : meal ? 'Meal' : 'Task'}: ${esc(time + e.title)}" title="${esc(time + e.title)}">${icon(event ? 'calendar' : meal ? 'utensils' : 'check-circle', 13)}<span>${esc(time + e.title)}</span></button>`;
+  return `<button type="button" class="cal-entry cal-${e.type} ${e.done ? 'done' : ''}" ${attrs} style="--entry-color:${color}" aria-label="${event ? 'Event' : meal ? 'Meal' : 'Task'}: ${esc(time + e.title)}" title="${esc(time + e.title)}">${icon(event ? 'calendar' : meal ? 'utensils' : 'check-circle', 13)}<span>${esc(title)}</span></button>`;
 }
 function calendarDaySheet(day) {
   const occ = occurrences(visibleEvents(), day, day);
   const js = ui.calTypes.has('events') ? jewishOn(jewishRange(day, day), day) : [];
-  const dialog = sheet(`<h2>${esc(fmtDate(day))}</h2><div class="cal-day-detail">${js.map(jRow).join('')}${calendarEntries(day, occ).map(calendarEntryHtml).join('') || '<p class="x-empty">Nothing planned.</p>'}</div><div class="sheet-actions"><button class="btn ghost" value="cancel" formnovalidate>Close</button><button type="button" class="btn primary" data-act="new-event" data-day="${day}">Add event</button></div>`, () => {});
+  const dialog = sheet(`<h2>${esc(fmtDate(day))}</h2><div class="cal-day-detail">${js.map(jRow).join('')}${calendarEntries(day, occ).map(e => calendarEntryHtml(e)).join('') || '<p class="x-empty">Nothing planned.</p>'}</div><div class="sheet-actions"><button class="btn ghost" value="cancel" formnovalidate>Close</button><button type="button" class="btn primary" data-act="new-event" data-day="${day}">Add event</button></div>`, () => {});
   dialog.addEventListener('click', e => {
     const el = e.target.closest('[data-act]');
     if (!el || !actions[el.dataset.act]) return;
@@ -1458,7 +1459,9 @@ function viewCalendarBento() {
       const js = ui.calTypes.has('events') ? jewishOn(jl, day).filter(j => j.category !== 'havdalah' && j.category !== 'parashat') : [];
       const holy = jewishOn(jl, day).some(j => j.category === 'holiday' && j.yomtov);
       const cls = [parse(day).getMonth() !== month ? 'other' : '', day === t ? 'today' : '', kosher() && (dow(day) === 6 || holy) ? 'shab' : ''].join(' ');
-      return `<section class="cal-month-day ${cls}" role="gridcell" aria-label="${esc(fmtDate(day))}" data-testid="calendar-day-${day}"><button type="button" class="cal-date" data-act="cal-day-open" data-day="${day}" aria-label="Open ${esc(fmtDate(day))}">${parse(day).getDate()}</button><div class="cal-day-content">${js.map(j => `<div class="cal-entry cal-holiday">${icon('star-david', 12)}<span>${esc(jLabel(j, false))}${j.time ? ' ' + esc(j.time) : ''}</span></div>`).join('')}${entries.map(calendarEntryHtml).join('')}</div></section>`;
+      const items = [...js.map(j => `<div class="cal-entry cal-holiday">${icon('star-david', 12)}<span>${esc(jLabel(j, false))}${j.time ? ' ' + esc(j.time) : ''}</span></div>`), ...entries.map(e => calendarEntryHtml(e, true))];
+      const { shown, more } = cv.monthSlice(items);
+      return `<section class="cal-month-day ${cls}" role="gridcell" aria-label="${esc(fmtDate(day))}" data-testid="calendar-day-${day}"><button type="button" class="cal-date" data-act="cal-day-open" data-day="${day}" aria-label="Open ${esc(fmtDate(day))}">${parse(day).getDate()}</button><div class="cal-day-content">${shown.join('')}${more ? `<button type="button" class="cal-more" data-act="cal-day-open" data-day="${day}" aria-label="${esc(cv.moreLabel(more))} on ${esc(fmtDate(day))}">${esc(cv.moreLabel(more))}</button>` : ''}</div></section>`;
     }).join('');
     const filters = `<div class="cal-filter-wrap"><button type="button" class="btn small cal-filter-button" data-act="cal-filter-open" aria-expanded="${ui.calFiltersOpen}" aria-label="Calendar filters">${icon('filter', 18)} Filters</button>${ui.calFiltersOpen ? `<div class="cal-filter-options" role="group" aria-label="Show on calendar">${[['events','calendar','Events'],['meals','utensils','Meals'],['tasks','check-circle','Dated tasks']].map(([k, ic, label]) => `<button type="button" role="checkbox" aria-checked="${ui.calTypes.has(k)}" data-act="cal-type" data-v="${k}">${icon(ic, 18)} ${label}<span aria-hidden="true">${ui.calTypes.has(k) ? '✓' : '○'}</span></button>`).join('')}</div>` : ''}</div>`;
     body = `<section class="x-card cal-month-card"><div class="cal-month-toolbar">${nav}${filters}</div><div class="cal-type-legend">${[['events','calendar','Events'],['meals','utensils','Meals'],['tasks','check-circle','Dated tasks']].map(([k,ic,label]) => `<span class="${ui.calTypes.has(k) ? '' : 'off'}">${icon(ic,14)}${label}</span>`).join('')}</div><div class="cal-full-grid" role="grid" aria-label="${esc(title)} calendar">${DOW.map(x => `<div class="dh" role="columnheader">${esc(x)}</div>`).join('')}${cells}</div></section>`;
