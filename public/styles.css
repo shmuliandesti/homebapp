@@ -2142,6 +2142,7 @@ div.t-row { cursor: default; }
 .home-people { gap: 7px; }
 .home-people button { min-width: 56px; font-size: .68rem; }
 .person-initial { width: 42px; height: 42px; }
+.person-initial .lic, .sv-who .avatar .lic { color: inherit; }
 .hearth-today { border: 0; border-radius: 20px; padding: 16px 16px 10px; margin-bottom: 16px; }
 .hearth-today .x-head { padding: 0 0 4px; }
 .hearth-today .x-head h2 { font-family: var(--font); font-size: 1.12rem; font-weight: 750; }

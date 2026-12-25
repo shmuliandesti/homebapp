@@ -608,7 +608,8 @@ const xSeg = (act, cur, items, label = '') => `<div class="x-seg" role="group" a
 const xBar = (pct, tone = '') => `<div class="x-bar ${tone}" role="presentation"><i style="width:${Math.max(0, Math.min(100, Math.round(pct || 0)))}%"></i></div>`;
 const clock = (s) => String(s).replace(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i, (_, h, m, ap) => `${h}:${m || '00'} ${ap.toUpperCase()}`);
 const tRow = (time, color, title, attrs = '', tag = 'button') => `<${tag}${tag === 'button' ? ' type="button"' : ''} class="t-row" ${attrs}><span class="t-time">${esc(clock(time))}</span><span class="t-dot" style="--c:${color}" aria-hidden="true"></span><span class="t-title">${title}</span>${tag === 'div' ? '' : icon('chevron', 18)}</${tag}>`;
-const whoRow = (label, act, attr, list, on) => `<div class="home-people who-row" role="group" aria-label="${label}">${list.map((m) => `<button type="button" data-act="${act}" data-${attr}="${esc(m.id)}" aria-pressed="${on(m)}"><span class="person-initial" aria-hidden="true">${esc(initials(m.name))}</span><span>${esc(m.name)}</span></button>`).join('')}</div>`;
+const personSymbol = (m) => m.id === 'family' || !m.id ? icon('everyone', 28) : esc(initials(m.name));
+const whoRow = (label, act, attr, list, on) => `<div class="home-people who-row" role="group" aria-label="${label}">${list.map((m) => `<button type="button" data-act="${act}" data-${attr}="${esc(m.id)}" aria-pressed="${on(m)}"><span class="person-initial" aria-hidden="true">${personSymbol(m)}</span><span>${esc(m.name)}</span></button>`).join('')}</div>`;
 const xCheck = (attrs, on, label) => `<button type="button" class="x-check" ${attrs} aria-pressed="${!!on}" aria-label="${esc(label)}">${icon('check', 14)}</button>`;
 const kindBadge = (k) => (k && kosher() ? xBadge(k, k) : '');
 const daysLeftInMonth = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate(); };
@@ -811,7 +812,7 @@ function viewHomeCrisp() {
   const nLists = clists.listTabs(store.list('lists')).filter((x) => !x.add).length; const left = rows.length - nDone;
   const subs = { calendar: ahead.length ? `${ahead.length} event${ahead.length === 1 ? '' : 's'} today` : 'Nothing left today', chores: !rows.length ? 'None today' : left ? `${left} left today` : 'All done today', grocery: groceryLeft ? `${groceryLeft} item${groceryLeft === 1 ? '' : 's'} to buy` : 'All clear', meals: dinner ? 'Dinner planned' : 'Plan dinner', lists: `${nLists} active lists`, rewards: 'See your stars' };
   const tiles = hearth.HOME_SHORTCUTS.map(([key, label, ic, target]) => `<a class="wh-tile ${key === 'rewards' ? 'reward-tile' : ''}" href="#/${target}" data-act="home-shortcut" data-v="${key}"><span class="wh-ic" aria-hidden="true">${icon(ic, 38)}</span><b>${label}</b><span class="wh-sub">${esc(subs[key])}</span></a>`).join('');
-  const people = `<div class="home-people" role="group" aria-label="Today for">${[FAMILY, ...members()].map((m) => `<button type="button" data-act="home-who" data-v="${esc(m.id)}" aria-pressed="${person === m.id}"><span class="person-initial" aria-hidden="true">${esc(initials(m.name))}</span><span>${esc(m.name)}</span></button>`).join('')}</div>`;
+  const people = `<div class="home-people" role="group" aria-label="Today for">${[FAMILY, ...members()].map((m) => `<button type="button" data-act="home-who" data-v="${esc(m.id)}" aria-pressed="${person === m.id}"><span class="person-initial" aria-hidden="true">${personSymbol(m)}</span><span>${esc(m.name)}</span></button>`).join('')}</div>`;
   const dueTasks = rows.filter((x) => !x.done && choreview.cleanTime(x.c.time)).map((x) => { return { min: toMinS(choreview.cleanTime(x.c.time)), html: tRow(fmtTime(choreview.cleanTime(x.c.time)), 'var(--terra)', esc(x.c.title), `href="#/chores" title="${esc(x.k.name)}"`, 'a') }; });
   const dayRows = [...ahead.map((e) => ({ min: e.allDay ? -1 : toMinS(e.start), html: evRow(e, t) })), ...dueTasks].sort((a, b) => a.min - b.min);
   const open = localStorage.getItem(HOME_MORE_KEY) === '1';
@@ -839,7 +840,7 @@ function viewHomeSimple(id) {
   const toMinS = (x) => { const m = /^(\d{1,2}):(\d{2})/.exec(x || ''); return m ? +m[1] * 60 + +m[2] : -1; };
   const evs = occurrences(store.list('events'), t, t).filter((e) => hearth.eventFor(e, id)).sort((a, b) => (a.allDay ? -1 : toMinS(a.start)) - (b.allDay ? -1 : toMinS(b.start)))
     .filter((e) => e.allDay || toMinS(e.end || e.start) >= nowMin);
-  const chip = (m) => `<button type="button" class="sv-who${id === m.id ? ' on' : ''}" data-act="simple-who" data-v="${esc(m.id)}" aria-pressed="${id === m.id}"><span class="avatar" style="background:${m.color}">${esc(m.emoji || initials(m.name))}</span><span>${esc(m.name)}</span></button>`;
+  const chip = (m) => `<button type="button" class="sv-who${id === m.id ? ' on' : ''}" data-act="simple-who" data-v="${esc(m.id)}" aria-pressed="${id === m.id}"><span class="avatar" style="background:${m.color}">${m.id === 'family' ? icon('everyone', 28) : esc(m.emoji || initials(m.name))}</span><span>${esc(m.name)}</span></button>`;
   const rows = []; for (const k of kid ? [who] : who ? [] : kids()) for (const c of choresFor(k.id, t)) rows.push({ c, k, done: !!choreDone(c.id, t) });
   const choreRow = ({ c, k, done }) => { const emo = choreview.choreEmoji(c);
     return `<button type="button" class="sv-chore${done ? ' done' : ''}" data-act="toggle-chore" data-from="home" data-id="${esc(c.id)}" data-day="${t}" aria-pressed="${done}"><span class="sv-box" aria-hidden="true">${done ? icon('check', 22) : ''}</span><span class="sv-ct">${emo ? esc(emo) + ' ' : ''}${esc(c.title)}</span>${kid ? '' : `<span class="sv-by">${esc(k.name)}</span>`}</button>`; };
@@ -2774,9 +2775,9 @@ function whoButton() {
   const ms = members(); const open = !!ui.calWhoOpen; const any = ui.calWho.size > 0;
   const faces = ms.map((m) => `<span class="who-face ${any && !ui.calWho.has(m.id) ? 'off' : ''}" style="background:${m.color}" aria-hidden="true">${esc(initialOf(m.name))}</span>`).join('');
   const label = whoLabel(ui.calWho, ms);
-  const row = (m) => { const on = m.id === 'family' ? !any : ui.calWho.has(m.id); return `<button class="who-opt ${on ? 'sel' : ''}" role="menuitemcheckbox" aria-checked="${on}" data-act="toggle-member" data-id="${m.id}"><span class="dot" style="background:${m.color}"></span><span class="who-name">${esc(m.name)}</span><span class="who-check" aria-hidden="true">${on ? '✓' : ''}</span></button>`; };
+  const row = (m) => { const on = m.id === 'family' ? !any : ui.calWho.has(m.id); return `<button class="who-opt ${on ? 'sel' : ''}" role="menuitemcheckbox" aria-checked="${on}" data-act="toggle-member" data-id="${m.id}"><span aria-hidden="true">${m.id === 'family' ? icon('everyone', 22) : `<span class="dot" style="background:${m.color}"></span>`}</span><span class="who-name">${esc(m.name)}</span><span class="who-check" aria-hidden="true">${on ? '✓' : ''}</span></button>`; };
   return `<div class="who-wrap">
-      <button class="who-btn ${open || any ? 'on' : ''}" data-act="who-open" aria-haspopup="true" aria-expanded="${open}" aria-label="Show events for: ${esc(label)}"><span class="who-faces">${faces}</span><span class="who-label">${esc(label)} <span class="who-caret" aria-hidden="true">▾</span></span></button>
+      <button class="who-btn ${open || any ? 'on' : ''}" data-act="who-open" aria-haspopup="true" aria-expanded="${open}" aria-label="Show events for: ${esc(label)}"><span class="who-faces">${any ? faces : icon('everyone', 28)}</span><span class="who-label">${esc(label)} <span class="who-caret" aria-hidden="true">▾</span></span></button>
       ${open ? `<div class="who-pop" role="menu" aria-label="Show whose events">${[FAMILY, ...ms].map(row).join('')}<div class="who-foot"><button class="who-done" data-act="who-done">Done</button></div></div>` : ''}
     </div>`;
 }
@@ -2800,7 +2801,7 @@ function sheet(html, onSubmit, bar = '') {
   const first = form.querySelector('input[type=text]'); if (first && !first.value) first.focus();
   return d;
 }
-const whoPick = (selected = []) => `<div class="who-pick" role="group" aria-label="Who">${[FAMILY, ...members()].map((m) => `<label style="--c:${m.color}"><input type="checkbox" name="who" value="${m.id}" ${selected.includes(m.id) ? 'checked' : ''}><span><span class="dot" style="background:${m.color}"></span>${esc(m.name)}</span></label>`).join('')}</div>`;
+const whoPick = (selected = []) => `<div class="who-pick" role="group" aria-label="Who">${[FAMILY, ...members()].map((m) => `<label style="--c:${m.color}"><input type="checkbox" name="who" value="${m.id}" ${selected.includes(m.id) ? 'checked' : ''}><span>${m.id === 'family' ? icon('everyone', 22) : `<span class="dot" style="background:${m.color}"></span>`}${esc(m.name)}</span></label>`).join('')}</div>`;
 const daysPick = (selected = [], name = 'days') => `<div class="days-pick" role="group" aria-label="Days">${DOW.map((x, i) => `<label><input type="checkbox" name="${name}" value="${i}" ${selected.includes(i) ? 'checked' : ''}><span>${x === 'Shabbos' ? 'Shab' : x}</span></label>`).join('')}</div>`;
 
 // Repeat choices; "monthly" comes in Samsung's three flavours, labelled from the start date.
