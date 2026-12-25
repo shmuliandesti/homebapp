@@ -19,6 +19,7 @@ export type Database = {
           fire_at: string
           key: string
           payload: string
+          recipient: string | null
           sent_at: string | null
           vault: string
         }
@@ -27,6 +28,7 @@ export type Database = {
           fire_at: string
           key: string
           payload: string
+          recipient?: string | null
           sent_at?: string | null
           vault: string
         }
@@ -34,6 +36,7 @@ export type Database = {
           fire_at?: string
           key?: string
           payload?: string
+          recipient?: string | null
           sent_at?: string | null
           vault?: string
         }

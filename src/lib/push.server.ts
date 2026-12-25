@@ -137,13 +137,13 @@ export async function vaultExists(vault: string): Promise<boolean> {
   return !!data;
 }
 
-export type Reminder = { key: string; at: number; payload: string; h: string };
+export type Reminder = { key: string; at: number; payload: string; h: string; recipient?: string | null | undefined };
 /** Replaces a family's upcoming reminders with the set its device just worked out. */
-export async function syncReminders(vault: string, list: Reminder[]): Promise<void> {
-  const { data: have, error } = await supabaseAdmin.from("push_reminders").select("key, fire_at, payload, sent_at").eq("vault", vault);
+export async function syncReminders(vault: string, list: Reminder[], device?: string): Promise<void> {
+  const { data: have, error } = await supabaseAdmin.from("push_reminders").select("key, fire_at, payload, sent_at, recipient").eq("vault", vault);
   if (error) throw new Error(error.message);
   const want = new Map(list.map((r) => [r.key, r]));
-  const gone = (have ?? []).filter((r) => !want.has(r.key)).map((r) => r.key);
+  const gone = (have ?? []).filter((r) => (!r.key.startsWith("device:") || (device && r.key.startsWith(`device:${device}:`))) && !want.has(r.key)).map((r) => r.key);
   if (gone.length) {
     const { error: e } = await supabaseAdmin.from("push_reminders").delete().eq("vault", vault).in("key", gone);
     if (e) throw new Error(e.message);
@@ -160,9 +160,9 @@ export async function syncReminders(vault: string, list: Reminder[]): Promise<vo
     } catch {
       sameText = false;
     }
-    if (!moved && sameText) continue;
+    if (!moved && sameText && (cur?.recipient || null) === (r.recipient || null)) continue;
     // A reminder that moved fires again at its new time; one that only changed wording keeps its sent mark.
-    rows.push({ vault, key: r.key, fire_at: fireAt, payload: r.payload, sent_at: moved ? null : (cur?.sent_at ?? null) });
+    rows.push({ vault, key: r.key, recipient: r.recipient || null, fire_at: fireAt, payload: r.payload, sent_at: moved ? null : (cur?.sent_at ?? null) });
   }
   if (rows.length) {
     const { error: e } = await supabaseAdmin.from("push_reminders").upsert(rows);
@@ -174,7 +174,7 @@ export async function syncReminders(vault: string, list: Reminder[]): Promise<vo
 export async function sendDue(now = Date.now()): Promise<{ sent: number }> {
   const { data: due, error } = await supabaseAdmin
     .from("push_reminders")
-    .select("vault, key")
+    .select("vault, key, recipient")
     .is("sent_at", null)
     .lte("fire_at", new Date(now).toISOString())
     .gte("fire_at", new Date(now - 30 * 60e3).toISOString())
@@ -189,8 +189,8 @@ export async function sendDue(now = Date.now()): Promise<{ sent: number }> {
     const keys = due.filter((r) => r.vault === v).map((r) => r.key);
     await supabaseAdmin.from("push_reminders").update({ sent_at: new Date(now).toISOString() }).eq("vault", v).in("key", keys);
   }
-  const { data: subs } = await supabaseAdmin.from("push_subscriptions").select("endpoint").in("vault", vaults).limit(2000);
-  const results = await Promise.all((subs ?? []).map(async (s) => [s.endpoint, await wake(s.endpoint)] as const));
+  const { data: subs } = await supabaseAdmin.from("push_subscriptions").select("endpoint, vault").in("vault", vaults).limit(2000);
+  const results = await Promise.all((subs ?? []).filter(s=>due.some(r=>r.vault===s.vault && (!r.recipient || r.recipient===s.endpoint))).map(async (s) => [s.endpoint, await wake(s.endpoint)] as const));
   const dead = results.filter(([, r]) => r === "gone").map(([e]) => e);
   if (dead.length) await supabaseAdmin.from("push_subscriptions").delete().in("endpoint", dead);
   return { sent: due.length };

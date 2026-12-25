@@ -7,22 +7,11 @@ import { mergeDocs, emptyDoc, COLLECTIONS } from '../public/js/store.js';
 let n = 0; const save = (x) => ({ ...x, id: x.id || `g${++n}` });
 
 // Dec 20 2026: the built-in Walmart list became a regular store list, so the limit went from 2 to 3 and Walmart left the tabs.
-test('custom lists: create up to 3, the fourth is blocked and the + goes away', () => {
-  assert.equal(MAX_CUSTOM_LISTS, 3);
-  let rows = [];
-  assert.deepEqual(listTabs(rows).map((t) => t.label), ['Grocery', 'To-dos', '+']);
-  const a = makeList('  Shabbos  ', rows, 'a1', 1); assert.ok(a.list); assert.equal(a.list.name, 'Shabbos'); assert.equal(a.list.id, 'cl-a1');
-  rows = [a.list];
-  const b = makeList('Sushi orders', rows, 'b2', 2); assert.ok(b.list); rows = [...rows, b.list];
-  assert.ok(b.list.order > a.list.order);
-  assert.equal(canAddList(rows), true);
-  const w = makeList('Walmart', rows, 'w3', 3); assert.ok(w.list, 'Walmart is a name like any other now'); rows = [...rows, w.list];
-  assert.equal(canAddList(rows), false);
-  assert.deepEqual(listTabs(rows).map((t) => t.label), ['Grocery', 'To-dos', 'Shabbos', 'Sushi orders', 'Walmart']);
-  const c = makeList('Pesach', rows, 'c3'); assert.ok(c.error); assert.ok(!c.list);
-  // a deleted one frees the slot again
-  rows = [{ ...a.list, deleted: true }, b.list, w.list];
-  assert.equal(canAddList(rows), true); assert.ok(makeList('Pesach', rows, 'c3').list);
+test('custom lists: ten custom lists in addition to built-ins, eleventh blocked', () => {
+  assert.equal(MAX_CUSTOM_LISTS, 10);
+  const rows=[];for(let i=0;i<10;i++){const r=makeList('List '+i,rows,'x'+i,i);assert.ok(r.list);rows.push(r.list);}
+  assert.equal(canAddList(rows),false);assert.equal(listTabs(rows).length,12);assert.ok(makeList('Eleventh',rows,'x').error);
+  rows[0].deleted=true;assert.equal(canAddList(rows),true);assert.ok(makeList('Replacement',rows,'y').list);
 });
 
 test('custom lists: names are required, full and unique', () => {

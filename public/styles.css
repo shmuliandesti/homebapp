@@ -2794,3 +2794,10 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .todo-page > .sec-head { margin: -4px 0; }
 .hol-todos .sec-head h2 { min-width: 0; }
 .todo-group { margin: 6px 0 -4px; font-family: var(--font-body, inherit); font-size: .95rem; font-weight: 700; color: var(--muted); }
+
+/* Quiet household tools: retain Warm Hearth typography and tokens. */
+.list-tools { display:flex; flex-wrap:wrap; gap:6px; }
+.sec-head { flex-wrap:wrap; }
+.templates-section { margin-top:28px; border-top:1px solid var(--line); padding-top:16px; }
+.template-row { padding:14px 0; border-bottom:1px solid var(--line); display:grid; gap:8px; }
+.template-row small { color:var(--muted); }

@@ -33,7 +33,7 @@ export const isUnscheduledMeal = (p) => !!p && !p.deleted && !p.date;
 export function combineMealPlans(current, incoming, date, slot) {
   const ids = [...new Set([...planIdsOf(current), ...planIdsOf(incoming)])];
   const foods = [...new Set([...foodsOf(current), ...foodsOf(incoming)])];
-  return { ...(current || {}), id: `${date}|${slot}`, date, slot, mealIds: ids, mealId: ids[0] || '', foods: foods.join('\n') };
+  return { ...(current || {}), ...(incoming?.prep ? {prep:incoming.prep} : {}), id: `${date}|${slot}`, date, slot, mealIds: ids, mealId: ids[0] || '', foods: foods.join('\n') };
 }
 
 // Moves plans in the old Shabbos slots to the standard slots on the same date:

@@ -42,3 +42,12 @@
 - [x] Categories from the items themselves, Other last, synced; Undo restores the previous grouping.
 - [x] Back from an open list returns to the Lists page; "Swipe to Delete" hint under lists.
 - [x] Check with the real assistant on phone and desktop.
+
+# Practical household upgrades (approved Dec 25)
+- [x] Ten visible custom lists and ten independent templates beneath Lists; pantry checks.
+- [x] Share/Export text and PDF snapshots on every list.
+- [x] Event addresses, to-do and chore reminders, meal Prep Ahead and kosher filters.
+- [x] Dedicated yahrtzeit dates and reminders.
+- [x] Recipient-aware closed-app morning summaries and pantry nudges.
+- [x] Brain Dump quick wins and tests; phone/desktop verification.
+- [ ] Owner checks real notification delivery after publishing (requires an installed phone and notification permission).

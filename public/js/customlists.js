@@ -7,7 +7,7 @@
 import { mergeIngredient, normName } from './lists.js';
 
 // 3 since Dec 20 2026: the built-in Walmart list became a regular store list, so the family keeps the same room.
-export const MAX_CUSTOM_LISTS = 3;
+export const MAX_CUSTOM_LISTS = 10;
 export const BUILTIN_LISTS = [['grocery', 'Grocery'], ['todos', 'To-dos']];
 export const NAME_MAX = 24;
 

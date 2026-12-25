@@ -180,3 +180,9 @@ test('locking the device forgets the family key kept for reminders and stops its
   assert.match(pushSrc, /export async function disable[\s\S]*rememberSession\(null\)[\s\S]*op: 'unsubscribe'[\s\S]*sub\.unsubscribe\(\)/);
   assert.match(app, /setSession\(null\);\n[^\n]*\n  push\.disable\(was, swReg\)\.finally/);
 });
+
+test('household proposals: template copies, event address/notes, and meal prep stay in review', () => {
+  const ctx={today:'2026-12-25',memberIds:['mom'],kidIds:[],listIds:['grocery'],slotKeys:['dinner'],templates:[{id:'tpl-friday',name:'Friday checklist'}],viewer:{role:'parent'}};
+  const plan=asst.cleanPlan({actions:[{kind:'template',op:'add',target_id:'tpl-friday',title:'This Friday'},{kind:'event',title:'Dentist',date:'2026-12-31',start:'16:00',location:'123 Main Street',notes:'Bring card'},{kind:'meal',title:'Salmon',date:'2027-01-01',slot:'dinner',notes:'Thaw salmon',prep_date:'2026-12-31',prep_time:'19:00'}]},ctx);
+  assert.equal(plan.actions.length,3);assert.equal(plan.actions[0].id,'tpl-friday');assert.equal(plan.actions[1].location,'123 Main Street');assert.equal(plan.actions[1].notes,'Bring card');assert.deepEqual(plan.actions[2].prep,{text:'Thaw salmon',date:'2026-12-31',time:'19:00'});
+});

@@ -6,8 +6,9 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   e.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const c of all) { if ('focus' in c) { await c.focus(); return; } }
-    if (self.clients.openWindow) await self.clients.openWindow('./#/calendar');
+    const url = new URL(e.notification.data?.url || './#/calendar', self.location.origin); if(url.origin!==self.location.origin)return;
+    for (const c of all) { if ('focus' in c) { await c.navigate(url.href);await c.focus(); return; } }
+    if (self.clients.openWindow) await self.clients.openWindow(url.href);
   })());
 });
 
@@ -30,14 +31,14 @@ async function showDue() {
   try {
     const s = await savedSession();
     if (s && s.vault && s.rawKey) {
-      const r = await fetch('/api/push', { method: 'POST', headers: { 'content-type': 'application/json', 'x-homebase-vault': s.vault }, body: '{"op":"due"}' });
+      const r = await fetch('/api/push', { method: 'POST', headers: { 'content-type': 'application/json', 'x-homebase-vault': s.vault }, body: JSON.stringify({op:'due',endpoint:(await self.registration.pushManager.getSubscription())?.endpoint || ''}) });
       const j = await r.json();
       const key = await crypto.subtle.importKey('raw', unb64(s.rawKey), 'AES-GCM', false, ['decrypt']);
       for (const rem of (j && j.reminders) || []) {
         try {
           const p = JSON.parse(rem.payload);
           const text = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(p.iv) }, key, unb64(p.data))));
-          await self.registration.showNotification(String(text.title || 'Reminder'), { body: String(text.body || ''), tag: rem.key, ...ICON });
+          await self.registration.showNotification(String(text.title || 'Reminder'), { body: String(text.body || ''), tag: rem.key, data:{url:text.url || '#/calendar'}, ...ICON });
           shown++;
         } catch { /* a reminder from before a passcode change: skip it */ }
       }

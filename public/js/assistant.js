@@ -21,7 +21,7 @@ export function counter(sec, max = MAX_RECORD_SEC) {
   return `${f(Math.min(Math.max(0, sec), max))} of ${f(max)}`;
 }
 export const saveLabel = (n) => (n ? `Save ${n} selected` : 'Nothing selected');
-export const KIND_LABEL = { shopping: 'Shopping', event: 'Calendar', todo: 'To-do', meal: 'Meal plan', chore: 'Chore', routine: 'Routine', reward: 'Reward', stars: 'Stars', leftover: 'Leftover', place: 'Saved place', person: 'Person', sitter_step: 'Babysitter guide', sitter_guide: 'Babysitter guide' };
+export const KIND_LABEL = { template: 'Template copy', shopping: 'Shopping', event: 'Calendar', todo: 'To-do', meal: 'Meal plan', chore: 'Chore', routine: 'Routine', reward: 'Reward', stars: 'Stars', leftover: 'Leftover', place: 'Saved place', person: 'Person', sitter_step: 'Babysitter guide', sitter_guide: 'Babysitter guide' };
 export const KIND_COLLECTION = { shopping: 'grocery', event: 'events', todo: 'todos', meal: 'mealPlan', chore: 'chores', routine: 'chores', reward: 'rewards', leftover: 'leftovers', place: 'funSaved', person: 'members', sitter_step: 'sitter' };
 /** Changes that each need their own "are you sure", naming the item. */
 export const needsConfirm = (a) => a.op === 'delete' || a.op === 'redeem' || a.op === 'share';
@@ -64,16 +64,17 @@ export function buildContext(doc, opts) {
     data = {
       people: members.map((m) => ({ ...pick(m, ['id', 'name', 'birthdate', 'age']), role: m.role === 'kid' ? 'child' : 'parent' })),
       lists: opts.lists || [],
+      templates: live(doc,'templates').map(t=>pick(t,['id','name','items'])).concat((opts.templates||[]).filter(t=>!live(doc,'templates').some(x=>x.id===t.id))),
       meal_slots: (opts.slots || []).map(([k, l]) => ({ key: k, label: l })),
       events: live(doc, 'events').filter((e) => soon(e.date) || (e.recur && e.recur.freq && e.recur.freq !== 'none' && !(e.recur.until && e.recur.until < today))).sort((a, b) => String(a.date).localeCompare(String(b.date))).slice(0, 150)
-        .map((e) => ({ ...pick(e, ['id', 'title', 'date', 'start', 'end', 'who', 'notes']), repeats: e.recur && e.recur.freq !== 'none' ? e.recur.freq : undefined, reminder_minutes: Number(e.remind) || undefined })),
+        .map((e) => ({ ...pick(e, ['id', 'title', 'date', 'start', 'end', 'who', 'notes', 'location']), repeats: e.recur && e.recur.freq !== 'none' ? e.recur.freq : undefined, reminder_minutes: Number(e.remind) || undefined })),
       shopping: live(doc, 'grocery').filter((g) => !g.done).slice(0, 250).map((g) => ({ id: g.id, name: g.name, list: g.list || 'grocery' })),
-      todos: live(doc, 'todos').filter((t) => !t.done).slice(0, 200).map((t) => pick(t, ['id', 'title', 'due', 'who'])),
+      todos: live(doc, 'todos').filter((t) => !t.done).slice(0, 200).map((t) => pick(t, ['id', 'title', 'due', 'who', 'notes', 'recur', 'reminderTime'])),
       chores: chores.filter((c) => !(c.steps || []).length).slice(0, 80).map(chore),
       routines: chores.filter((c) => (c.steps || []).length).slice(0, 40).map(chore),
       stars: [...kidIds].map((id) => ({ child: id, stars: opts.stars ? opts.stars(id) : 0 })),
       rewards: rewards.slice(0, 40).map((r) => pick(r, ['id', 'title', 'cost'])),
-      meal_plan: live(doc, 'mealPlan').filter((p) => !p.date || soon(p.date)).sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).slice(0, 80).map((p) => ({ id: p.id, date: p.date || '', slot: p.slot, food: opts.planName ? opts.planName(p) : '', unscheduled: !p.date })).filter((p) => p.food),
+      meal_plan: live(doc, 'mealPlan').filter((p) => !p.date || soon(p.date)).sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).slice(0, 80).map((p) => ({ id: p.id, date: p.date || '', slot: p.slot, food: opts.planName ? opts.planName(p) : '', unscheduled: !p.date, prep:p.prep })).filter((p) => p.food),
       recipes: live(doc, 'meals').slice(0, 120).map((m) => pick(m, ['id', 'name'])),
       leftovers: live(doc, 'leftovers').filter((l) => !l.done).map((l) => pick(l, ['id', 'name', 'made', 'useBy'])),
       holidays: live(doc, 'holidays').slice(0, 30).map((h) => pick(h, ['id', 'name', 'date', 'start', 'end', 'adults', 'kids'])),
@@ -123,7 +124,7 @@ export function cleanPlan(raw, ctx) {
     const remind = Math.max(0, Math.min(20160, Math.round(Number(r.reminder_minutes) || 0)));
     const out = [];
     if (op === 'add') {
-      if (kind === 'shopping') {
+      if (kind === 'template') { const t=(ctx.templates||[]).find(t=>t.id===r.target_id);if(!t)skip(title || 'Template','I couldn’t find that template.');else out.push({op,kind,id:t.id,title:title || t.name}); } else if (kind === 'shopping') {
         const list = (ctx.listIds || []).includes(r.list_id) ? r.list_id : 'grocery';
         const open = ctx.openNames ? ctx.openNames(list) : new Set();
         for (const x of Array.isArray(r.items) ? r.items.slice(0, 40) : []) {
@@ -132,9 +133,9 @@ export function cleanPlan(raw, ctx) {
           out.push({ op, kind, item, list, already: open.has(norm(item)) });
         }
       } else if (!title) { continue; }
-      else if (kind === 'event') { if (!date) skip(title, 'I couldn’t tell which day, so I didn’t guess.'); else out.push({ op, kind, title, date, start, end, allDay: !start, who: who.length ? who : ['family'], remind: start || remind >= 1440 ? remind : 0 }); }
-      else if (kind === 'todo') out.push({ op, kind, title, due: date, who: who[0] || '' });
-      else if (kind === 'meal') { if (r.date && !date) skip(title, 'I couldn’t tell which day, so I didn’t guess.'); else out.push({ op, kind, title, date, slot: (ctx.slotKeys || []).includes(r.slot) ? r.slot : ((ctx.slotKeys || []).includes('dinner') ? 'dinner' : (ctx.slotKeys || [])[0] || 'dinner') }); }
+      else if (kind === 'event') { if (!date) skip(title, 'I couldn’t tell which day, so I didn’t guess.'); else out.push({ op, kind, title, date, start, end, allDay: !start, who: who.length ? who : ['family'], location:tidy(r.location,300), notes:tidy(r.notes,1000), remind: start || remind >= 1440 ? remind : 0 }); }
+      else if (kind === 'todo') out.push({ op, kind, title, due: date, who: who[0] || '', notes:tidy(r.notes,1000), recur:{freq:['daily','weekly','monthly','yearly'].includes(r.repeat) && date?r.repeat:'none'}, reminderTime:date && start && remind?start:'' });
+      else if (kind === 'meal') { if (r.date && !date) skip(title, 'I couldn’t tell which day, so I didn’t guess.'); else out.push({ op, kind, title, date, prep: validDate(r.prep_date) && validTime(r.prep_time) && r.notes ? {text:tidy(r.notes,300),date:r.prep_date,time:r.prep_time}:null, slot: (ctx.slotKeys || []).includes(r.slot) ? r.slot : ((ctx.slotKeys || []).includes('dinner') ? 'dinner' : (ctx.slotKeys || [])[0] || 'dinner') }); }
       else if (kind === 'chore' || kind === 'routine') {
         const steps = (Array.isArray(r.steps) ? r.steps : []).map((s) => tidy(s, 80)).filter(Boolean).slice(0, 20);
         const days = [...new Set((Array.isArray(r.days) ? r.days : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))].sort();
@@ -161,6 +162,10 @@ export function cleanPlan(raw, ctx) {
         else out.push({ op, kind, id: rec.id, title: name });
       } else {
         const patch = {};
+        if(r.location && kind==='event')patch.location=tidy(r.location,300);
+        if(r.notes && (kind==='event'||kind==='todo'))patch.notes=tidy(r.notes,1000);
+        if(kind==='meal' && validDate(r.prep_date) && validTime(r.prep_time) && r.notes)patch.prep={text:tidy(r.notes,300),date:r.prep_date,time:r.prep_time};
+        if(kind==='todo'){if(['daily','weekly','monthly','yearly'].includes(r.repeat))patch.recur={freq:r.repeat};if(start && remind)patch.reminderTime=start;}
         if (title && title !== name && kind !== 'meal') patch.title = title;
         if (kind === 'meal' && title) patch.title = title;
         if (date) patch.date = date;

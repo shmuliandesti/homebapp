@@ -26,6 +26,7 @@ export const brainContextSchema = z.object({
 export type BrainContext = z.infer<typeof brainContextSchema>;
 
 export const KINDS = [
+  "template",
   "shopping",
   "event",
   "todo",
@@ -57,7 +58,7 @@ const PLAN_SCHEMA = {
         additionalProperties: false,
         required: [
           "op", "kind", "target_id", "title", "items", "list_id", "date", "start", "end", "who",
-          "reminder_minutes", "stars", "days", "steps", "slot", "done", "notes",
+          "reminder_minutes", "stars", "days", "steps", "slot", "done", "notes", "location", "repeat", "prep_date", "prep_time",
         ],
         properties: {
           op: { type: "string", enum: [...OPS] },
@@ -77,6 +78,10 @@ const PLAN_SCHEMA = {
           slot: { type: "string" },
           done: { type: "boolean" },
           notes: { type: "string" },
+          location: { type: "string" },
+          repeat: { type: "string", enum: ["", "none", "daily", "weekly", "monthly", "yearly"] },
+          prep_date: { type: "string" },
+          prep_time: { type: "string" },
         },
       },
     },
@@ -124,6 +129,9 @@ ANSWERING
 - You cannot send texts, emails or messages, and you cannot record spending. If asked, say so.
 
 PROPOSING CHANGES: one entry in "actions" per change. Fields a change does not use are "" , [] , 0 or false; "reminder_minutes" is 0 when no reminder was asked.
+- For events put a stated address in "location"; never invent or look one up. Preserve stated "notes". For to-dos a stated repeat uses "repeat" and a reminder uses "start" as its chosen local time; ask for a date/time if missing.
+- For meal Prep Ahead, "notes" is the prep instruction, "prep_date" and "prep_time" are the explicitly chosen preparation date and time. Ask when unspecified; never guess. Updates may set these fields on an existing meal plan.
+- kind "template", op "add": explicitly copy a named template into an independent list. "target_id" is the template id, "title" is the new list name. Clarify duplicate names or a missing template. Never change the original. Do not copy a template unless explicitly asked.
 - op "add":
   - kind "shopping": things to buy. "items" = each product (short, capitalized, quantity only if said). One action per list. "list_id" = the list whose name or store was named, else "grocery". "title" = short summary.
   - kind "event": something on a day. "title" short, naming the person when one was said. "date" YYYY-MM-DD. "start"/"end" 24-hour HH:MM; both "" for all day; "end" "" when not said. "who" = member ids, [] for everyone. "reminder_minutes" = minutes before the start when a reminder was asked ("two hours before" = 120, "the day before" = 1440).

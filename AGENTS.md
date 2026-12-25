@@ -38,3 +38,6 @@ use the editor.
 - AI features call the Lovable AI Gateway SDK from their own server route (`src/routes/api/brain.ts` with `src/lib/*.server.ts`), not from the original server code, and the route accepts only a family whose vault exists. Why: the key stays on the server and only synced families can spend AI usage.
 - Closed-app reminders use standard web push from `src/lib/push.server.ts` (Web Crypto only), with `/api/push` for devices and a managed once-a-minute schedule on `/api/public/jobs/send-reminders`. Pushes carry no content; the service worker fetches reminder text encrypted with the family key. Why: the server must never read family data.
 - The assistant's rules (what is sent, what a plan may contain, child limits) live in the pure `public/js/assistant.js`, tested in `test/assistant.test.mjs`; the server repeats the child limit. Why: the rules stay testable and a native app can mirror them.
+
+- Browser package helpers for the original public modules are bundled from `public/js/household-vendor.entry.js` with Bun into `household-vendor.js`; rebuild that bundle when its dependencies change. Why: public scripts cannot resolve bare package imports.
+- Notification preferences use one synced `notificationPrefs` record per device; last-shown bookkeeping stays device-local. Why: notification checks must never overwrite family settings.
