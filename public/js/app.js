@@ -524,7 +524,7 @@ function pageIntro(r, titles, sub) {
   if (r === 'chores') tag = ({ routines: 'Good habits, brighter days.', rewards: 'Positive choices, real progress.' })[ui.taskSection] || tag;
   const listHub = r === 'lists' && !ui.listOpen;
   const selected = listHub && ui.exportMode ? ui.listMulti?.size || 0 : 0;
-  const shareBox = selected ? `<div class="list-share-popover"><span role="status" aria-label="${selected} list${selected === 1 ? '' : 's'} selected">${selected}</span><button type="button" class="icon-btn" data-act="lists-pdf" aria-label="Share/Export selected lists" title="Share/Export selected lists">${icon('share',20)}</button></div>` : '';
+  const shareBox = selected ? `<div class="list-share-popover"><span role="status" aria-label="${selected} list${selected === 1 ? '' : 's'} selected">${selected} selected</span><button type="button" class="icon-btn" data-act="lists-pdf" aria-label="Share/Export selected lists" title="Share/Export selected lists">${icon('share',20)}</button></div>` : '';
   return `<div class="page-intro${more ? ' has-more' : ''}${listHub ? ' has-list-sharing' : ''}"><h1>${esc(title)}</h1><p>${esc(tag)}</p>${more}${shareBox}${meta ? `<small>${esc(meta)}</small>` : ''}</div>`;
 }
 function rerender() {
