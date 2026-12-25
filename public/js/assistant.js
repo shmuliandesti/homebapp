@@ -73,7 +73,7 @@ export function buildContext(doc, opts) {
       routines: chores.filter((c) => (c.steps || []).length).slice(0, 40).map(chore),
       stars: [...kidIds].map((id) => ({ child: id, stars: opts.stars ? opts.stars(id) : 0 })),
       rewards: rewards.slice(0, 40).map((r) => pick(r, ['id', 'title', 'cost'])),
-      meal_plan: live(doc, 'mealPlan').filter((p) => soon(p.date)).sort((a, b) => String(a.date).localeCompare(String(b.date))).slice(0, 80).map((p) => ({ id: p.id, date: p.date, slot: p.slot, food: opts.planName ? opts.planName(p) : '' })).filter((p) => p.food),
+      meal_plan: live(doc, 'mealPlan').filter((p) => !p.date || soon(p.date)).sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).slice(0, 80).map((p) => ({ id: p.id, date: p.date || '', slot: p.slot, food: opts.planName ? opts.planName(p) : '', unscheduled: !p.date })).filter((p) => p.food),
       recipes: live(doc, 'meals').slice(0, 120).map((m) => pick(m, ['id', 'name'])),
       leftovers: live(doc, 'leftovers').filter((l) => !l.done).map((l) => pick(l, ['id', 'name', 'made', 'useBy'])),
       holidays: live(doc, 'holidays').slice(0, 30).map((h) => pick(h, ['id', 'name', 'date', 'start', 'end', 'adults', 'kids'])),
@@ -134,7 +134,7 @@ export function cleanPlan(raw, ctx) {
       } else if (!title) { continue; }
       else if (kind === 'event') { if (!date) skip(title, 'I couldn’t tell which day, so I didn’t guess.'); else out.push({ op, kind, title, date, start, end, allDay: !start, who: who.length ? who : ['family'], remind: start || remind >= 1440 ? remind : 0 }); }
       else if (kind === 'todo') out.push({ op, kind, title, due: date, who: who[0] || '' });
-      else if (kind === 'meal') { if (!date) skip(title, 'I couldn’t tell which day, so I didn’t guess.'); else out.push({ op, kind, title, date, slot: (ctx.slotKeys || []).includes(r.slot) ? r.slot : ((ctx.slotKeys || []).includes('dinner') ? 'dinner' : (ctx.slotKeys || [])[0] || 'dinner') }); }
+      else if (kind === 'meal') { if (r.date && !date) skip(title, 'I couldn’t tell which day, so I didn’t guess.'); else out.push({ op, kind, title, date, slot: (ctx.slotKeys || []).includes(r.slot) ? r.slot : ((ctx.slotKeys || []).includes('dinner') ? 'dinner' : (ctx.slotKeys || [])[0] || 'dinner') }); }
       else if (kind === 'chore' || kind === 'routine') {
         const steps = (Array.isArray(r.steps) ? r.steps : []).map((s) => tidy(s, 80)).filter(Boolean).slice(0, 20);
         const days = [...new Set((Array.isArray(r.days) ? r.days : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))].sort();

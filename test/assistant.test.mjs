@@ -95,6 +95,28 @@ test('never invents a date: an event or dinner with no real day is named as not 
   assert.deepEqual(plan.skipped.map((s) => s.name), ['Zoo trip', 'Tacos']);
 });
 
+test('undated tacos and pasta stay meals, never to-dos or guessed dates', () => {
+  const plan = asst.cleanPlan({ actions: ['Tacos', 'Pasta'].map((title) => ({ ...blank, kind: 'meal', title, slot: 'dinner' })) }, ctx());
+  assert.deepEqual(plan.actions.map((a) => [a.title, a.kind, a.date, a.slot, a.on]), [['Tacos', 'meal', '', 'dinner', true], ['Pasta', 'meal', '', 'dinner', true]]);
+  assert.deepEqual(plan.skipped, []);
+});
+
+test('the assistant sees unscheduled meals for follow-ups, and can schedule the same item', () => {
+  const idea = { id: 'idea-tacos', date: '', slot: 'dinner', foods: 'Tacos', title: 'Tacos' };
+  const c = asst.buildContext({ ...doc(), mealPlan: [idea] }, { ...base, planName: (p) => p.foods });
+  assert.deepEqual(JSON.parse(c.data).meal_plan, [{ id: 'idea-tacos', date: '', slot: 'dinner', food: 'Tacos', unscheduled: true }]);
+  const plan = asst.cleanPlan({ actions: [{ ...blank, op: 'update', kind: 'meal', target_id: idea.id, date: '2026-12-29' }] }, ctx({ find: () => idea }));
+  assert.deepEqual(plan.actions[0].patch, { date: '2026-12-29' });
+  assert.equal(plan.actions[0].id, idea.id);
+  assert.equal(plan.actions[0].title, 'Tacos');
+});
+
+test('a child cannot add an unscheduled meal', () => {
+  const plan = asst.cleanPlan({ actions: [{ ...blank, kind: 'meal', title: 'Tacos' }] }, ctx({ viewer: { id: 'k1', role: 'child' } }));
+  assert.deepEqual(plan.actions, []);
+  assert.equal(plan.skipped[0].name, 'Tacos');
+});
+
 test('“the kids should clean” is one chore per child, 1 star by default; a chore with no child is not guessed', () => {
   const plan = asst.cleanPlan({ actions: [{ ...blank, kind: 'chore', title: 'Clean room', who: ['k1'] }, { ...blank, kind: 'chore', title: 'Clean room', who: ['k2'] }, { ...blank, kind: 'chore', title: 'Sweep' }] }, ctx());
   assert.deepEqual(plan.actions.map((a) => [a.kid, a.stars]), [['k1', 1], ['k2', 1]]);

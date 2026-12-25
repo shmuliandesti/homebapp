@@ -6,7 +6,7 @@ import * as hebcal from './hebcal.js';
 import * as ynab from './ynab.js';
 import * as ba from './budgetapps.js';
 import { seedDoc, guessAisle, AISLES, COLORS, LEGACY_COLORS } from './seed.js';
-import { STD_SLOTS, CUSTOM_IDS, LEGACY_LABELS, daySlots, customSlots, isHolidaySlot, planIdsOf, foodsOf, migrateLegacyPlans, mealListGroups, mealIngredients, missingFor } from './meals.js';
+import { STD_SLOTS, CUSTOM_IDS, LEGACY_LABELS, daySlots, customSlots, isHolidaySlot, planIdsOf, foodsOf, migrateLegacyPlans, mealListGroups, mealIngredients, missingFor, isUnscheduledMeal, combineMealPlans } from './meals.js';
 import * as wplan from './plan.js';
 import { quickAddItems, sortBySize } from './quickadd.js';
 import * as clists from './customlists.js';
@@ -1459,13 +1459,38 @@ function viewMealsBento() {
   }
   return { top: seg, body, details: tab === 'week' ? `<details class="meal-details"><summary>Tonight & missing ingredients</summary>${hero}${miss}</details>` : '' };
 }
+function unscheduledMealsCard() {
+  const ideas = store.list('mealPlan').filter(isUnscheduledMeal);
+  return xCard('Unscheduled meals', `<p class="small muted">Meal ideas stay here until you choose a day.</p><div class="x-rows">${ideas.map((p) => `<div class="x-row"><span class="x-main"><b>${esc(planName(p))}</b><span class="x-s">${esc(slotLabel(p.slot))} · No day chosen</span></span><button type="button" class="x-btn" data-act="meal-idea" data-id="${esc(p.id)}" aria-label="Choose a day for ${esc(planName(p))}">Choose day</button></div>`).join('') || '<p class="empty">No unscheduled meals yet. Add an idea here or tell Brain Dump.</p>'}</div><button type="button" class="btn" data-act="meal-idea">${icon('plus', 18)} Add meal idea</button>`);
+}
+function mealIdeaSheet(id) {
+  const current = id ? store.get('mealPlan', id) : null;
+  if (id && !isUnscheduledMeal(current)) return;
+  sheet(`<h2>${current ? 'Choose a day' : 'Add meal idea'}</h2><p class="sheet-sub">Leave the day empty to keep this in Unscheduled meals.</p>
+    <label class="field">Dish <input type="text" name="dish" value="${esc(current ? planName(current) : '')}" required maxlength="120"></label>
+    <label class="field">Day (optional) <input type="date" name="day"></label>
+    <label class="field">Meal <select name="slot">${allSlots().map(([k, l]) => `<option value="${esc(k)}" ${k === (current?.slot || 'dinner') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+    <div class="sheet-actions">${current ? '<button class="btn danger" value="delete" formnovalidate>Remove meal idea</button>' : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
+    (f, action) => {
+      if (action === 'delete') { if (!confirm(`Remove “${planName(current)}” from Unscheduled meals?`)) return false; store.remove('mealPlan', id); return; }
+      const title = String(f.get('dish') || '').trim(); const date = String(f.get('day') || ''); const slot = String(f.get('slot') || 'dinner');
+      if (!title || (date && !asst.validDate(date)) || !allSlots().some(([k]) => k === slot)) return false;
+      const incoming = current && title === planName(current) ? { ...current, slot } : { foods: title, mealIds: [], mealId: '', slot };
+      if (date) {
+        store.upsert('mealPlan', combineMealPlans(planFor(date, slot), incoming, date, slot));
+        if (current) store.remove('mealPlan', current.id);
+        ui.mealWeek = startOfWeek(date); ui.mealDay = date;
+        toast(`${title} planned`);
+      } else { store.upsert('mealPlan', { ...incoming, id: current?.id || uid(), date: '' }); toast('Saved in Unscheduled meals'); }
+    });
+}
 function viewMeals() {
   const s = ui.mealWeek; const hidden = hiddenSlots();
   const hiddenNames = [...hidden].map((k) => k === 'holidays' ? 'Holiday meals' : slotLabel(k)).filter(Boolean);
   const xb = viewMealsBento(); const planning = !['recipes', 'leftovers'].includes(ui.mealTab);
   return `${xb.top}${planning ? `<div class="meal-week-nav" role="group" aria-label="Week"><button type="button" data-act="meal-move" data-v="-7" aria-label="Previous week">${icon('chevron-left', 18)}</button><button type="button" data-act="meal-this" aria-label="Go to this week">${esc(fmtDate(s, { month: 'short', day: 'numeric' }))} – ${esc(fmtDate(addDays(s, 6), { month: 'short', day: 'numeric' }))}</button><button type="button" data-act="meal-move" data-v="7" aria-label="Next week">${icon('chevron', 18)}</button></div>` : ''}
     ${hiddenNames.length ? `<p class="small muted">Hidden on this device: ${hiddenNames.map(esc).join(', ')} · <button class="linkish" data-act="meal-view">change</button></p>` : ''}
-    ${xb.body}
+    ${xb.body}${planning ? unscheduledMealsCard() : ''}
     ${planning ? `<div class="meal-board-actions"><button type="button" class="meal-primary" data-act="week-to-grocery">${icon('plus', 28)}<span>Add week to list<small>Get everything you need</small></span></button><button type="button" class="meal-tool" data-act="meal-view">${icon('utensils', 24)}<span>Show meals<small>Choose which meals to show</small></span></button><button type="button" class="meal-tool" data-act="can-make">${icon('search', 24)}<span>What can I make?<small>Browse ideas</small></span></button></div>` : ''}${xb.details}`;
 }
 // The previous 7-column planner grid. Not rendered since the Clean UI (xb.body replaced it); kept with mealSlotHtml for the native port.
@@ -3420,18 +3445,18 @@ function bdViewer() {
   const p = me(); return { id: p?.id || '', name: p?.name || '', role: 'parent' };
 }
 const bdMayUse = () => { const v = bdViewer(); return v.role !== 'child' || access.canUse(member(v.id), 'brain'); };
-const bdFind = (kind, id) => (asst.KIND_COLLECTION[kind] && id ? store.get(asst.KIND_COLLECTION[kind], id) : null) || null;
+const bdFind = (kind, id) => { const r = (asst.KIND_COLLECTION[kind] && id ? store.get(asst.KIND_COLLECTION[kind], id) : null) || null; return r && kind === 'meal' ? { ...r, title: planName(r) } : r; };
 function bdContext() {
   const now = new Date(); const custom = clists.customLists(store.list('lists')); const t = today();
   return asst.buildContext(store.doc, {
     today: t, now: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, weekday: now.toLocaleDateString('en-US', { weekday: 'long' }),
-    viewer: bdViewer(), slots: mealSlots().map(([k, l]) => [k, l]), planName, stars: starsOf, choreDone: (id) => !!choreDone(id, t),
+    viewer: bdViewer(), slots: allSlots().map(([k, l]) => [k, l]), planName, stars: starsOf, choreDone: (id) => !!choreDone(id, t),
     lists: bdLists().slice(0, 8).map(([id, name]) => ({ id, name: String(name).slice(0, 40), store: shopstores.storeOf(custom.find((l) => l.id === id)?.store)?.name || '' })),
     history: BD.turns.filter((x) => x.text).map((x) => ({ role: x.role, text: x.role === 'assistant' ? [x.text, x.question, x.saved && x.saved.length ? `(Saved: ${x.saved.map((s) => s.note).join('; ')})` : ''].filter(Boolean).join(' ') : x.text })),
     pending: BD.review ? asst.pendingText(BD.review.actions) : '',
   });
 }
-const bdCleanCtx = () => ({ today: today(), memberIds: members().map((m) => m.id), kidIds: kids().map((k) => k.id), listIds: bdLists().map(([k]) => k), slotKeys: mealSlots().map(([k]) => k), find: bdFind, openNames: (list) => new Set(store.list('grocery').filter((g) => !g.done && onList(g, list)).map((g) => asst.norm(g.name))), stars: starsOf, viewer: bdViewer() });
+const bdCleanCtx = () => ({ today: today(), memberIds: members().map((m) => m.id), kidIds: kids().map((k) => k.id), listIds: bdLists().map(([k]) => k), slotKeys: allSlots().map(([k]) => k), find: bdFind, openNames: (list) => new Set(store.list('grocery').filter((g) => !g.done && onList(g, list)).map((g) => asst.norm(g.name))), stars: starsOf, viewer: bdViewer() });
 // One review row in words: [what, details].
 function bdLines(a) {
   const kidName = (id) => member(id)?.name || 'a child';
@@ -3454,7 +3479,7 @@ function bdLines(a) {
   if (a.kind === 'shopping') return [a.item, a.already ? 'Already on the list' : `${bdListName(a.list)} list`];
   if (a.kind === 'event') return [a.title, `${bdDay(a.date)} · ${bdTime(a)}${a.who.length ? ' · ' + bdWho(a.who) : ''}${a.remind ? ' · Reminder ' + bdRemind(a.remind) : ''}`];
   if (a.kind === 'todo') return [a.title, `${a.due ? 'Due ' + bdDay(a.due) : 'No due date'}${a.who ? ' · ' + bdWho([a.who]) : ''}`];
-  if (a.kind === 'meal') return [a.title, `${slotLabel(a.slot)} · ${bdDay(a.date)}`];
+  if (a.kind === 'meal') return [a.title, `${slotLabel(a.slot)} · ${a.date ? bdDay(a.date) : 'Unscheduled meals · No day chosen'}`];
   if (a.kind === 'chore' || a.kind === 'routine') return [a.title, `${kidName(a.kid)} · ${a.days.length ? a.days.map((d) => DOW[d]).join(', ') : 'Every day'} · ${a.stars} star${a.stars === 1 ? '' : 's'}${a.steps.length ? ` · ${a.steps.length} steps` : ''}`];
   if (a.kind === 'reward') return [a.title, `Costs ${a.stars} star${a.stars === 1 ? '' : 's'}`];
   if (a.kind === 'stars') return [a.title, `${a.stars} bonus star${a.stars === 1 ? '' : 's'} for ${kidName(a.kid)}`];
@@ -3486,8 +3511,9 @@ function bdApply(a) {
     else if (a.kind === 'shopping') store.upsert('grocery', { ...r, ...(p.title ? { name: p.title } : {}), ...(p.done ? { done: true } : {}) });
     else if (a.kind === 'meal') {
       const day = p.date || r.date; const slot = p.slot || r.slot;
-      if (day !== r.date || slot !== r.slot) { const { id: _old, ...rest } = r; store.remove('mealPlan', r.id); store.upsert('mealPlan', { ...rest, id: `${day}|${slot}`, date: day, slot, ...(p.title ? { foods: p.title, mealIds: [], mealId: '' } : {}) }); }
-      else if (p.title) store.upsert('mealPlan', { ...r, foods: p.title, mealIds: [], mealId: '' });
+      const incoming = { ...r, slot, ...(p.title ? { foods: p.title, text: '', mealIds: [], mealId: '' } : {}) };
+      if (day && (day !== r.date || slot !== r.slot)) { store.upsert('mealPlan', combineMealPlans(planFor(day, slot), incoming, day, slot)); store.remove('mealPlan', r.id); }
+      else store.upsert('mealPlan', incoming);
     } else if (a.kind === 'chore' || a.kind === 'routine') {
       if (p.title || p.stars || p.kidTo) store.upsert('chores', { ...r, ...(p.title ? { title: p.title } : {}), ...(p.stars ? { stars: p.stars } : {}), ...(p.kidTo ? { kidId: p.kidTo } : {}) });
       if (p.done && !choreDone(r.id, t)) { const st = choreview.stepsOf(r); if (st.length) { const ds = doneSteps(t); st.forEach((_, i) => ds.add(`${r.id}#${i}`)); saveSteps(t, ds); } store.upsert('starLog', { id: `${r.id}|${t}`, kidId: r.kidId, choreId: r.id, date: t, stars: r.stars || 1 }); }
@@ -3502,6 +3528,11 @@ function bdApply(a) {
   if (a.kind === 'event') { const ev = store.upsert('events', { title: a.title, date: a.date, start: a.allDay ? '' : a.start, end: a.allDay ? '' : (a.end || bd.endOf(a.start)), allDay: !!a.allDay, who: a.who, recur: { freq: 'none', days: [] }, remind: a.remind || 0 }); return [['events', ev.id]]; }
   if (a.kind === 'todo') { const x = store.upsert('todos', { title: a.title, who: a.who || '', due: a.due || '', done: false }); return [['todos', x.id]]; }
   if (a.kind === 'meal') {
+    if (!a.date) {
+      const hit = store.list('meals').find((m) => String(m.name).toLowerCase() === a.title.toLowerCase());
+      const idea = store.upsert('mealPlan', { date: '', slot: a.slot, foods: hit ? '' : a.title, mealIds: hit ? [hit.id] : [], mealId: hit?.id || '' });
+      return [['mealPlan', idea.id]];
+    }
     const cur = planFor(a.date, a.slot); const hit = store.list('meals').find((m) => String(m.name).toLowerCase() === a.title.toLowerCase());
     if (hit) savePlan(a.date, a.slot, [...planIds(cur), hit.id]); else savePlan(a.date, a.slot, planIds(cur), { foods: [...foodsOf(cur), a.title].join('\n') });
     return cur ? [] : [['mealPlan', `${a.date}|${a.slot}`]];
@@ -3872,6 +3903,7 @@ const actions = {
   'meal-move': (el) => { ui.mealWeek = addDays(ui.mealWeek, Number(el.dataset.v)); rerender(); },
   'meal-this': () => { ui.mealWeek = startOfWeek(today()); rerender(); },
   'pick-meal': (el) => mealPickSheet(el.dataset.day, el.dataset.slot),
+  'meal-idea': (el) => mealIdeaSheet(el.dataset.id),
   'meal-library': () => librarySheet(),
   'meal-tab': (el) => { ui.mealTab = el.dataset.v; rerender(); },
   'meal-miss-open': () => { ui.missOpen = !ui.missOpen; rerender(); },

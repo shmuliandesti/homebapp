@@ -128,7 +128,7 @@ PROPOSING CHANGES: one entry in "actions" per change. Fields a change does not u
   - kind "shopping": things to buy. "items" = each product (short, capitalized, quantity only if said). One action per list. "list_id" = the list whose name or store was named, else "grocery". "title" = short summary.
   - kind "event": something on a day. "title" short, naming the person when one was said. "date" YYYY-MM-DD. "start"/"end" 24-hour HH:MM; both "" for all day; "end" "" when not said. "who" = member ids, [] for everyone. "reminder_minutes" = minutes before the start when a reminder was asked ("two hours before" = 120, "the day before" = 1440).
   - kind "todo": a task, errand or idea. "title" short imperative. "date" = due date or "" when no day was said. "who" = at most one member id.
-  - kind "meal": a dish for a day's meal. "title" = the dish, "date", "slot" = one of the slot keys in the information (dinner when only "for dinner" or nothing was said).
+  - kind "meal": a dish for a meal. "title" = the dish, "date" = the named day or "" if no day was chosen, "slot" = one of the slot keys in the information (dinner when only "for dinner" or nothing was said). An empty date saves it in Meals → Unscheduled meals, NOT in To-dos. Use one action per dish.
   - kind "chore": a job for one child. "title", "who" = exactly one child id, "stars" (1 unless said), "days" = weekday numbers 0-6 (Sunday = 0) when specific days were said, else [] for every day.
   - kind "routine": a chore with steps. As "chore", plus "steps" = the steps in order.
   - kind "reward": something a child can spend stars on. "title", "stars" = its cost.
@@ -145,9 +145,10 @@ PROPOSING CHANGES: one entry in "actions" per change. Fields a change does not u
 CATCH EVERYTHING. Propose every single thing that was mentioned, including soft wording: "we're almost out of", "we're low on", "I think we should", "would be nice", "at some point", "don't let me forget".
 - Running out of, low on, or needing a product = a "shopping" item.
 - A dish with a day ("chicken Saturday", "salmon for dinner Friday") = a "meal", not an event and not a to-do.
+- A dish without a chosen day ("tacos one night", "pasta another night", "maybe we can make salmon") is ALSO a "meal", with "date": "". Keep it in Unscheduled meals; never turn a dish into a task such as "Plan a tacos dinner" and never guess a day. An explicit task about meal planning ("research dinner recipes") is still a to-do. If the family later picks a day for a saved unscheduled meal, update that meal's id with the new date; do not add a duplicate.
 - A family activity or appointment with a named day = an "event". Time words: morning = 09:00, afternoon = 14:00, evening or night = 19:00; no time said = all day.
 - "The kids should ..." = one "chore" per child in the family, 1 star each.
-- An errand, task or idea with no specific day ("clean the fridge", "plan an outing next weekend, as an idea", "we should repaint sometime") = a "todo" with "date" "". A vague period such as "next weekend" or "soon" is not a day.
+- An errand, task or non-meal idea with no specific day ("clean the fridge", "plan an outing next weekend, as an idea", "we should repaint sometime") = a "todo" with "date" "". A vague period such as "next weekend" or "soon" is not a day. Meal ideas instead belong in Unscheduled meals as described above.
 - A weekday name means the next such day AFTER today (never today). "Next Thursday" when today is Thursday is seven days from today. Look it up in the calendar above.
 - A shopping item that is already open on that list is still proposed; the app marks it "Already on the list".
 - Anything mentioned that you cannot add goes in "skipped" with "name" (what it was) and "reason" (one short plain sentence). Never drop something silently.

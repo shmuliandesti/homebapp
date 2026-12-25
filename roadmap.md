@@ -31,3 +31,8 @@
 - [x] Review with checkboxes, Save N selected, Already on the list, separate confirmations, child limits.
 - [x] Reminders: closed-app notifications with a once-a-minute scheduler, Remind me switch on events.
 - [ ] Confirm a real notification arrives on the owner's phone after publishing (cannot be tested in the sandbox browser).
+
+# Unscheduled meals (Dec 25)
+- [x] Keep undated dishes in Meals through Brain Dump review and family sync.
+- [x] Let the family add, edit, schedule and remove unscheduled meals without replacing existing dishes.
+- [x] Verify undated and dated meals, follow-ups, scheduling and phone/desktop screens.

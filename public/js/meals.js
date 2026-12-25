@@ -27,6 +27,15 @@ export const planIdsOf = (p) => (p ? (Array.isArray(p.mealIds) ? p.mealIds : p.m
 // Free-text foods on a plan (holiday meals, and the oldest plans that had only text).
 export const foodsOf = (p) => String(p?.foods ?? p?.text ?? '').split(/\n|,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean);
 
+// Undated ideas share the existing synced mealPlan collection, each with its own id.
+export const isUnscheduledMeal = (p) => !!p && !p.deleted && !p.date;
+// Scheduling an idea keeps every dish already planned for the destination meal.
+export function combineMealPlans(current, incoming, date, slot) {
+  const ids = [...new Set([...planIdsOf(current), ...planIdsOf(incoming)])];
+  const foods = [...new Set([...foodsOf(current), ...foodsOf(incoming)])];
+  return { ...(current || {}), id: `${date}|${slot}`, date, slot, mealIds: ids, mealId: ids[0] || '', foods: foods.join('\n') };
+}
+
 // Moves plans in the old Shabbos slots to the standard slots on the same date:
 //   Shabbos dinner → Dinner · Shabbos lunch → Lunch · Seudah shlishit / Motzei Shabbos → Snack.
 // Nothing is dropped: when the target slot already has a plan, the recipes and foods are combined.
