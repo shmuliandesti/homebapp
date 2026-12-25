@@ -95,7 +95,7 @@ test('older data keeps working (1 recipe per meal, monthly without monthBy, no n
 test('v1.2 features are wired in', () => {
   const app = read('js/app.js');
   assert.ok(read('js/meals.js').includes("[['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack']]"));
-  for (const s of ['MAX_RECIPES = 10', 'Add all', 'homebase.meals.hiddenSlots', 'EYE_ICON', 'MORE_ICON', "NAV_DEFAULT = ['home', 'calendar', 'lists']", "['chores', icon('star'), 'Tasks']", 'store-next', 'Directions', 'Category', 'detectTime', 'evBg', 'monthlyOptions']) assert.ok(app.includes(s), 'app.js lacks ' + s);
+  for (const s of ['MAX_RECIPES = 10', 'Add all', 'homebase.meals.hiddenSlots', 'EYE_ICON', 'MORE_ICON', "NAV_DEFAULT = ['home', 'calendar', 'lists', 'brain']", "['chores', icon('star'), 'Tasks']", 'store-next', 'Directions', 'Category', 'detectTime', 'evBg', 'monthlyOptions']) assert.ok(app.includes(s), 'app.js lacks ' + s);
   const css = read('styles.css');
   assert.ok(css.includes('[hidden] { display: none !important; }'), 'hidden attribute must win over display:grid (All day hides the times)');
   const wk = read('../src/lib/homebase-worker.server.js');
