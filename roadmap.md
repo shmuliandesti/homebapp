@@ -55,3 +55,8 @@
 # List sharing polish (Dec 25)
 - [x] Select lists using empty icon circles that become colored checks, with top-right sharing controls.
 - [x] Apply and verify the chosen three-connected-dots share icon.
+
+# People photo icons
+- [x] Prepare small, safe photo icons for existing encrypted member records.
+- [ ] Add photo upload and parent switches after the owner chooses what the permission controls.
+- [ ] Verify photo upload, removal, display and the chosen permission behavior.
