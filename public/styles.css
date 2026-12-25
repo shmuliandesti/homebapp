@@ -2804,5 +2804,10 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .template-open > .lic { flex:none; color:var(--muted); }
 .template-row > .btn { flex:none; }
 .template-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
-.lists-share { justify-self:end; }
+.page-lists .page-intro.has-more { padding-right:100px; }
+.intro-list-actions { position:absolute; right:0; top:4px; display:flex; align-items:center; gap:4px; }
+.intro-list-actions .intro-more { position:static; flex:none; }
+.list-select-circle { width:30px; height:30px; border:2px solid var(--muted); border-radius:50%; display:grid; place-items:center; }
+.list-select-circle.selected { background:var(--brand); border-color:var(--brand); }
+.list-row .list-select-circle.selected .lic { color:var(--on-brand, white); }
 @media (max-width:420px) { .template-open { gap:10px; padding-left:14px; } .template-row { padding-right:10px; } .template-row > .btn { padding-inline:10px; } }

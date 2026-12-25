@@ -51,3 +51,7 @@
 - [x] Recipient-aware closed-app morning summaries and pantry nudges.
 - [x] Brain Dump quick wins and tests; phone/desktop verification.
 - [ ] Owner checks real notification delivery after publishing (requires an installed phone and notification permission).
+
+# List sharing polish (Dec 25)
+- [x] Select lists using empty icon circles that become colored checks, with top-right sharing controls.
+- [x] Apply and verify the chosen three-connected-dots share icon.

@@ -51,6 +51,7 @@ const P = {
   chevron: '<path d="m9 5.5 6.5 6.5L9 18.5"/>',
   'chevron-left': '<path d="m15 5.5-6.5 6.5 6.5 6.5"/>',
   download: '<path d="M12 3.5v11.5M7 10.5l5 5 5-5M4.5 20h15"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/>',
   upload: '<path d="M12 15.5V4M7 8.5l5-5 5 5M4.5 20h15"/>',
   cloud: '<path d="M17.5 19.5a4.5 4.5 0 0 0 .4-8.98A6.5 6.5 0 0 0 5.4 12 3.75 3.75 0 0 0 6.25 19.5Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
