@@ -3753,7 +3753,7 @@ function viewBrain() {
     ? `<div class="bd-recbar${BD.armed ? ' armed' : ''}" role="status"><span class="bd-dot" aria-hidden="true"></span><span class="bd-count">${esc(asst.counter((Date.now() - BD.t0) / 1000))}</span>
         ${BD.locked ? '<button type="button" class="bd-link" data-bd="rec-cancel">Cancel</button>' : `<span class="bd-slide">${icon('chevron-left', 16)} Slide to Cancel</span>`}
         <button type="button" class="bd-mic live" data-bd-mic aria-label="${BD.locked ? 'Send recording' : 'Release to send'}">${icon(BD.locked ? 'send' : 'mic', 26)}</button></div>`
-    : `<form class="bd-composer" data-bd-form><label class="sr" for="bd-text">Type to Brain Dump</label><textarea id="bd-text" name="dump" rows="1" placeholder="Type, or hold the microphone…" enterkeyhint="send" ${BD.phase === 'thinking' ? 'disabled' : ''}>${esc(BD.draft)}</textarea>
+    : `<form class="bd-composer" data-bd-form><label class="sr" for="bd-text">Type to Brain Dump</label><textarea id="bd-text" name="dump" rows="1" placeholder="Type or hold…" enterkeyhint="send" ${BD.phase === 'thinking' ? 'disabled' : ''}>${esc(BD.draft)}</textarea>
         <button type="submit" class="bd-sendbtn" aria-label="Send" ${BD.phase === 'thinking' ? 'disabled' : ''}>${icon('send', 22)}</button>
         <button type="button" class="bd-mic" data-bd-mic aria-label="Hold to talk" ${BD.phase === 'thinking' ? 'disabled' : ''}>${icon('mic', 26)}</button></form>`;
   return `<div class="x-wrap bd-page" data-phase="${BD.phase}"><div class="bd-thread" aria-live="polite">${turns || empty}
