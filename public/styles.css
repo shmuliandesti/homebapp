@@ -2902,3 +2902,10 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .btn.coupon-add { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; background: var(--brand-soft); color: var(--brand-deep); border: 1px solid var(--hairline); text-decoration: none; }
 /* Send appears once something is typed, so the empty box keeps one even line beside the camera and microphone. */
 .bd-composer textarea:placeholder-shown ~ .bd-sendbtn:not(.bd-cam) { display: none; }
+/* Picture choices stay over Brain Dump, including on phones, not in the full-screen editor. */
+dialog.sheet.bd-photo-popup { width: calc(100% - 32px); max-width: 440px; height: fit-content; max-height: calc(100dvh - 48px); margin: auto; border-radius: 24px; box-shadow: var(--shadow); }
+.bd-photo-popup .sheet-inner { min-height: 0; max-height: calc(100dvh - 48px); padding: 20px; gap: 14px; }
+.bd-photo-popup .editor-top { display: none; }
+.bd-photo-popup .sheet-inner > h2 { font-size: 1.4rem; margin: 0; }
+.bd-photo-popup .sheet-actions { position: static; margin: 0; padding-top: 0; border: 0; }
+.bd-photo-popup .bd-photo-preview { max-height: 150px; }
