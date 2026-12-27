@@ -68,7 +68,7 @@ function Privacy() {
           or type to it, Home Base sends:
         </p>
         <ul>
-          <li>your voice recording or your typed words;</li>
+          <li>your voice recording, your typed words, or a picture you choose to add;</li>
           <li>
             the family information needed to answer: your calendar, lists, to-dos, chores, routines, stars,
             rewards, meals, leftovers, holidays, saved places, people's names and birthdays, the babysitter

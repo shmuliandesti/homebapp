@@ -34,8 +34,8 @@ test('never sends the budget token, the passcode key or a sitter share link', ()
   const sent = JSON.stringify(c);
   for (const secret of ['SECRET-BUDGET-TOKEN', 'SECRET-FAMILY-TOKEN', 'SECRET-LINK-ID', 'SECRET-LINK-KEY', '11230']) assert.ok(!sent.includes(secret), secret);
   assert.ok(sent.includes('Bath at 7') && sent.includes('Dentist') && sent.includes('read_only'));
-  // the page sends nothing but that context and the words
-  assert.ok(!/fd\.append\('(?!context|audio|text)/.test(app));
+  // the page sends nothing but that context, the words, and a picture the person chose with its purpose
+  assert.ok(!/fd\.append\('(?!context|audio|text|image|purpose)/.test(app));
 });
 
 test('a child’s device sends only that child’s chores, routines and stars: no budget, no links, no calendar', () => {

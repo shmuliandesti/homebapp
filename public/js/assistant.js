@@ -21,8 +21,8 @@ export function counter(sec, max = MAX_RECORD_SEC) {
   return `${f(Math.min(Math.max(0, sec), max))} of ${f(max)}`;
 }
 export const saveLabel = (n) => (n ? `Save ${n} selected` : 'Nothing selected');
-export const KIND_LABEL = { template: 'Template copy', shopping: 'Shopping', event: 'Calendar', todo: 'To-do', meal: 'Meal plan', chore: 'Chore', routine: 'Routine', reward: 'Reward', stars: 'Stars', leftover: 'Leftover', place: 'Saved place', person: 'Person', sitter_step: 'Babysitter guide', sitter_guide: 'Babysitter guide' };
-export const KIND_COLLECTION = { shopping: 'grocery', event: 'events', todo: 'todos', meal: 'mealPlan', chore: 'chores', routine: 'chores', reward: 'rewards', leftover: 'leftovers', place: 'funSaved', person: 'members', sitter_step: 'sitter' };
+export const KIND_LABEL = { recipe: 'Recipes', coupon: 'Coupons', template: 'Template copy', shopping: 'Shopping', event: 'Calendar', todo: 'To-do', meal: 'Meal plan', chore: 'Chore', routine: 'Routine', reward: 'Reward', stars: 'Stars', leftover: 'Leftover', place: 'Saved place', person: 'Person', sitter_step: 'Babysitter guide', sitter_guide: 'Babysitter guide' };
+export const KIND_COLLECTION = { recipe: 'meals', coupon: 'coupons', shopping: 'grocery', event: 'events', todo: 'todos', meal: 'mealPlan', chore: 'chores', routine: 'chores', reward: 'rewards', leftover: 'leftovers', place: 'funSaved', person: 'members', sitter_step: 'sitter' };
 /** Changes that each need their own "are you sure", naming the item. */
 export const needsConfirm = (a) => a.op === 'delete' || a.op === 'redeem' || a.op === 'share';
 /** What a child's device may do: tick their own chores and routines, spend their own stars. */
@@ -141,7 +141,14 @@ export function cleanPlan(raw, ctx) {
         const days = [...new Set((Array.isArray(r.days) ? r.days : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))].sort();
         if (!kid) skip(title, kids.size ? 'I couldn’t tell which child this is for.' : 'Add a child in Settings first; chores belong to a child.');
         else out.push({ op, kind: steps.length ? 'routine' : 'chore', title, kid, stars: stars || 1, days, steps });
-      } else if (kind === 'reward') out.push({ op, kind, title, stars: stars || 1 });
+      } else if (kind === 'recipe') {
+        // Read from a picture: saved only with what was actually legible; nothing readable means nothing saved.
+        const ingredients = (Array.isArray(r.items) ? r.items : []).map((x) => tidy(x, 80)).filter(Boolean).slice(0, 60);
+        const directions = String(r.notes || '').replace(/[ \t]+/g, ' ').trim().slice(0, 4000);
+        if (!ingredients.length && !directions) skip(title, 'I couldn’t read a recipe there.');
+        else out.push({ op, kind, title, ingredients, directions, meal: ['meat', 'dairy', 'pareve'].includes(r.slot) ? r.slot : '' });
+      } else if (kind === 'coupon') out.push({ op, kind, title, store: tidy(r.location, 60), expires: date, code: tidy((Array.isArray(r.items) ? r.items : [])[0], 60), notes: tidy(r.notes, 200) });
+      else if (kind === 'reward') out.push({ op, kind, title, stars: stars || 1 });
       else if (kind === 'stars') { if (!kid || !stars) skip(title, 'I need a child and a number of stars.'); else out.push({ op, kind, title, kid, stars: Math.min(stars, 50) }); }
       else if (kind === 'leftover') out.push({ op, kind, title, date: date || ctx.today });
       else if (kind === 'person') out.push({ op, kind, title: tidy(title, 40), role: /child|kid/i.test(String(r.slot)) ? 'kid' : 'parent' });

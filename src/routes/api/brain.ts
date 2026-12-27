@@ -6,6 +6,8 @@ import { createFileRoute } from "@tanstack/react-router";
 // Only a family whose Home Base is synced here may call it: the request names its vault,
 // the same secret id that guards the family's saved data.
 const MAX_AUDIO = 8 * 1024 * 1024;
+const MAX_IMAGE = 5 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const noStore = { "cache-control": "no-store" };
 const fail = (error: string, status: number) =>
   Response.json({ ok: false, error }, { status, headers: noStore });
@@ -46,7 +48,15 @@ export const Route = createFileRoute("/api/brain")({
 
         const audio = form.get("audio");
         const text = String(form.get("text") ?? "").trim();
-        if (audio instanceof Blob) {
+        // A picture comes with what it is for; only a parent's device may send one.
+        const image = form.get("image");
+        const purpose = ai.photoPurposeSchema.safeParse(form.get("purpose"));
+        if (image instanceof Blob) {
+          if (context.data.viewer.role === "child") return fail("bad request", 400);
+          if (!purpose.success || !IMAGE_TYPES.includes(image.type) || image.size < 512) return fail("bad request", 400);
+          if (image.size > MAX_IMAGE) return fail("too long", 413);
+          if (text.length > 8000) return fail("too long", 413);
+        } else if (audio instanceof Blob) {
           if (audio.size < 1024) return fail("unclear", 422);
           if (audio.size > MAX_AUDIO) return fail("too long", 413);
         } else if (!text || text.length > 8000) {
@@ -55,7 +65,11 @@ export const Route = createFileRoute("/api/brain")({
 
         try {
           const result = await ai.understand({
-            ...(audio instanceof Blob ? { audio } : { text }),
+            ...(image instanceof Blob && purpose.success
+              ? { image, purpose: purpose.data, text }
+              : audio instanceof Blob
+                ? { audio }
+                : { text }),
             context: context.data,
           });
           if (!result.ok) return fail(result.error, 422);

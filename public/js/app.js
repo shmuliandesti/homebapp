@@ -26,6 +26,7 @@ import * as org from './organize.js';
 import * as tpl from './templates.js';
 import * as hh from './household.js';
 import * as backlog from './backlog.js';
+import * as bphoto from './brain-photo.js';
 import * as yahr from './yahrtzeit.js';
 import * as nprefs from './notification-prefs.js';
 import * as exports from './list-export.js';
@@ -2319,6 +2320,13 @@ function moneyKpis(snap) {
   return `<section class="card month-summary"><header><h2>${esc(MONTHS[Number(snap.month.slice(5, 7)) - 1])} summary</h2><span>This month</span></header><div class="summary-values"><div><b>${money(spent)}</b><span>Spent</span></div><div><b class="${rem < 0 ? 'neg' : ''}">${money(rem)}</b><span>Remaining of ${money(bud)}</span></div></div>${xBar(pct == null ? 0 : Math.min(100, Math.max(0, pct)), rem < 0 ? 'over' : '')}<p class="summary-percent">${pct == null ? 'No assigned budget' : `${pct}% used`}</p><details class="summary-details"><summary>Budget details</summary>${details}</details></section>`;
 
 }
+// Saved coupons (added from a Brain Dump picture): soonest expiry first; ticking one as used removes it, with Undo.
+function couponRows() {
+  const t = today(); const rows = bphoto.sortCoupons(store.list('coupons'));
+  if (!rows.length) return '<p class="x-empty">No coupons saved yet.</p>';
+  return rows.map((c) => { const ok = bphoto.couponActive(c, t); const sub = [c.store, c.expires ? `${ok ? 'Expires' : 'Expired'} ${fmtTodoDate(c.expires)}` : '', c.code ? `Code ${c.code}` : '', c.notes].filter(Boolean).map(esc).join(' · ');
+    return `<div class="x-row coupon-row ${ok ? '' : 'expired'}">${xCheck(`data-act="coupon-used" data-id="${esc(c.id)}"`, false, `Mark ${c.title} as used`)}<span class="x-main"><span class="x-t">${esc(c.title)}</span>${sub ? `<span class="x-s">${sub}</span>` : ''}</span></div>`; }).join('');
+}
 function moneyActivity(snap, prov, csv) {
   const imp = csv ? `<button type="button" class="x-link small" data-act="budget-app" data-k="${esc(prov)}">+ Import</button>` : `<a class="x-link small" href="#/settings" data-act="go-budget-apps">+ Import</a>`;
   const tx = snap.transactions.slice(0, ui.txAll ? 30 : 6);
@@ -2362,8 +2370,9 @@ function viewMoney() {
   </details>
   <details class="money-alerts money-budgets" ${mt === 'budgets' || ui.budgetsOpen ? 'open' : ''}><summary>My budgets</summary>${budgetsCard()}</details>
   <section class="x-card" style="margin-top:14px"><header class="x-head"><h2>Coupons</h2></header><div class="x-body">
-    <button type="button" class="btn" data-act="coupon-upload" style="width:100%;border:2px dashed var(--line);background:white;padding:24px">📷 Upload coupon photo<br><small class="muted">System scans → digital barcode</small></button>
-    <div id="coupon-result" style="margin-top:12px"></div>
+    ${couponRows()}
+    <a class="btn coupon-add" href="#/brain">${icon('camera', 20)} Add a coupon with a picture</a>
+    <p class="small muted" style="margin:8px 0 0">In Brain Dump, tap the camera and choose Coupon.</p>
   </div></section>
   <a class="section-link" href="#/settings" data-act="go-budget-apps">${icon('wallet', 20)} Manage connections ${icon('chevron', 18)}</a>`;
 }
@@ -3623,7 +3632,7 @@ async function renderSitterView() {
 // the server's AI answers from the family's information and proposes changes. Every proposal gets a
 // checkbox, and nothing is saved until "Save N selected". Speech is never shown as a transcript.
 // The conversation stays on this device. Rules live in assistant.js; this is the screen.
-const BD_IC = { template:'clipboard', shopping: 'basket', event: 'calendar', todo: 'check', meal: 'utensils', chore: 'broom', routine: 'list', reward: 'gift', stars: 'star', leftover: 'leaf', place: 'pin', person: 'user', sitter_step: 'heart', sitter_guide: 'heart' };
+const BD_IC = { recipe: 'book', coupon: 'ticket', template:'clipboard', shopping: 'basket', event: 'calendar', todo: 'check', meal: 'utensils', chore: 'broom', routine: 'list', reward: 'gift', stars: 'star', leftover: 'leaf', place: 'pin', person: 'user', sitter_step: 'heart', sitter_guide: 'heart' };
 const BD_CHAT_KEY = 'homebase.brain.chat.v1';
 const BD_CONSENT_KEY = 'homebase.brain.consent.v1';
 const BD_DRAFT_KEY = 'homebase.brain.draft.v1';
@@ -3691,6 +3700,8 @@ function bdLines(a) {
   if (a.kind === 'event') return [a.title, `${bdDay(a.date)} · ${bdTime(a)}${a.who.length ? ' · ' + bdWho(a.who) : ''}${a.location ? ' · '+a.location:''}${a.remind ? ' · Reminder ' + bdRemind(a.remind) : ''}`];
   if (a.kind === 'todo') return [a.title, `${a.due ? 'Chore · ' + bdDay(a.due) : 'Backlog · no date'}${a.who ? ' · ' + bdWho([a.who]) : ''}`];
   if (a.kind === 'meal') return [a.title, `${slotLabel(a.slot)} · ${a.date ? bdDay(a.date) : 'Unscheduled meals · No day chosen'}${a.prep?' · Prep Ahead '+a.prep.date+' '+a.prep.time:''}`];
+  if (a.kind === 'recipe') return [a.title, `New recipe · ${a.ingredients.length} ingredient${a.ingredients.length === 1 ? '' : 's'}${a.directions ? ' · with directions' : ''}`];
+  if (a.kind === 'coupon') return [a.title, `Coupon${a.store ? ' · ' + a.store : ''}${a.expires ? ' · expires ' + bdDay(a.expires) : ''}${a.code ? ' · ' + a.code : ''}`];
   if (a.kind === 'chore' || a.kind === 'routine') return [a.title, `${kidName(a.kid)} · ${a.days.length ? a.days.map((d) => DOW[d]).join(', ') : 'Every day'} · ${a.stars} star${a.stars === 1 ? '' : 's'}${a.steps.length ? ` · ${a.steps.length} steps` : ''}`];
   if (a.kind === 'reward') return [a.title, `Costs ${a.stars} star${a.stars === 1 ? '' : 's'}`];
   if (a.kind === 'stars') return [a.title, `${a.stars} bonus star${a.stars === 1 ? '' : 's'} for ${kidName(a.kid)}`];
@@ -3758,6 +3769,8 @@ function bdApply(a) {
     if (hit) savePlan(a.date, a.slot, [...planIds(cur), hit.id],prep?{prep}:{}); else savePlan(a.date, a.slot, planIds(cur), { foods: [...foodsOf(cur), a.title].join('\n'),...(prep?{prep}:{}) });
     return cur ? [] : [['mealPlan', `${a.date}|${a.slot}`]];
   }
+  if (a.kind === 'recipe') { const m = store.upsert('meals', { name: a.title, kind: a.meal || '', ingredients: a.ingredients, directions: a.directions || '', category: '' }); return [['meals', m.id]]; }
+  if (a.kind === 'coupon') { const c = store.upsert('coupons', { title: a.title, store: a.store || '', expires: a.expires || '', code: a.code || '', notes: a.notes || '', addedOn: t }); return [['coupons', c.id]]; }
   if (a.kind === 'chore' || a.kind === 'routine') { const c = store.upsert('chores', { createdOn: t, title: a.title, emoji: '', time: '', steps: a.steps.map((s) => ({ emoji: '', title: s })), stars: a.stars, kidId: a.kid, freq: a.days.length ? 'weekly' : 'daily', days: a.days, monthDay: null }); return [['chores', c.id]]; }
   if (a.kind === 'reward') { const r = store.upsert('rewards', { title: a.title, emoji: '🎁', cost: a.stars, kids: [] }); return [['rewards', r.id]]; }
   if (a.kind === 'stars') { const s = store.upsert('starLog', { kidId: a.kid, date: t, stars: a.stars, note: a.title }); return [['starLog', s.id]]; }
@@ -3785,14 +3798,14 @@ function viewBrain() {
   if (session?.mode !== 'cloud' || !session.vaultId) return `<div class="x-wrap bd-page"><section class="card bd-note"><h2>Turn on family sync first</h2><p>${esc(BD_ERR.sync)}</p><a class="btn" href="#/settings">Open Settings</a></section></div>`;
   if (!bdConsent()) return `<div class="x-wrap bd-page"><section class="card bd-consent"><h2>Before you start</h2>
     <p>Brain Dump uses AI to understand you. When you talk or type, Home Base sends:</p>
-    <ul><li>your recording or your typed words, and</li><li>the family information needed to answer: your calendar, lists, to-dos, chores, stars, meals, leftovers, holidays, saved places, people, the babysitter guide and your budget amounts.</li></ul>
+    <ul><li>your recording, your typed words or a picture you choose to add, and</li><li>the family information needed to answer: your calendar, lists, to-dos, chores, stars, meals, leftovers, holidays, saved places, people, the babysitter guide and your budget amounts.</li></ul>
     <p>It goes to <b>OpenAI’s AI models</b>, through Lovable’s AI service, only to turn what you say into answers and suggestions. Home Base does not keep a copy on its server, and the conversation is saved only on this device.</p>
     <p><b>Never sent:</b> your family passcode, your budget connection token, or any sharing links.</p>
     <p>You can withdraw this any time in Settings. <a href="/privacy" target="_blank" rel="noopener">Read the privacy policy</a></p>
     <div class="bd-consent-act"><button type="button" class="btn bd-agree" data-bd="agree">Agree and continue</button><a class="btn ghost" href="#/home">Not now</a></div></section></div>`;
   const child = bdViewer().role === 'child';
   const turns = BD.turns.map((x, i) => x.role === 'user'
-    ? `<div class="bd-turn me"><p>${x.voice ? `${icon('mic', 16)} Voice message` : esc(x.text)}</p></div>`
+    ? `<div class="bd-turn me"><p>${x.voice ? `${icon('mic', 16)} Voice message` : `${x.photo ? icon('camera', 16) + ' ' : ''}${esc(x.text)}`}</p></div>`
     : `<div class="bd-turn"><span class="bd-avatar" aria-hidden="true">${icon('home', 18)}</span><div class="bd-bubble"><p>${esc(x.text)}</p>${x.question ? `<p class="bd-q">${esc(x.question)}</p>` : ''}
         ${x.skipped && x.skipped.length ? `<div class="bd-skipped"><b>Not added</b><ul>${x.skipped.map((s) => `<li><b>${esc(s.name)}</b> ${esc(s.reason)}</li>`).join('')}</ul></div>` : ''}
         ${x.saved && x.saved.length ? `<ul class="bd-added${x.undone ? ' undone' : ''}">${x.saved.map((s) => `<li><span aria-hidden="true">${icon(BD_IC[s.kind] || 'check', 16)}</span>${esc(s.text)}</li>`).join('')}</ul>${x.undo && x.undo.length && !x.undone ? `<button type="button" class="bd-link" data-bd="undo" data-i="${i}">Undo what was added</button>` : x.undone ? '<small class="muted">Undone.</small>' : ''}` : ''}
@@ -3804,6 +3817,7 @@ function viewBrain() {
         ${BD.locked ? '<button type="button" class="bd-link" data-bd="rec-cancel">Cancel</button>' : `<span class="bd-slide">${icon('chevron-left', 16)} Slide to Cancel</span>`}
         <button type="button" class="bd-mic live" data-bd-mic aria-label="${BD.locked ? 'Send recording' : 'Release to send'}">${icon(BD.locked ? 'send' : 'mic', 26)}</button></div>`
     : `<form class="bd-composer" data-bd-form><label class="sr" for="bd-text">Type to Brain Dump</label><textarea id="bd-text" name="dump" rows="1" placeholder="Type or hold…" enterkeyhint="send" ${BD.phase === 'thinking' ? 'disabled' : ''}>${esc(BD.draft)}</textarea>
+        ${child ? '' : `<button type="button" class="bd-sendbtn bd-cam" data-bd="photo" aria-label="Add a picture" ${BD.phase === 'thinking' ? 'disabled' : ''}>${icon('camera', 22)}</button><input type="file" id="bd-photo" accept="image/*" hidden>`}
         <button type="submit" class="bd-sendbtn" aria-label="Send" ${BD.phase === 'thinking' ? 'disabled' : ''}>${icon('send', 22)}</button>
         <button type="button" class="bd-mic" data-bd-mic aria-label="Hold to talk" ${BD.phase === 'thinking' ? 'disabled' : ''}>${icon('mic', 26)}</button></form>`;
   return `<div class="x-wrap bd-page" data-phase="${BD.phase}"><div class="bd-thread" aria-live="polite">${turns || empty}
@@ -3817,11 +3831,12 @@ const bdFail = (code) => { BD.phase = 'idle'; BD.err = BD_ERR[code] || 'Somethin
 async function bdAsk(body) {
   if (session?.mode !== 'cloud' || !session.vaultId) return bdFail('sync');
   const my = ++BD.reqNo; const ctx = bdContext();
-  const turn = { role: 'user', text: body.text || '', voice: !!body.audio };
+  const turn = { role: 'user', text: body.text || '', voice: !!body.audio, photo: !!body.image };
   BD.turns.push(turn); BD.phase = 'thinking'; BD.err = ''; BD.micHelp = false; bdPaint();
   const giveBack = () => { BD.turns = BD.turns.filter((x) => x !== turn); if (body.text && !BD.draft) bdSetDraft(body.text); };
   const fd = new FormData(); fd.append('context', JSON.stringify(ctx));
   if (body.audio) fd.append('audio', body.audio, `speech.${/mp4/.test(body.audio.type) ? 'mp4' : /ogg/.test(body.audio.type) ? 'ogg' : 'webm'}`); else fd.append('text', body.text);
+  if (body.image) { fd.append('image', body.image, 'picture.jpg'); fd.append('purpose', body.purpose); }
   let res; let data = null;
   try { res = await fetch('/api/brain', { method: 'POST', headers: { 'x-homebase-vault': session.vaultId }, body: fd }); data = await res.json(); } catch { if (my === BD.reqNo) { giveBack(); bdFail('offline'); } return; }
   if (my !== BD.reqNo) return;
@@ -3901,7 +3916,24 @@ document.addEventListener('submit', (e) => {
   const v = String(e.target.querySelector('#bd-text')?.value || '').trim(); if (!v || BD.phase !== 'idle') return;
   const ta = e.target.querySelector('#bd-text'); ta.value = ''; ta.defaultValue = ''; bdSetDraft(''); bdAsk({ text: v.slice(0, 8000) });
 });
+// A picture for Brain Dump: pick what it is for, then it is sent once to be read. Nothing is saved until the review.
+function bdPhotoSheet(file) {
+  const err = bphoto.scanFileError(file); if (err) { toast(err); return; }
+  const url = URL.createObjectURL(file);
+  const d = sheet(`<h2>What is this picture for?</h2>
+    <img class="bd-photo-preview" src="${url}" alt="The picture you chose">
+    <div class="bd-photo-choices">${bphoto.PURPOSES.map((p) => `<button class="btn bd-photo-choice" value="${p.key}"><b>${esc(p.label)}</b><small>${esc(p.hint)}</small></button>`).join('')}</div>
+    <p class="small muted" style="margin:0">The picture is sent to OpenAI’s AI models, through Lovable’s AI service, only to read it. Home Base does not keep the picture. You review everything before it is saved.</p>
+    <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button></div>`,
+    (f, action) => {
+      if (!bphoto.purposeOf(action)) return;
+      const typed = String(BD.draft || '').trim().slice(0, 8000);
+      bphoto.prepareScan(file).then((image) => { if (typed) bdSetDraft(''); bdAsk({ image, purpose: action, text: bphoto.askText(action, typed) }); }).catch((e) => toast(e.message || 'That picture could not be used.'));
+    });
+  d?.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
+}
 document.addEventListener('change', (e) => {
+  if (e.target.id === 'bd-photo') { const file = e.target.files?.[0]; e.target.value = ''; if (file && bdViewer().role !== 'child') bdPhotoSheet(file); return; }
   const i = e.target.dataset?.bdTick; if (i === undefined || !BD.review) return;
   const a = BD.review.actions[Number(i)]; if (!a) return; a.on = e.target.checked;
   const n = asst.selected(BD.review.actions).length; const l = app.querySelector('[data-bd-savelabel]'); if (l) l.textContent = asst.saveLabel(n);
@@ -3909,6 +3941,7 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('[data-bd]'); if (!b || b.disabled) return; const k = b.dataset.bd;
+  if (k === 'photo') { if (BD.phase === 'idle') document.getElementById('bd-photo')?.click(); return; }
   if (k === 'agree') { try { localStorage.setItem(BD_CONSENT_KEY, String(Date.now())); } catch {} bdPaint(); }
   else if (k === 'save') bdSave();
   else if (k === 'review-close') { BD.review = null; BD.turns.push({ role: 'assistant', text: 'Okay, nothing was saved.' }); bdSaveTurns(); bdPaint(); }
@@ -4078,7 +4111,7 @@ const actions = {
     openListPage(el.dataset.v);
   },
   // On the Lists page, New list opens "Create a new list" right below the button; elsewhere it opens as a sheet.
-  'coupon-upload': () => { toast('Coupon scan: photo → barcode (coming soon)'); },
+  'coupon-used': (el) => deleteWithUndo('coupons', el.dataset.id),
   'lists-pdf': () => shareExport([...ui.listMulti || []]),
   'export-mode': () => {ui.exportMode=!ui.exportMode;if(!ui.exportMode)ui.listMulti=new Set();rerender();},
   'export-select': el => { const sel = ui.listMulti ||= new Set(); sel.has(el.dataset.id) ? sel.delete(el.dataset.id) : sel.add(el.dataset.id); rerender(); },

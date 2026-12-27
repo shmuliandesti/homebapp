@@ -2891,3 +2891,14 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .sub-toggle.open .lic { transform: rotate(-90deg); }
 .sub-chores { margin: 0 0 6px 34px; padding-left: 12px; border-left: 2px solid var(--brand-soft); }
 .sub-chores .sub-chore { min-height: 46px; border-bottom: 0; }
+
+/* Brain Dump pictures and saved coupons (Dec 27) */
+.bd-photo-preview { display: block; width: 100%; max-height: 220px; object-fit: contain; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--hairline); }
+.bd-photo-choices { display: grid; gap: 10px; }
+.btn.bd-photo-choice { display: grid; gap: 2px; justify-items: start; justify-content: stretch; width: 100%; text-align: left; min-height: 62px; padding: 10px 16px; background: var(--card); color: var(--ink); border: 1px solid var(--hairline); }
+.btn.bd-photo-choice:hover { background: var(--brand-soft); }
+.btn.bd-photo-choice small { color: var(--muted); font-weight: 500; }
+.coupon-row.expired .x-t { color: var(--muted); }
+.btn.coupon-add { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; background: var(--brand-soft); color: var(--brand-deep); border: 1px solid var(--hairline); text-decoration: none; }
+/* Send appears once something is typed, so the empty box keeps one even line beside the camera and microphone. */
+.bd-composer textarea:placeholder-shown ~ .bd-sendbtn:not(.bd-cam) { display: none; }

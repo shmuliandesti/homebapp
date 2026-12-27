@@ -80,4 +80,4 @@
 - [x] Tests and phone/desktop checks.
 
 # Brain Dump photos (Dec 27)
-- [ ] Take or choose a picture in Brain Dump and use it for meal planning, a new recipe, or coupons.
+- [x] Take or choose a picture in Brain Dump and use it for meal planning, a new recipe, or coupons.
