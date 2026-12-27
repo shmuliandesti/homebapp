@@ -25,7 +25,7 @@ export const brainContextSchema = z.object({
 });
 export type BrainContext = z.infer<typeof brainContextSchema>;
 
-export const photoPurposeSchema = z.enum(["meals", "recipe", "coupon"]);
+export const photoPurposeSchema = z.enum(["events", "meals", "recipe", "coupon"]);
 export type PhotoPurpose = z.infer<typeof photoPurposeSchema>;
 
 export const KINDS = [
@@ -170,6 +170,7 @@ CATCH EVERYTHING. Propose every single thing that was mentioned, including soft 
 - Spending or an expense that was mentioned ("I spent $45 on groceries") is never recorded: add it to "skipped" with a reason like "Money is read-only here, so this wasn't recorded", AND say in "reply" that it wasn't recorded, naming the amount.
 ${child ? `\nTHIS IS A CHILD'S DEVICE. You may only talk about this child's own chores, routines, stars and rewards. Allowed changes: op "update" with "done": true on one of their own chores or routines, and op "redeem" for their own stars. Everything else goes in "skipped" with the reason "Ask a parent to do this". Never mention the budget or any link.\n` : ""}${photo ? `
 A PICTURE IS ATTACHED. The person chose what it is for: "${photo}".
+- "events": read a school notice, class calendar, flyer or other dated notice. Propose one "event" for EACH clearly dated activity, not one event for the whole notice. Keep the printed title, date, start/end times, location and useful notes. A full date may use a year stated in the notice's heading or explicitly supplied in the message; otherwise an incomplete, conflicting or unreadable date must be skipped by name with a reason and a question, never guessed from today's date. With no printed time use an all-day event; leave end empty unless printed. Assign people only when the message or notice clearly identifies a family member; otherwise who = []. Add a reminder ONLY when the parent asks, never from a suggestion printed in the notice. Do not add chores, meals or coupons for this purpose. If there are no readable dated events, propose none and explain why.
 - "meals": it shows a menu, a meal plan, a dish or a recipe. Propose one "meal" per dish you can read. Use a date only when the picture or the message names the day; otherwise "date": "" so it goes to Unscheduled meals. Do not add recipes or shopping items unless the message asks.
 - "recipe": read the recipe and propose exactly one "recipe". If the message also names a day, add a "meal" for that day with the same title.
 - "coupon": propose one "coupon" for each coupon in the picture.

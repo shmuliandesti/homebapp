@@ -2,6 +2,7 @@
 // is sent once to the assistant to be read, and what it finds comes back as proposals to tick and save.
 // Rules here are plain data and functions so a native app can mirror them; only prepareScan touches the page.
 export const PURPOSES = [
+  { key: 'events', label: 'School or events', hint: 'Add dated events from a notice or school calendar', ask: 'Add the dated events in this picture to the calendar.' },
   { key: 'meals', label: 'Meal plan', hint: 'Plan the dishes in this picture', ask: 'Plan meals from this picture.' },
   { key: 'recipe', label: 'New recipe', hint: 'Save the recipe in this picture', ask: 'Save the recipe in this picture.' },
   { key: 'coupon', label: 'Coupon', hint: 'Add this coupon to Coupons', ask: 'Add the coupon in this picture.' },
@@ -9,6 +10,8 @@ export const PURPOSES = [
 export const purposeOf = (key) => PURPOSES.find((p) => p.key === key) || null;
 /** The words sent with the picture: what the person typed, else the purpose's own request. */
 export const askText = (key, typed) => String(typed || '').trim() || (purposeOf(key) ? purposeOf(key).ask : '');
+/** School notices keep only printed end times, not the usual event duration fallback. */
+export const eventEnd = (a) => a.allDay ? '' : (a.end || (a.printedEndOnly ? '' : null));
 
 export const SCAN_MAX_BYTES = 15 * 1024 * 1024;   // the file picked on the phone
 export const SCAN_EDGE = 1600;                    // longest side sent, enough to read small print

@@ -81,3 +81,7 @@
 
 # Brain Dump photos (Dec 27)
 - [x] Take or choose a picture in Brain Dump and use it for meal planning, a new recipe, or coupons.
+
+# School and event pictures (Dec 27)
+- [x] Add School or events to Brain Dump pictures, read separate dated events and preserve printed details.
+- [x] Verify selection, saving, unclear dates and parent-only access with tests, phone/desktop checks and a sample notice.

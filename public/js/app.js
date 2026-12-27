@@ -3753,7 +3753,7 @@ function bdApply(a) {
   }
   if(a.kind==='template'){const template=tpl.allTemplates(store.doc.templates).find(t=>t.id===a.id);if(!template)return [];const l=copyTemplate(template,a.title);return l?[['lists',l.id],...store.list('grocery').filter(g=>g.list===l.id).map(g=>['grocery',g.id])]:[];}
   if (a.kind === 'shopping') { const before = new Set(store.list('grocery').map((g) => g.id)); addGrocery([a.item], '', a.list || 'grocery'); return store.list('grocery').filter((g) => !before.has(g.id)).map((g) => ['grocery', g.id]); }
-  if (a.kind === 'event') { const ev = store.upsert('events', { title: a.title, location:a.location || '', notes:a.notes || '', date: a.date, start: a.allDay ? '' : a.start, end: a.allDay ? '' : (a.end || bd.endOf(a.start)), allDay: !!a.allDay, who: a.who, recur: { freq: 'none', days: [] }, remind: a.remind || 0 }); return [['events', ev.id]]; }
+  if (a.kind === 'event') { const ev = store.upsert('events', { title: a.title, location:a.location || '', notes:a.notes || '', date: a.date, start: a.allDay ? '' : a.start, end: bphoto.eventEnd(a) ?? bd.endOf(a.start), allDay: !!a.allDay, who: a.who, recur: { freq: 'none', days: [] }, remind: a.remind || 0 }); return [['events', ev.id]]; }
   if (a.kind === 'todo') {
     if (a.due) { const x = store.upsert('chores', backlog.choreFrom({ title: a.title, who: a.who || '', notes: a.notes || '' }, { date: a.due, repeat: a.recur?.freq, reminderTime: a.reminderTime || '' }, today(), isKid(a.who))); return [['chores', x.id]]; }
     const x = store.upsert('todos', { title: a.title, who: a.who || '', notes: a.notes || '', done: false }); return [['todos', x.id]];
@@ -3842,6 +3842,7 @@ async function bdAsk(body) {
   if (my !== BD.reqNo) return;
   if (!res.ok || !data || !data.ok) { giveBack(); return bdFail((data && data.error) || 'server'); }
   const plan = asst.cleanPlan(data.plan, bdCleanCtx());
+  if (body.purpose === 'events') plan.actions.forEach((a) => { if (a.kind === 'event' && a.op === 'add') a.printedEndOnly = true; });
   turn.text = String(data.heard || body.text || '').slice(0, 3000);
   BD.turns.push({ role: 'assistant', text: plan.reply, question: plan.question, closing: plan.closing, skipped: plan.skipped });
   BD.review = plan.actions.length ? { actions: plan.actions } : (plan.question ? BD.review : null);
