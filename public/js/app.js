@@ -3816,8 +3816,8 @@ function viewBrain() {
     ? `<div class="bd-recbar${BD.armed ? ' armed' : ''}" role="status"><span class="bd-dot" aria-hidden="true"></span><span class="bd-count">${esc(asst.counter((Date.now() - BD.t0) / 1000))}</span>
         ${BD.locked ? '<button type="button" class="bd-link" data-bd="rec-cancel">Cancel</button>' : `<span class="bd-slide">${icon('chevron-left', 16)} Slide to Cancel</span>`}
         <button type="button" class="bd-mic live" data-bd-mic aria-label="${BD.locked ? 'Send recording' : 'Release to send'}">${icon(BD.locked ? 'send' : 'mic', 26)}</button></div>`
-    : `<form class="bd-composer" data-bd-form><label class="sr" for="bd-text">Type to Brain Dump</label><textarea id="bd-text" name="dump" rows="1" placeholder="Type or hold…" enterkeyhint="send" ${BD.phase === 'thinking' ? 'disabled' : ''}>${esc(BD.draft)}</textarea>
-        ${child ? '' : `<button type="button" class="bd-sendbtn bd-cam" data-bd="photo" aria-label="Add a picture" ${BD.phase === 'thinking' ? 'disabled' : ''}>${icon('camera', 22)}</button><input type="file" id="bd-photo" accept="image/*" hidden>`}
+    : `<form class="bd-composer" data-bd-form><label class="sr" for="bd-text">Type to Brain Dump</label><textarea id="bd-text" name="dump" rows="1" placeholder="Type" enterkeyhint="send" ${BD.phase === 'thinking' ? 'disabled' : ''}>${esc(BD.draft)}</textarea>
+        ${child ? '' : `<button type="button" class="bd-sendbtn bd-cam" data-bd="photo" aria-label="Add a picture" ${BD.phase === 'thinking' ? 'disabled' : ''}>${icon('camera', 22)}</button><input type="file" id="bd-photo" accept="image/*" hidden><input type="file" id="bd-camera" accept="image/*" capture="environment" hidden>`}
         <button type="submit" class="bd-sendbtn" aria-label="Send" ${BD.phase === 'thinking' ? 'disabled' : ''}>${icon('send', 22)}</button>
         <button type="button" class="bd-mic" data-bd-mic aria-label="Hold to talk" ${BD.phase === 'thinking' ? 'disabled' : ''}>${icon('mic', 26)}</button></form>`;
   return `<div class="x-wrap bd-page" data-phase="${BD.phase}"><div class="bd-thread" aria-live="polite">${turns || empty}
@@ -3918,6 +3918,17 @@ document.addEventListener('submit', (e) => {
   const ta = e.target.querySelector('#bd-text'); ta.value = ''; ta.defaultValue = ''; bdSetDraft(''); bdAsk({ text: v.slice(0, 8000) });
 });
 // A picture for Brain Dump: pick what it is for, then it is sent once to be read. Nothing is saved until the review.
+function bdPhotoSourceSheet() {
+  if (bdViewer().role === 'child') return;
+  const d = sheet(`<h2>Add a picture</h2>
+    <div class="bd-photo-choices"><button type="button" class="btn bd-photo-choice" data-bd-photo-source="bd-camera">${icon('camera', 22)} Take picture</button><button type="button" class="btn bd-photo-choice" data-bd-photo-source="bd-photo">Choose picture</button></div>
+    <div class="sheet-actions"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button></div>`, () => {});
+  d.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-bd-photo-source]'); if (!b) return;
+    d.close();
+    document.getElementById(b.dataset.bdPhotoSource)?.click();
+  });
+}
 function bdPhotoSheet(file) {
   const err = bphoto.scanFileError(file); if (err) { toast(err); return; }
   const url = URL.createObjectURL(file);
@@ -3934,7 +3945,7 @@ function bdPhotoSheet(file) {
   d?.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
 }
 document.addEventListener('change', (e) => {
-  if (e.target.id === 'bd-photo') { const file = e.target.files?.[0]; e.target.value = ''; if (file && bdViewer().role !== 'child') bdPhotoSheet(file); return; }
+  if (e.target.id === 'bd-photo' || e.target.id === 'bd-camera') { const file = e.target.files?.[0]; e.target.value = ''; if (file && bdViewer().role !== 'child') bdPhotoSheet(file); return; }
   const i = e.target.dataset?.bdTick; if (i === undefined || !BD.review) return;
   const a = BD.review.actions[Number(i)]; if (!a) return; a.on = e.target.checked;
   const n = asst.selected(BD.review.actions).length; const l = app.querySelector('[data-bd-savelabel]'); if (l) l.textContent = asst.saveLabel(n);
@@ -3942,7 +3953,7 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('[data-bd]'); if (!b || b.disabled) return; const k = b.dataset.bd;
-  if (k === 'photo') { if (BD.phase === 'idle') document.getElementById('bd-photo')?.click(); return; }
+  if (k === 'photo') { if (BD.phase === 'idle') bdPhotoSourceSheet(); return; }
   if (k === 'agree') { try { localStorage.setItem(BD_CONSENT_KEY, String(Date.now())); } catch {} bdPaint(); }
   else if (k === 'save') bdSave();
   else if (k === 'review-close') { BD.review = null; BD.turns.push({ role: 'assistant', text: 'Okay, nothing was saved.' }); bdSaveTurns(); bdPaint(); }
