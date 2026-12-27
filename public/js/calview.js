@@ -5,6 +5,11 @@ import { eventShown } from './whofilter.js';
 
 export const MONTH_MAX = 2; // events shown per month box; the rest become "+N more"
 
+// Phone month grid (Option 1, Dec 27): slim color bars instead of titles. The bar stack in
+// public/styles.css is sized for exactly this many bars, so "+N more" matches what is shown.
+export const MONTH_BARS = 5;
+export const monthBars = (items, max = MONTH_BARS) => monthSlice(items, max);
+
 // Split a day's items into what shows in the month box and how many are left over.
 export function monthSlice(items, max = MONTH_MAX) {
   const list = items || [];

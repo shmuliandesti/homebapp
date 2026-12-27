@@ -85,3 +85,9 @@
 # School and event pictures (Dec 27)
 - [x] Add School or events to Brain Dump pictures, read separate dated events and preserve printed details.
 - [x] Verify selection, saving, unclear dates and parent-only access with tests, phone/desktop checks and a sample notice.
+
+# Mobile Month calendar (Dec 27)
+- [x] Phone Month grid shows slim color bars in each day box, with the tapped day's full titles in a smaller-text panel directly under the grid.
+- [x] Desktop keeps full titles in every day box and the day sheet.
+- [x] Bump the stylesheet and app build labels so phones stop showing the cached look.
+- [ ] Publish so the live app picks up the new Month layout and the new build label.

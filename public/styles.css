@@ -2852,6 +2852,10 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .cal-date { align-self: flex-start; display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0; margin-bottom: 4px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
 .cal-month-day.today .cal-date { background: var(--brand); color: var(--brand-ink); }
 .cal-day-content { min-height: 0; }
+/* Phone Month (Option 1, Dec 27): slim color bars in the day box, full titles in the panel below. */
+.cal-day-bars { display: none; }
+.cal-bar { display: block; width: 100%; height: 6px; padding: 0; border: 0; border-radius: 3px; background: var(--entry-color, var(--shabbos)); }
+.cal-day-panel { display: none; }
 .cal-entry { display: grid; grid-template-columns: 13px minmax(0,1fr); align-items: start; gap: 4px; width: 100%; text-align: left; padding: 4px; margin-bottom: 3px; border: 0; border-left: 3px solid var(--entry-color,var(--shabbos)); border-radius: 5px; background: color-mix(in srgb,var(--entry-color,var(--shabbos)) 12%,var(--surface-2)); font: inherit; font-size: .72rem; line-height: 1.25; color: var(--ink); cursor: pointer; }
 .cal-entry .lic { flex-shrink: 0; margin-top: 1px; color: var(--entry-color,var(--shabbos)); }
 .cal-entry span { min-width: 0; word-break: normal; overflow-wrap: normal; white-space: normal; }
@@ -2868,15 +2872,23 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 @media(max-width:699px) {
   .page-calendar .pg-cal.cal-full-month > .cal-month-card { padding: 10px 0 0; margin-left: -18px; margin-right: -18px; border-radius: 0; }
   .cal-full-grid { border-radius: 0; border-left: 0; border-right: 0; }
-  .cal-full-grid .cal-month-day { height: 148px; padding: 3px 1px; }
-  .cal-full-grid .cal-entry { grid-template-columns: minmax(0,1fr); height: 42px; padding: 4px 2px; gap: 0; border-left-width: 2px; font-size: .7rem; line-height: 1.35; }
-  .cal-full-grid .cal-entry .lic { display: none; }
-  .cal-full-grid .cal-more { font-size: .65rem; min-height: 18px; }
+  .cal-full-grid .cal-month-day { height: 104px; padding: 4px 2px; }
+  .cal-full-grid .cal-day-entries { display: none; }
+  .cal-day-bars { display: flex; flex-direction: column; gap: 3px; }
+  .cal-bar-holiday { opacity: .8; }
+  .cal-bar.done { opacity: .35; }
+  .cal-full-grid .cal-more { font-size: .65rem; min-height: 16px; margin-top: 3px; }
   .cal-month-toolbar { gap: 6px; padding: 0 12px; }
   .cal-month-toolbar .x-cal-nav { min-width: 210px; gap: 4px; }
   .cal-month-toolbar .x-cal-nav .title { font-size: 1.02rem; }
   .cal-month-toolbar .cal-filter-button { padding: 6px 8px; }
   .cal-type-legend { padding: 0 12px; gap: 12px; }
+  .cal-day-panel { display: block; margin: 12px 12px 0; padding: 14px; border: 1px solid var(--hairline); border-radius: 16px; background: var(--surface-2); }
+  .cal-day-panel h3 { margin: 0 0 10px; font-size: .95rem; font-weight: 700; }
+  .cal-day-panel .cal-day-detail .cal-entry { grid-template-columns: 16px minmax(0,1fr); font-size: .85rem; padding: 9px 10px; margin-bottom: 6px; }
+  .cal-day-panel .cal-day-detail .cal-entry .lic { width: 16px; height: 16px; }
+  .cal-day-panel .x-empty { font-size: .85rem; }
+  .cal-day-panel .btn { margin-top: 4px; }
 }
 
 /* Backlog, scheduling and sub-chores (Dec 27) */
