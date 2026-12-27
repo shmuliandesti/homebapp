@@ -87,7 +87,8 @@
 - [x] Verify selection, saving, unclear dates and parent-only access with tests, phone/desktop checks and a sample notice.
 
 # Mobile Month calendar (Dec 27)
-- [x] Phone Month grid shows slim color bars in each day box, with the tapped day's full titles in a smaller-text panel directly under the grid.
-- [x] Desktop keeps full titles in every day box and the day sheet.
+- [x] Undo the slim color bars and the day panel under the grid.
+- [x] Every day box shows its event titles in smaller text on phones, edge-to-edge, with no tiny icons inside them.
+- [x] Three events per day box on phones and desktop, the rest behind "+N more"; the day box grows instead of cutting a title off.
 - [x] Bump the stylesheet and app build labels so phones stop showing the cached look.
 - [ ] Publish so the live app picks up the new Month layout and the new build label.

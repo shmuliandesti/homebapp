@@ -6,11 +6,11 @@ import { monthSlice, moreLabel, weekOrder, weekLabel, MONTH_MAX, softHyphenate }
 const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
 const css = fs.readFileSync(new URL('../public/styles.css', import.meta.url), 'utf8');
 
-test('month A: up to 2 per day, the rest become a "+N more"', () => {
-  assert.equal(MONTH_MAX, 2);
+test('month A: up to 3 per day, the rest become a "+N more"', () => {
+  assert.equal(MONTH_MAX, 3);
   assert.deepEqual(monthSlice([]), { shown: [], more: 0 });
   assert.deepEqual(monthSlice(['a', 'b']), { shown: ['a', 'b'], more: 0 });
-  assert.deepEqual(monthSlice(['a', 'b', 'c', 'd']), { shown: ['a', 'b'], more: 2 });
+  assert.deepEqual(monthSlice(['a', 'b', 'c', 'd']), { shown: ['a', 'b', 'c'], more: 1 });
   assert.equal(moreLabel(2), '+2 more'); assert.equal(moreLabel(0), '');
 });
 
@@ -24,7 +24,7 @@ test('calendar week/month markup: day rows, Free, wrapped titles, never "…"', 
   assert.ok(app.includes('class="wk-day'), 'week renders one row per day');
   assert.ok(app.includes('<span class="wk-free">Free</span>'), 'empty days say Free');
   assert.ok(/data-act="new-event" data-day="\$\{day\}"/.test(app), 'tapping a day row adds an event for that day');
-  assert.ok(app.includes('cv.monthSlice(items)'), 'month uses the 2-per-day rule');
+  assert.ok(app.includes('cv.monthSlice(items)'), 'month uses the 3-per-day rule');
   for (const sel of ['.wk-title', '.month .m-title', '.month .more']) {
     const rule = css.split(sel + ' {').slice(1).map((r) => r.split('}')[0]).join(' ');
     assert.ok(rule.length, sel + ' is styled');

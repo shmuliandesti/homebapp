@@ -1476,26 +1476,13 @@ function entryLabel(e) {
 function calendarEntryHtml(e, compact = false) {
   const event = e.type === 'event'; const meal = e.type === 'meal';
   const title = compact ? cv.monthTitle(e) : entryLabel(e);
-  return `<button type="button" class="cal-entry cal-${e.type} ${e.done ? 'done' : ''}" ${entryAttrs(e)} style="--entry-color:${entryColor(e)}" aria-label="${event ? 'Event' : meal ? 'Meal' : 'Task'}: ${esc(entryLabel(e))}" title="${esc(entryLabel(e))}">${icon(event ? 'calendar' : meal ? 'utensils' : 'check-circle', 13)}<span>${esc(title)}</span></button>`;
+  return `<button type="button" class="cal-entry cal-${e.type} ${e.done ? 'done' : ''}" ${entryAttrs(e)} style="--entry-color:${entryColor(e)}" aria-label="${event ? 'Event' : meal ? 'Meal' : 'Task'}: ${esc(entryLabel(e))}" title="${esc(entryLabel(e))}">${icon(event ? 'calendar' : meal ? 'utensils' : 'check-circle', 13)}<span>${esc(cv.softHyphenate(title))}</span></button>`;
 }
-// Phone month grid (Option 1, Dec 27): the same entry as a slim color bar, so a narrow day box
-// never has to cut a title off. Tapping the bar opens exactly what tapping the title did.
-function calendarBarHtml(e) {
-  const label = entryLabel(e);
-  const color = e.type === 'meal' ? 'var(--terra)' : entryColor(e);
-  return `<button type="button" class="cal-bar cal-bar-${e.type} ${e.done ? 'done' : ''}" ${entryAttrs(e)} style="--entry-color:${color}" aria-label="${esc(label)}" title="${esc(label)}"></button>`;
-}
-// One month cell item - a Jewish-holiday line or a calendar entry - in both forms.
+// One month cell item - a Jewish-holiday line or a calendar entry.
 function monthCellHtml(it) {
   if (!it.holiday) return calendarEntryHtml(it.entry, true);
   const j = it.holiday;
-  return `<div class="cal-entry cal-holiday" style="--entry-color:var(--shabbos)">${icon('star-david', 12)}<span>${esc(jLabel(j, false))}${j.time ? ' ' + esc(j.time) : ''}</span></div>`;
-}
-function monthBarHtml(it) {
-  if (!it.holiday) return calendarBarHtml(it.entry);
-  const j = it.holiday;
-  const label = jLabel(j, false) + (j.time ? ' ' + j.time : '');
-  return `<div class="cal-bar cal-bar-holiday" style="--entry-color:var(--shabbos)" aria-label="${esc(label)}" title="${esc(label)}"></div>`;
+  return `<div class="cal-entry cal-holiday" style="--entry-color:var(--shabbos)">${icon('star-david', 12)}<span>${esc(cv.softHyphenate(jLabel(j, false)))}${j.time ? ' ' + esc(j.time) : ''}</span></div>`;
 }
 function calendarDaySheet(day) {
   const occ = occurrences(visibleEvents(), day, day);
@@ -1506,13 +1493,6 @@ function calendarDaySheet(day) {
     if (!el || !actions[el.dataset.act]) return;
     e.preventDefault(); dialog.close(); actions[el.dataset.act](el);
   });
-}
-// Phone Month (Option 1, Dec 27): the grid shows slim color bars, so the tapped day's full
-// titles, times and icons appear here, directly under the grid, in smaller text.
-function calDayPanel(day, occ, jl) {
-  const js = ui.calTypes.has('events') ? jewishOn(jewishRange(day, day), day) : [];
-  const items = calendarEntries(day, occ);
-  return `<section class="cal-day-panel" aria-label="Details for ${esc(fmtDate(day))}"><h3>${esc(fmtDate(day))}</h3><div class="cal-day-detail">${js.map(jRow).join('')}${items.map(e => calendarEntryHtml(e)).join('') || '<p class="x-empty">Nothing planned.</p>'}</div><button type="button" class="btn ghost small" data-act="new-event" data-day="${day}">+ Add to this day</button></section>`;
 }
 function viewCalendarBento() {
   if (!['day', 'week', 'month', 'agenda'].includes(ui.calView)) ui.calView = 'month';
@@ -1535,13 +1515,14 @@ function viewCalendarBento() {
       const holy = jewishOn(jl, day).some(j => j.category === 'holiday' && j.yomtov);
       const cls = [parse(day).getMonth() !== month ? 'other' : '', day === t ? 'today' : '', kosher() && (dow(day) === 6 || holy) ? 'shab' : ''].join(' ');
       const items = [...js.map(j => ({ holiday: j })), ...entries.map(e => ({ entry: e }))];
+      // Up to three items of the day go into its box, the rest behind "+N more" - the same rule
+      // on phones and desktop (cv.MONTH_MAX).
       const { shown, more } = cv.monthSlice(items);
-      const bars = cv.monthBars(items);
-      const moreBtn = (n) => n > 0 ? `<button type="button" class="cal-more" data-act="cal-day-open" data-day="${day}" aria-label="${esc(cv.moreLabel(n))} on ${esc(fmtDate(day))}">${esc(cv.moreLabel(n))}</button>` : '';
-      return `<section class="cal-month-day ${cls}" role="gridcell" aria-label="${esc(fmtDate(day))}" data-testid="calendar-day-${day}"><button type="button" class="cal-date" data-act="cal-day-open" data-day="${day}" aria-label="Open ${esc(fmtDate(day))}">${parse(day).getDate()}</button><div class="cal-day-content"><div class="cal-day-entries">${shown.map(monthCellHtml).join('')}${moreBtn(more)}</div><div class="cal-day-bars">${bars.shown.map(monthBarHtml).join('')}${moreBtn(bars.more)}</div></div></section>`;
+      const moreBtn = more > 0 ? `<button type="button" class="cal-more" data-act="cal-day-open" data-day="${day}" aria-label="${esc(cv.moreLabel(more))} on ${esc(fmtDate(day))}">${esc(cv.moreLabel(more))}</button>` : '';
+      return `<section class="cal-month-day ${cls}" role="gridcell" aria-label="${esc(fmtDate(day))}" data-testid="calendar-day-${day}"><button type="button" class="cal-date" data-act="cal-day-open" data-day="${day}" aria-label="Open ${esc(fmtDate(day))}">${parse(day).getDate()}</button><div class="cal-day-content"><div class="cal-day-entries">${shown.map(monthCellHtml).join('')}${moreBtn}</div></div></section>`;
     }).join('');
     const filters = `<div class="cal-filter-wrap"><button type="button" class="btn small cal-filter-button" data-act="cal-filter-open" aria-expanded="${ui.calFiltersOpen}" aria-label="Calendar filters">${icon('filter', 18)} Filters</button>${ui.calFiltersOpen ? `<div class="cal-filter-options" role="group" aria-label="Show on calendar">${[['events','calendar','Events'],['meals','utensils','Meals'],['tasks','check-circle','Dated tasks']].map(([k, ic, label]) => `<button type="button" role="checkbox" aria-checked="${ui.calTypes.has(k)}" data-act="cal-type" data-v="${k}">${icon(ic, 18)} ${label}<span aria-hidden="true">${ui.calTypes.has(k) ? '✓' : '○'}</span></button>`).join('')}</div>` : ''}</div>`;
-    body = `<section class="x-card cal-month-card"><div class="cal-month-toolbar">${nav}${filters}</div><div class="cal-type-legend">${[['events','calendar','Events'],['meals','utensils','Meals'],['tasks','check-circle','Dated tasks']].map(([k,ic,label]) => `<span class="${ui.calTypes.has(k) ? '' : 'off'}">${icon(ic,14)}${label}</span>`).join('')}</div><div class="cal-full-grid" role="grid" aria-label="${esc(title)} calendar">${DOW.map(x => `<div class="dh" role="columnheader">${esc(x)}</div>`).join('')}${cells}</div>${calDayPanel(sel, occ, jl)}</section>`;
+    body = `<section class="x-card cal-month-card"><div class="cal-month-toolbar">${nav}${filters}</div><div class="cal-type-legend">${[['events','calendar','Events'],['meals','utensils','Meals'],['tasks','check-circle','Dated tasks']].map(([k,ic,label]) => `<span class="${ui.calTypes.has(k) ? '' : 'off'}">${icon(ic,14)}${label}</span>`).join('')}</div><div class="cal-full-grid" role="grid" aria-label="${esc(title)} calendar">${DOW.map(x => `<div class="dh" role="columnheader">${esc(x)}</div>`).join('')}${cells}</div></section>`;
   } else if (ui.calView === 'week') {
     body = viewCalendar({ bodyOnly: true });
   } else {
@@ -4211,14 +4192,7 @@ const actions = {
   'del-todo': (el) => store.remove('todos', el.dataset.id),
   'cal-filter-open': () => { ui.calFiltersOpen = !ui.calFiltersOpen; rerender(); },
   'cal-type': (el) => { const k = el.dataset.v; if (ui.calTypes.has(k)) ui.calTypes.delete(k); else ui.calTypes.add(k); rerender(); },
-  // Phone: the tapped day's full details live in the panel under the grid (Option 1, Dec 27).
-  // Desktop: the grid keeps full titles, so the day still opens as a sheet.
-  'cal-day-open': (el) => {
-    if (!window.matchMedia('(max-width:699px)').matches) { calendarDaySheet(el.dataset.day); return; }
-    ui.calDate = el.dataset.day;
-    rerender();
-    app.querySelector('.cal-day-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  },
+  'cal-day-open': (el) => calendarDaySheet(el.dataset.day),
   'cal-view': (el) => { ui.calView = el.dataset.v; rerender(); },
   'cal-pick': (el) => { ui.calDate = el.dataset.day; rerender(); },
   'home-who': (el) => { ui.homeWho = el.dataset.v; rerender(); },
@@ -4378,7 +4352,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-27-month-bars-1';
+const APP_BUILD = '2026-12-27-month-three-events-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

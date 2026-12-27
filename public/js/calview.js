@@ -3,12 +3,7 @@ import { eventShown } from './whofilter.js';
 // Calendar Week (tight day rows) and Month (wrapped titles) helpers — plain data, no DOM,
 // so a future native app can reuse the same rules (Esti picked Week A + Month A, 2026-11-08 11:50 AM).
 
-export const MONTH_MAX = 2; // events shown per month box; the rest become "+N more"
-
-// Phone month grid (Option 1, Dec 27): slim color bars instead of titles. The bar stack in
-// public/styles.css is sized for exactly this many bars, so "+N more" matches what is shown.
-export const MONTH_BARS = 5;
-export const monthBars = (items, max = MONTH_BARS) => monthSlice(items, max);
+export const MONTH_MAX = 3; // events shown per month box, on every screen; the rest become "+N more"
 
 // Split a day's items into what shows in the month box and how many are left over.
 export function monthSlice(items, max = MONTH_MAX) {

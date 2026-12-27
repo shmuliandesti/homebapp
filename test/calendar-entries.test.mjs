@@ -30,7 +30,7 @@ test('compact event times keep nonzero minutes and correctly label noon and midn
 });
 test('month overflow count includes only the entries allowed by active filters', () => {
  const result = monthSlice(monthEntries(day,events,meals,tasks,all));
- assert.deepEqual(result.shown.map(e=>e.id), ['e','m']);
- assert.equal(result.more, 2);
+ assert.deepEqual(result.shown.map(e=>e.id), ['e','m','t']);
+ assert.equal(result.more, 1);
  assert.equal(monthSlice(monthEntries(day,events,meals,tasks,new Set(['meals']))).more, 0);
 });
