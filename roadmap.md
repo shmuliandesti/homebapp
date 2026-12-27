@@ -72,3 +72,12 @@
 # Month calendar text fit
 - [x] Shorten month-only meal labels and event times; two-line entries with +N more opening full details.
 - [x] Verify crowded days, filters, and full details on phone, tablet and desktop.
+
+# Backlog, family chores and sub-chores (Dec 27)
+- [x] To-dos becomes an undated backlog with Schedule; scheduling converts to a chore with Undo.
+- [x] Chores for anyone in the family, one-time or repeating, with expandable sub-chores.
+- [x] No Schedule on grocery or store-synced lists; typed dates never schedule.
+- [x] Tests and phone/desktop checks.
+
+# Brain Dump photos (Dec 27)
+- [ ] Take or choose a picture in Brain Dump and use it for meal planning, a new recipe, or coupons.

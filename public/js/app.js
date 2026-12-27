@@ -25,6 +25,7 @@ import * as sw from './swipe.js';
 import * as org from './organize.js';
 import * as tpl from './templates.js';
 import * as hh from './household.js';
+import * as backlog from './backlog.js';
 import * as yahr from './yahrtzeit.js';
 import * as nprefs from './notification-prefs.js';
 import * as exports from './list-export.js';
@@ -93,11 +94,18 @@ const me = () => member(session?.parentId) || members().find((m) => m.role === '
 function greeting() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
 const initials = (n) => (n || '?').trim().slice(0, 1).toUpperCase();
 function starsOf(kidId) { return store.list('starLog').filter((s) => s.kidId === kidId).reduce((a, s) => a + (s.stars || 0), 0); }
-function choresFor(kidId, day) { return store.list('chores').filter((c) => c.kidId === kidId && x15.choreOn(c, day)); }
+// Chores are for anyone in the family (Dec 27): a child, a parent, or Everyone (no owner). Stars stay for children.
+const isKid = (id) => member(id)?.role === 'kid';
+const EVERYONE = { id: '', name: 'Everyone', color: 'var(--family)' };
+const choreOwner = (c) => member(c.kidId) || EVERYONE;
+function choreOnDay(c, day) { const r = backlog.choreShows(c, day, today(), c.freq === 'once' ? store.list('starLog').filter((s) => s.choreId === c.id).map((s) => s.date) : []); return r === null ? x15.choreOn(c, day) : r; }
+function choresFor(kidId, day) { return store.list('chores').filter((c) => c.kidId === kidId && choreOnDay(c, day)); }
+function allChoreRows(day) { return store.list('chores').filter((c) => choreOnDay(c, day)).map((c) => ({ c, k: choreOwner(c), done: !!choreDone(c.id, day) })); }
+function markChoreDone(c, day) { const stars = isKid(c.kidId) ? (c.stars || 1) : 0; store.upsert('starLog', { id: `${c.id}|${day}`, kidId: c.kidId, choreId: c.id, date: day, stars }); return stars; }
 // 🔥 streak: scheduled days done in a row (v1.5)
 const choreStreakOf = (c) => x15.choreStreak(c, today(), (d) => !!choreDone(c.id, d));
 const streakHtml = (c) => { const n = choreStreakOf(c); return n >= 2 ? `<span class="streak" title="${n} in a row">🔥 ${n}</span>` : ''; };
-const choreWhen = (c) => { const f = x15.choreFreq(c); return f === 'monthly' ? `Monthly · day ${Number(c.monthDay) || 1}` : f === 'weekly' ? c.days.map((x) => DOW[x]).join(', ') : 'Every day'; };
+const choreWhen = (c) => { const f = x15.choreFreq(c); return f === 'once' ? fmtTodoDate(c.date) : f === 'yearly' ? `Yearly · ${fmtDate(c.date, { month: 'short', day: 'numeric' })}` : f === 'monthly' ? `Monthly · day ${Number(c.monthDay) || 1}` : f === 'weekly' ? c.days.map((x) => DOW[x]).join(', ') : 'Every day'; };
 function choreDone(choreId, day) { return store.list('starLog').find((s) => s.choreId === choreId && s.date === day); }
 
 // Every day: Breakfast, Lunch, Dinner, Snack, plus up to 3 custom meals from Settings → Meals.
@@ -216,7 +224,8 @@ async function boot() {
   migrateMeals();
   migratePalette();
   migrateStepTicks();
-  store.on((doc, kind) => { if (kind === 'status') { if (store.status === 'retired') renderRejoin(); else updateSync(); } else { migrateMeals(); migrateWalmartList(); rerender(); pushSyncSoon(); } });
+  migrateDatedTodos();
+  store.on((doc, kind) => { if (kind === 'status') { if (store.status === 'retired') renderRejoin(); else updateSync(); } else { migrateMeals(); migrateWalmartList(); migrateDatedTodos(); rerender(); pushSyncSoon(); } });
   window.addEventListener('hashchange', () => { ui.hcPinned = null; rerender(); store.pull(); });
   loadShabbos();
   loadMoney();
@@ -282,7 +291,7 @@ function checkReminders() {
 function morningText(t = today()) {
   const evs = occurrences(store.list('events'), t, t);
   const meals = plannedOn(t);
-  const choresLeft = kids().reduce((n, k) => n + choresFor(k.id, t).filter((c) => !choreDone(c.id, t)).length, 0);
+  const choresLeft = allChoreRows(t).filter((r) => !r.done).length;
   const lo = store.list('leftovers').filter((l) => !l.done && x15.leftoverStatus(l, t).level !== 'ok');
   const parts = [evs.length ? `${evs.length} event${evs.length > 1 ? 's' : ''}${evs[0] ? ` (first: ${evs[0].allDay ? '' : fmtTime(evs[0].start) + ' '}${evs[0].title})` : ''}` : 'no events'];
   if (meals.length) parts.push(meals.map(({ label, p }) => `${label}: ${planName(p)}`).join(' · '));
@@ -626,7 +635,7 @@ function pageSub(r) {
   if (r === 'calendar') { const c = parse(ui.calDate); return `${MONTHS[c.getMonth()]} ${c.getFullYear()}${heb ? ' · ' + heb.replace(/^\d+\s+/, '') : ''}`; }
   if (r === 'lists') { const n = store.list('grocery').filter((g) => !g.done).length; const k = clists.listTabs(store.list('lists')).filter((x) => !x.add).length; return `${k} lists · ${n} item${n === 1 ? '' : 's'} open`; }
   if (r === 'meals') return `Week of ${fmtDate(ui.mealWeek, { month: 'short', day: 'numeric' })}${kosher() ? ' · Kosher mode on' : ''}`;
-  if (r === 'chores') { const ks = kids(); let open = 0, done = 0; for (const k of ks) for (const c of choresFor(k.id, t)) (choreDone(c.id, t) ? done++ : open++); return `${open} task${open === 1 ? '' : 's'} open · ${done} done today`; }
+  if (r === 'chores') { let open = 0, done = 0; for (const x of allChoreRows(t)) (x.done ? done++ : open++); return `${open} task${open === 1 ? '' : 's'} open · ${done} done today`; }
   if (r === 'money') return `${MONTHS[d.getMonth()]} ${d.getFullYear()} · ${daysLeftInMonth()} days left`;
   if (r === 'holidays') return `${kosher() && ui.hdate ? (ui.hdate.en.match(/\d{4}$/) || [''])[0] + ' · ' : ''}${store.doc.family.zip === '44118' || !store.doc.family.zip ? 'University Heights' : 'Zip ' + store.doc.family.zip}${kosher() ? ' zmanim' : ''}`;
   if (r === 'fun') return `Near ${store.doc.family.zip === '44118' || !store.doc.family.zip ? 'University Heights, OH 44118' : 'zip ' + store.doc.family.zip}`;
@@ -713,7 +722,7 @@ function viewHomeCompact() {
   const lo = store.list('leftovers').filter((l) => !l.done).map((l) => ({ l, st: x15.leftoverStatus(l, t) })).sort((a, b) => a.st.left - b.st.left);
   const groceries = store.list('grocery').filter((g) => !g.done && onList(g, 'grocery'));
   const ks = kids(); const choresToday = [];
-  for (const k of ks) for (const c of choresFor(k.id, t)) choresToday.push({ c, k, done: !!choreDone(c.id, t) });
+  choresToday.push(...allChoreRows(t));
   // Undone first; a chore checked here on Home keeps its row until the page is left (so a tap doesn't make it jump away).
   const choreRows = hc.choreOrder(choresToday, ui.hcPinned || new Set());
   const rows = budgetRows().filter((x) => Number(x.b.amount) > 0).sort((a, b) => b.pct - a.pct);
@@ -786,7 +795,7 @@ function viewHomeCrisp() {
   const nTop = cards.length;   // Warm Hearth: these stay on top; the rest folds under "today's details"
   // Tasks
   const ks = kids(); const rows = [];
-  for (const k of ks.filter((k) => person === 'family' || k.id === person)) for (const c of choresFor(k.id, t)) rows.push({ c, k, done: !!choreDone(c.id, t) });
+  rows.push(...allChoreRows(t).filter((r) => person === 'family' || r.c.kidId === person));
   const ordered = hc.choreOrder(rows, ui.hcPinned || new Set());
   const nDone = rows.filter((r) => r.done).length;
   const taskRow = ({ c, k, done }) => { const emo = choreview.choreEmoji(c); const tm = choreview.fmtTime(c.time);
@@ -847,7 +856,7 @@ function viewHomeSimple(id) {
   const evs = occurrences(store.list('events'), t, t).filter((e) => hearth.eventFor(e, id)).sort((a, b) => (a.allDay ? -1 : toMinS(a.start)) - (b.allDay ? -1 : toMinS(b.start)))
     .filter((e) => e.allDay || toMinS(e.end || e.start) >= nowMin);
   const chip = (m) => `<button type="button" class="sv-who${id === m.id ? ' on' : ''}" data-act="simple-who" data-v="${esc(m.id)}" aria-pressed="${id === m.id}"><span class="avatar" style="background:${m.color}">${avatarSymbol(m)}</span><span>${esc(m.name)}</span></button>`;
-  const rows = []; for (const k of kid ? [who] : who ? [] : kids()) for (const c of choresFor(k.id, t)) rows.push({ c, k, done: !!choreDone(c.id, t) });
+  const rows = allChoreRows(t).filter((r) => !who || r.c.kidId === who.id);
   const choreRow = ({ c, k, done }) => { const emo = choreview.choreEmoji(c);
     return `<button type="button" class="sv-chore${done ? ' done' : ''}" data-act="toggle-chore" data-from="home" data-id="${esc(c.id)}" data-day="${t}" aria-pressed="${done}"><span class="sv-box" aria-hidden="true">${done ? icon('check', 22) : ''}</span><span class="sv-ct">${emo ? esc(emo) + ' ' : ''}${esc(c.title)}</span>${kid ? '' : `<span class="sv-by">${esc(k.name)}</span>`}</button>`; };
   const ms = plannedOn(t); const dinner = ms.find((m) => /dinner|supper/i.test(m.label)) || ms[ms.length - 1];
@@ -1022,8 +1031,12 @@ function timeHtml(v) { const f = choreview.fmtTime(v); return f ? `<span class="
 // Done with clean person-grouped cards. Emoji only when one was chosen (choreview.choreEmoji): no default star, no gap.
 function xTaskRow({ c, k, done }, t, showWho) {
   const emo = choreview.choreEmoji(c); const st = choreview.stepsOf(c); const ds = doneSteps(t); const tm = choreview.fmtTime(c.time);
-  const sub = [done ? 'Done' : tm ? `${esc(tm.t)} ${tm.ap}` : 'Anytime', showWho ? esc(k.name) : '', st.length ? `${st.filter((_, i) => ds.has(`${c.id}#${i}`)).length} of ${st.length} steps` : ''].filter(Boolean).join(' · ');
-  return `<div class="x-row task-row ${done ? 'done' : ''}" style="--who:${k.color}">${xCheck(`data-act="toggle-chore" data-id="${esc(c.id)}" data-day="${t}"`, done, `${c.title}${done ? ', done' : ''}`)}${emo ? `<span class="x-emo" aria-hidden="true">${esc(emo)}</span>` : ''}<span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${sub}${streakHtml(c)}</span></span><button type="button" class="ch-edit" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}">${icon('chevron', 18)}</button></div>`;
+  const isOn = (n) => done || ds.has(`${c.id}#${n}`); const open = st.length > 0 && !!ui.choreOpen?.has(c.id);
+  const late = c.freq === 'once' && c.date < t && !done;
+  const sub = [done ? 'Done' : late ? `Overdue · ${esc(fmtTodoDate(c.date))}` : tm ? `${esc(tm.t)} ${tm.ap}` : 'Anytime', c.freq === 'once' && !late ? 'One-time' : '', showWho ? esc(k.name) : '', st.length ? `${st.filter((_, n) => isOn(n)).length} of ${st.length} sub-chores` : ''].filter(Boolean).join(' · ');
+  // Sub-chores open inside the row (Dec 27): tick them one by one, or tick the chore itself to finish them all.
+  const steps = open ? `<div class="sub-chores" role="group" aria-label="Sub-chores of ${esc(c.title)}">${st.map((x, n) => `<div class="x-row routine-step sub-chore ${isOn(n) ? 'done' : ''}">${xCheck(`data-act="routine-step" data-id="${esc(c.id)}" data-step="${n}"${done ? ' disabled' : ''}`, isOn(n), `${x.title}${isOn(n) ? ', done' : ''}`)}<span class="x-main"><span class="x-t">${x.emoji ? esc(x.emoji) + ' ' : ''}${esc(x.title)}</span></span></div>`).join('')}</div>` : '';
+  return `<div class="x-row task-row ${done ? 'done' : ''}" style="--who:${k.color}">${xCheck(`data-act="toggle-chore" data-id="${esc(c.id)}" data-day="${t}"`, done, `${c.title}${done ? ', done' : ''}`)}${emo ? `<span class="x-emo" aria-hidden="true">${esc(emo)}</span>` : ''}<span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${sub}${streakHtml(c)}</span></span>${st.length ? `<button type="button" class="ch-edit sub-toggle${open ? ' open' : ''}" data-act="chore-open" data-id="${esc(c.id)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} sub-chores of ${esc(c.title)}">${icon('chevron', 18)}</button>` : ''}<button type="button" class="ch-edit" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}">${icon('chevron', 18)}</button></div>${steps}`;
 }
 function tasksBento(ks, shown, all, sel, t) {
   const nDone = all.filter((r) => r.done).length; const pct = all.length ? Math.round((nDone / all.length) * 100) : 0;
@@ -1047,7 +1060,7 @@ function tasksBento(ks, shown, all, sel, t) {
       return `<section class="x-card routine-card"><button type="button" class="routine-head" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}"><span class="routine-ic" aria-hidden="true">${emo ? esc(emo) : icon('leaf', 26)}</span><span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${n} of ${st.length} completed${many ? ' · ' + esc(k.name) : ''}</span></span>${icon('chevron', 18)}</button>
         ${st.map((x, i) => `<div class="x-row routine-step ${isOn(i) ? 'done' : ''}">${xCheck(`data-act="routine-step" data-id="${esc(c.id)}" data-step="${i}"${done ? ' disabled' : ''}`, isOn(i), `${x.title}${isOn(i) ? ', done' : ''}`)}<span class="x-main"><span class="x-t">${x.emoji ? esc(x.emoji) + ' ' : ''}${esc(x.title)}</span></span></div>`).join('')}
         <button type="button" class="routine-all" data-act="toggle-chore" data-id="${esc(c.id)}" data-day="${t}">${done ? 'Undo routine' : 'Mark whole routine done'}</button></section>`; }).join('')
-      || '<section class="x-card task-list"><p class="x-empty">No routines today. A routine is a task with steps.</p></section>';
+      || '<section class="x-card task-list"><p class="x-empty">No routines today. A routine is a chore with sub-chores.</p></section>';
   } else {
     const rows = byTime(all.filter((r) => r.done));
     list = `<section class="x-card task-list">${rows.map((r) => xTaskRow(r, t, many)).join('') || '<p class="x-empty">Nothing checked off yet today.</p>'}</section>`;
@@ -1056,20 +1069,21 @@ function tasksBento(ks, shown, all, sel, t) {
 }
 function viewChores() {
   const t = today();
-  const ks = kids();
-  if (!ks.length) return '<div class="card"><p class="empty">Add your kids in Settings to start their tasks.</p></div>';
+  const ks = members(); const kk = kids();
+  if (!ks.length) return '<div class="card"><p class="empty">Add your family in Settings to start their chores.</p></div>';
   const rewards = store.list('rewards').sort((a, b) => a.cost - b.cost);
   const sel = choreview.pickKid(ui.choreKid, ks.map((k) => k.id));
-  if (ui.kidMode && ks.some((k) => k.id === ui.kidMode)) return viewKidMode(ks.find((k) => k.id === ui.kidMode), t);
-  const shown = sel ? ks.filter((k) => k.id === sel) : ks;
-  const all = []; for (const k of shown) for (const c of choresFor(k.id, t)) all.push({ c, k, done: !!choreDone(c.id, t) });
-  const others = shown.map((k) => choresNotToday(k.id, t)).join('');
+  if (ui.kidMode && kk.some((k) => k.id === ui.kidMode)) return viewKidMode(kk.find((k) => k.id === ui.kidMode), t);
+  const shown = sel ? ks.filter((k) => k.id === sel) : [...ks, EVERYONE];
+  const all = allChoreRows(t).filter((r) => !sel || r.c.kidId === sel);
+  const others = choresNotToday(sel, t);
   const isRw = ui.taskSection === 'rewards';
-  const kidLinks = `<div class="kid-links">${(sel ? shown : ks).map((k) => `<button type="button" class="kid-mode-link" data-act="kid-mode" data-v="${esc(k.id)}">${sel ? 'Open Kid mode' : `Kid mode · ${esc(k.name)}`}</button>`).join('')}</div>`;
+  const kidShown = sel && isKid(sel) ? kk.filter((k) => k.id === sel) : kk;
+  const kidLinks = `<div class="kid-links">${kidShown.map((k) => `<button type="button" class="kid-mode-link" data-act="kid-mode" data-v="${esc(k.id)}">${kidShown.length === 1 && sel ? 'Open Kid mode' : `Kid mode · ${esc(k.name)}`}</button>`).join('')}</div>`;
   if (isRw) {
     // Board 12: a star tile per child (tap one to see only theirs), then one card per reward.
-    const starTiles = `<div class="star-tiles" role="group" aria-label="Whose rewards">${ks.map((k) => `<button type="button" class="star-tile" data-act="chore-kid" data-v="${sel === k.id ? '' : esc(k.id)}" aria-pressed="${sel === k.id}"><span class="person-initial" aria-hidden="true">${personSymbol(k)}</span><b>${esc(k.name)}</b><span>${icon('star', 20)} ${starsOf(k.id)} star${starsOf(k.id) === 1 ? '' : 's'}</span></button>`).join('')}</div>`;
-    return `<div class="x-wrap pg-rewards">${starTiles}${rewardsCard(shown, rewards)}<a class="section-link" href="#/chores" data-act="task-section" data-v="tasks">${icon('broom', 20)} Chores and routines ${icon('chevron', 18)}</a></div>`;
+    const starTiles = `<div class="star-tiles" role="group" aria-label="Whose rewards">${kk.map((k) => `<button type="button" class="star-tile" data-act="chore-kid" data-v="${sel === k.id ? '' : esc(k.id)}" aria-pressed="${sel === k.id}"><span class="person-initial" aria-hidden="true">${personSymbol(k)}</span><b>${esc(k.name)}</b><span>${icon('star', 20)} ${starsOf(k.id)} star${starsOf(k.id) === 1 ? '' : 's'}</span></button>`).join('')}</div>`;
+    return `<div class="x-wrap pg-rewards">${starTiles}${rewardsCard(kidShown, rewards)}<a class="section-link" href="#/chores" data-act="task-section" data-v="tasks">${icon('broom', 20)} Chores and routines ${icon('chevron', 18)}</a></div>`;
   }
   const routines = ui.taskSection === 'routines';
   return `<div class="x-wrap pg-chores">${tasksBento(ks, shown, all, sel, t)}
@@ -1124,10 +1138,11 @@ function rewardsCard(ks, rewards) {
     ${log.length ? `<section class="x-card redeemed-card"><button type="button" class="g-done-toggle" data-act="redeemed-open" aria-expanded="${open}">${icon('clock', 20)}<span>Redeemed history (${log.length})</span><span class="g-chev ${open ? 'up' : ''}" aria-hidden="true">${icon('chevron', 18)}</span></button>
       ${open ? `<ul class="g-items">${log.map(red).join('')}</ul>` : ''}</section>` : ''}`;
 }
-function choresNotToday(kidId, t) {
-  const others = store.list('chores').filter((c) => c.kidId === kidId && !x15.choreOn(c, t));
+function choresNotToday(sel, t) {
+  // Everything not on today: repeating chores for other days and one-time chores still ahead. A finished one-time chore is gone.
+  const others = store.list('chores').filter((c) => (!sel || c.kidId === sel) && !choreOnDay(c, t) && !(c.freq === 'once' && c.date < t));
   if (!others.length) return '';
-  return `<p class="small muted" style="margin:12px 0 6px">Other days</p><div class="row wrap" style="gap:6px">${others.map((c) => `<button class="pill" style="border:0;cursor:pointer;background:var(--surface-3)" data-act="edit-chore" data-id="${c.id}">${choreview.choreEmoji(c) ? esc(choreview.choreEmoji(c)) + ' ' : ''}${esc(c.title)} · ${esc(choreWhen(c))}</button>`).join('')}</div>`;
+  return `<p class="small muted" style="margin:12px 0 6px">Coming up and other days</p><div class="row wrap" style="gap:6px">${others.map((c) => `<button class="pill" style="border:0;cursor:pointer;background:var(--surface-3)" data-act="edit-chore" data-id="${c.id}">${choreview.choreEmoji(c) ? esc(choreview.choreEmoji(c)) + ' ' : ''}${esc(c.title)} · ${esc(choreWhen(c))}</button>`).join('')}</div>`;
 }
 
 const onList = (g, list) => (g.list || 'grocery') === list;
@@ -1268,7 +1283,7 @@ function groceryRow(i) {
   const amt = i.amounts && i.amounts.length ? glist.amountText(i.amounts) : '';
   const src = glist.sourcesOf(i);
   // Swipe left to delete (js/swipe.js): the rose Delete sits behind the row and shows as it slides.
-  return `<li class="g-swipe" data-id="${esc(i.id)}"><button type="button" class="swipe-back" tabindex="-1" aria-label="Delete ${esc(i.name)}">Delete</button><div class="g-row swipe-front ${i.done ? 'done' : ''}"><button type="button" class="g-tick" data-act="toggle-grocery" data-id="${i.id}" role="checkbox" aria-checked="${!!i.done}" aria-label="${esc(i.name)}">${icon('check', 16)}</button><button type="button" class="g-main" data-act="grocery-item" data-id="${i.id}" aria-label="Edit ${esc(i.name)}"><span class="g-name">${esc(i.name)}</span>${src.length ? `<span class="g-for">for: ${esc(glist.sourcesText(src))}</span>` : ''}</button>${amt ? `<span class="g-qty">${esc(amt)}</span>` : ''}${src.length ? '<span class="g-badge">Recipe</span>' : ''}<span class="g-go" aria-hidden="true">${icon('chevron', 16)}</span></div></li>`;
+  return `<li class="g-swipe" data-id="${esc(i.id)}"><button type="button" class="swipe-back" tabindex="-1" aria-label="Delete ${esc(i.name)}">Delete</button><div class="g-row swipe-front ${i.done ? 'done' : ''}"><button type="button" class="g-tick" data-act="toggle-grocery" data-id="${i.id}" role="checkbox" aria-checked="${!!i.done}" aria-label="${esc(i.name)}">${icon('check', 16)}</button><button type="button" class="g-main" data-act="grocery-item" data-id="${i.id}" aria-label="Edit ${esc(i.name)}"><span class="g-name">${esc(i.name)}</span>${src.length ? `<span class="g-for">for: ${esc(glist.sourcesText(src))}</span>` : ''}</button>${amt ? `<span class="g-qty">${esc(amt)}</span>` : ''}${src.length ? '<span class="g-badge">Recipe</span>' : ''}${!i.done && backlog.canSchedule(i.list, store.get('lists', i.list)) ? `<button type="button" class="g-sched" data-act="item-schedule" data-id="${i.id}" aria-label="Schedule ${esc(i.name)}" title="Schedule">${icon('calendar', 18)}</button>` : ''}<span class="g-go" aria-hidden="true">${icon('chevron', 16)}</span></div></li>`;
 }
 // ---- Delete with Undo (swipe, or Remove in the item sheet). The item is deleted from the store at once
 // (a normal tombstone, so every device sees it), and Undo puts the exact copy back with a newer time, so
@@ -1290,6 +1305,7 @@ function undoGrocery() {
   hideUndoBar();
   if (!snap) return;
   if (snap.kind === 'organize') { setGroups(snap.coll, Object.fromEntries(snap.prev.map((x) => [x.id, x.group]))); return; }
+  if (snap.kind === 'moved') store.remove('chores', snap.choreId);   // Undo a move to Chores: the chore goes, the item comes back
   const coll = snap.coll || 'grocery';
   sw.restoreInto(store.doc[coll] || (store.doc[coll] = []), snap);
   store.changed();
@@ -1325,9 +1341,9 @@ function whoChip(id, act, attrs) { const m = member(id); return m ? `<button typ
 function todoForm(list) {
   const d = todoDraft(list); const key = list || 'main';
   return `<form class="todo-add" data-form="todo" data-list="${esc(list || '')}">
-      <div class="todo-input add-pill"><span class="add-plus" aria-hidden="true">${icon('plus', 20)}</span><label class="sr" for="t-new-${esc(key)}">New to-do</label><input id="t-new-${esc(key)}" class="t-new" type="text" placeholder="Add a to-do" autocomplete="off" enterkeyhint="done" data-list="${esc(list || '')}" value="${esc(d.text || '')}">
+      <div class="todo-input add-pill"><span class="add-plus" aria-hidden="true">${icon('plus', 20)}</span><label class="sr" for="t-new-${esc(key)}">New to-do</label><input id="t-new-${esc(key)}" class="t-new" type="text" placeholder="Add to the backlog" autocomplete="off" enterkeyhint="done" data-list="${esc(list || '')}" value="${esc(d.text || '')}">
         <button type="button" class="ic-btn ${d.who ? 'on' : ''}" data-act="todo-who" data-list="${esc(key)}" aria-label="Assign to someone" title="Assign">${whoAvatar(d.who)}</button>
-        <span class="ic-btn date-pick ${d.due ? 'on' : ''}" title="Due date">${CAL_ICON}<input type="date" class="date-overlay" data-act="todo-due" data-list="${esc(key)}" value="${esc(d.due)}" aria-label="Due date"></span>
+        <span class="ic-btn date-pick ${d.due ? 'on' : ''}" title="Schedule on a date">${CAL_ICON}<input type="date" class="date-overlay" data-act="todo-due" data-list="${esc(key)}" value="${esc(d.due)}" aria-label="Schedule on a date"></span>
         <button class="add-go" type="submit" aria-label="Add">${icon('plus', 20)}</button></div>
       ${d.who || d.due ? `<div class="chips-row">${d.who ? `${whoChip(d.who, 'todo-who', `data-list="${esc(key)}"`)}` : ''}${d.due ? `<button type="button" class="chip-sm" data-act="todo-due-clear" data-list="${esc(key)}">${icon('calendar', 14)} ${esc(dueLabel(d.due))} <span aria-hidden="true">${icon('x', 12)}</span><span class="sr">Clear date</span></button>` : ''}</div>` : ''}
     </form>`;
@@ -1338,16 +1354,15 @@ function viewTodos() {
   const t = today(); const all = store.list('todos');
   const hols = store.list('holidays').sort((a, b) => (a.start || '') < (b.start || '') ? -1 : 1);
   const main = sortTodos(all.filter((x) => !x.done && mainTodo(x)));
-  const now = main.filter((x) => x.due && x.due <= t); const later = main.filter((x) => !(x.due && x.due <= t));
   const done = sortTodos(all.filter((x) => x.done));
   const sec = (title, items) => (items.length ? `<section class="todo-sec"><h2>${esc(title)}</h2><ul class="todo-list">${items.map(todoRow).join('')}</ul></section>` : '');
   const doneOpen = !!ui.todoDoneOpen;
   // 🪄 Organize: an organized list shows its categories (Other last) in place of Today and Later; the due badge stays on each row.
-  const mainHtml = org.isOrganized(main) ? org.sections(main).map(([g, l]) => sec(g, l)).join('') : `${sec('Today', now)}${sec(now.length ? 'Later' : 'To do', later)}`;
+  const mainHtml = org.isOrganized(main) ? org.sections(main).map(([g, l]) => sec(g, l)).join('') : sec(`Backlog (${main.length})`, main);
   const holBody = (items) => (!items.length ? '<ul class="todo-list"><p class="empty">No to-dos for this holiday yet.</p></ul>' : org.isOrganized(items) ? org.sections(items).map(([g, l]) => `<h3 class="todo-group">${esc(g)}</h3><ul class="todo-list">${l.map(todoRow).join('')}</ul>`).join('') : `<ul class="todo-list">${items.map(todoRow).join('')}</ul>`);
   return `<div class="lst todo-page">${todoForm('')}
     <div class="sec-head"><span></span>${organizeBtn('todos:')}${listTools('todos')}</div>
-    ${mainHtml}${main.length ? '' : '<p class="empty">Nothing to do — enjoy it.</p>'}
+    ${mainHtml}${main.length ? '' : '<p class="empty">Your backlog is clear.</p>'}
     ${hols.length ? '<hr class="lst-rule">' : ''}${hols.map((h) => `<section class="todo-sec hol-todos" data-hol="${h.id}"><div class="sec-head"><h2>${esc(h.name)} <small>${esc(holidayWhen(h))}</small></h2>${organizeBtn(`todos:${hol.holListId(h.id)}`)}${listTools(hol.holListId(h.id))}</div>${todoForm(hol.holListId(h.id))}${holBody(sortTodos(all.filter((x) => !x.done && x.listId === hol.holListId(h.id))))}</section>`).join('')}
     ${done.length ? `<div class="g-done"><button type="button" class="g-done-toggle" data-act="todo-done" aria-expanded="${doneOpen}"><span>Done (${done.length})</span><span class="g-chev ${doneOpen ? 'up' : ''}" aria-hidden="true">${icon('chevron', 18)}</span></button>${doneOpen ? `<ul class="todo-list g-done-list">${done.map(todoRow).join('')}</ul>` : ''}</div>` : ''}
   </div>`;
@@ -1362,7 +1377,7 @@ function todoRow(i) {
   // Square check, title, who it is for, a due badge, and an arrow: the row opens the to-do (rename, date, delete).
   const t = today(); const late = i.due && i.due < t && !i.done; const m = i.who ? member(i.who) : null;
   const due = i.due ? `<span class="due-badge ${late || (i.due === t && !i.done) ? 'now' : ''}">${esc(late ? `Overdue · ${dueLabel(i.due)}` : dueLabel(i.due))}</span>` : '';
-  return sw.swipeRow(i.id, i.title, `<div class="todo-row ${i.done ? 'done' : ''}"><input type="checkbox" class="tick sq" data-act="toggle-todo" data-id="${i.id}" ${i.done ? 'checked' : ''} aria-label="${esc(i.title)}"><button type="button" class="todo-main" data-act="todo-edit" data-id="${i.id}" aria-label="Edit ${esc(i.title)}"><span class="t"><span class="todo-title">${esc(i.title)}</span>${m ? `<span class="chips-row"><span class="todo-who" style="--c:${m.color}"><span class="dot"></span>${esc(m.name)}</span></span>` : ''}</span>${due}${icon('chevron', 16)}</button></div>`, 'li');
+  return sw.swipeRow(i.id, i.title, `<div class="todo-row ${i.done ? 'done' : ''}"><input type="checkbox" class="tick sq" data-act="toggle-todo" data-id="${i.id}" ${i.done ? 'checked' : ''} aria-label="${esc(i.title)}"><button type="button" class="todo-main" data-act="todo-edit" data-id="${i.id}" aria-label="Edit ${esc(i.title)}"><span class="t"><span class="todo-title">${esc(i.title)}</span>${m ? `<span class="chips-row"><span class="todo-who" style="--c:${m.color}"><span class="dot"></span>${esc(m.name)}</span></span>` : ''}</span>${due}${i.done ? icon('chevron', 16) : ''}</button>${i.done ? '' : `<button type="button" class="todo-sched" data-act="todo-schedule" data-id="${i.id}" aria-label="Schedule ${esc(i.title)}">${icon('calendar', 16)}<span>Schedule</span></button>`}</div>`, 'li');
 }
 // Person picker: Anyone + everyone in the family.
 function personPicker(current, onPick) {
@@ -1374,26 +1389,47 @@ function personPicker(current, onPick) {
 }
 function todoSheet(t) {
   const who = t.who ? member(t.who) : null;
-  const shortDate = dueLabel(t.due);
   sheet(`<h2>Edit to-do</h2>
     <label class="field">To-do <input type="text" name="title" value="${esc(t.title)}" required></label>
-    <div class="grid two" style="gap:10px">
-      <label class="field">For <div style="display:flex;align-items:center;gap:8px">${who ? `<span class="person-initial" style="background:${who.color};width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:3px solid var(--brand)">${esc(initials(who.name))}</span>` : ''}<select name="who"><option value="">Anyone</option>${members().map((m) => `<option value="${m.id}" ${t.who === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div></label>
-      <label class="field">Due <input type="date" name="due" value="${esc(t.due || '')}"><span class="small muted">${esc(shortDate)}</span></label>
-    </div>
+    <label class="field">For <div style="display:flex;align-items:center;gap:8px">${who ? `<span class="person-initial" style="background:${who.color};width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:3px solid var(--brand)">${esc(initials(who.name))}</span>` : ''}<select name="who"><option value="">Anyone</option>${members().map((m) => `<option value="${m.id}" ${t.who === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div></label>
     <label class="field">Notes <textarea name="notes">${esc(t.notes || '')}</textarea></label>
-    <label class="field">Repeat <select name="repeat">${['none','daily','weekly','monthly','yearly'].map(v => `<option value="${v}" ${t.recur?.freq === v ? 'selected' : ''}>${v === 'none' ? 'Doesn’t repeat' : 'Every ' + ({daily:'day',weekly:'week',monthly:'month',yearly:'year'})[v]}</option>`).join('')}</select></label>
-    <label class="field">Repeat ends <input type="date" name="until" value="${esc(t.recur?.until || '')}"></label>
-    <label class="check">Remind me <input type="checkbox" name="notify" ${t.reminderTime ? 'checked' : ''}></label>
-    <label class="field">Reminder time <input type="time" name="reminderTime" value="${esc(t.reminderTime || '09:00')}"></label>
+    ${t.done ? '' : `<button class="btn sched-btn" value="schedule">${icon('calendar', 18)} Schedule</button><p class="small muted" style="margin:0">It waits in the backlog until you pick a date or time. Then it moves to Chores.</p>`}
     <div class="sheet-actions"><button class="btn danger" value="delete" formnovalidate>Delete</button><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
     (f, action) => {
       if (action === 'delete') { store.remove('todos', t.id); return; }
-      if ((!f.get('due')) && (f.get('repeat') !== 'none' || f.get('notify'))) { toast('Choose a due date for repeats or reminders'); return false; }
-      store.upsert('todos', { ...t, title: String(f.get('title')).trim() || t.title, who: String(f.get('who') || ''), due: String(f.get('due') || ''), notes: String(f.get('notes') || ''), recur: { freq: String(f.get('repeat') || 'none'), until: String(f.get('until') || '') }, reminderTime: f.get('notify') ? String(f.get('reminderTime') || '09:00') : '' });
-      if (f.get('notify')) enablePush(true);
+      const next = store.upsert('todos', { ...t, title: String(f.get('title')).trim() || t.title, who: String(f.get('who') || ''), notes: String(f.get('notes') || '') });
+      if (action === 'schedule') setTimeout(() => scheduleSheet('todos', next), 0);
     });
 }
+// Schedule (Dec 27): the only way a backlog item becomes a chore. The date and time come from these pickers,
+// never from words typed into the task. coll is 'todos', or 'grocery' for an item on a list that may be scheduled.
+function scheduleSheet(coll, item) {
+  if (!item) return;
+  sheet(`<h2>Schedule</h2>
+    <p class="sheet-sub">${esc(item.title || item.name)}</p>
+    <div class="grid two" style="gap:10px"><label class="field">Date <input type="date" name="date"></label><label class="field">Time (optional) <input type="time" name="time"></label></div>
+    <label class="field">Repeat <select name="repeat">${[['none', 'Doesn’t repeat'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month'], ['yearly', 'Every year']].map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
+    <label class="check">Remind me <input type="checkbox" name="notify"></label>
+    <p class="small muted" style="margin:0">Picking a date or time moves this to Chores.</p>
+    <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Move to Chores</button></div>`,
+    (f) => {
+      const date = String(f.get('date') || ''); const time = String(f.get('time') || '');
+      if (!date && !time) { toast('Pick a date or time first'); return false; }
+      moveToChores(coll, item, { date, time, repeat: String(f.get('repeat') || 'none'), reminderTime: f.get('notify') ? (time || '09:00') : '' });
+    });
+}
+function moveToChores(coll, item, sched, quiet = false) {
+  const chore = backlog.choreFrom({ id: item.id, title: item.title || item.name, who: item.who || '', notes: item.notes || '' }, sched, today(), isKid(item.who));
+  if (!chore) return null;
+  const arr = store.doc[coll] || []; const idx = arr.findIndex((x) => x.id === item.id && !x.deleted);
+  if (idx >= 0 && !quiet) undoStack.push({ ...sw.snapshotItem(arr[idx], idx), coll, kind: 'moved', choreId: chore.id, label: `Moved to Chores · ${fmtTodoDate(chore.date)}` });
+  if (idx >= 0) store.remove(coll, item.id);
+  const saved = store.upsert('chores', chore);
+  if (!quiet) { showUndoBar(); if (chore.reminderTime) enablePush(true); }
+  return saved;
+}
+// To-dos given a date before the backlog existed (or on a device that has not updated yet) move to Chores.
+function migrateDatedTodos() { for (const t of backlog.datedTodos(store.doc.todos)) moveToChores('todos', t, backlog.schedOfTodo(t), true); }
 
 // ---------------------------------------------------------------- calendar
 function calRange() {
@@ -1421,11 +1457,12 @@ function calDayCard(day, occ, jl, title) {
 }
 function calendarEntries(day, occ) {
   const meals = plannedOn(day).map(({ slot, label, p }) => ({ ...p, slot, title: `${label}: ${planName(p)}`, gridTitle: planName(p) }));
-  return cv.monthEntries(day, occ, meals, store.list('todos'), ui.calTypes, ui.calWho);
+  const dated = store.list('chores').filter((c) => c.freq === 'once' && c.date).map((c) => ({ id: c.id, title: c.title, due: c.date, who: c.kidId, chore: true }));
+  return cv.monthEntries(day, occ, meals, [...store.list('todos'), ...dated], ui.calTypes, ui.calWho);
 }
 function calendarEntryHtml(e, compact = false) {
   const event = e.type === 'event'; const meal = e.type === 'meal';
-  const attrs = event ? `data-act="edit-event" data-id="${esc(e.id)}" data-on="${esc(e.on)}"` : meal ? `data-act="pick-meal" data-day="${esc(e.date)}" data-slot="${esc(e.slot)}"` : `data-act="todo-edit" data-id="${esc(e.id)}"`;
+  const attrs = event ? `data-act="edit-event" data-id="${esc(e.id)}" data-on="${esc(e.on)}"` : meal ? `data-act="pick-meal" data-day="${esc(e.date)}" data-slot="${esc(e.slot)}"` : `data-act="${e.chore ? 'edit-chore' : 'todo-edit'}" data-id="${esc(e.id)}"`;
   const time = event && !e.allDay && e.start ? fmtTime(e.start) + ' ' : '';
   const title = compact ? cv.monthTitle(e) : time + e.title;
   const color = event ? evColor(e) : meal ? 'var(--brand)' : (member(e.who)?.color || 'var(--terra)');
@@ -2939,28 +2976,32 @@ function eventSheet(ev, on, prefill = null) {
 
 function choreSheet(c) {
   const isNew = !c;
-  c = c || { title: '', emoji: '', stars: 1, kidId: kids()[0]?.id, days: [] };
+  c = c || { title: '', emoji: '', stars: 1, kidId: member(ui.choreKid)?.id || kids()[0]?.id || '', days: [] };
   const d0 = sheet(`<h2>${isNew ? 'New task' : 'Edit task'}</h2>
     <label class="field">Task <input type="text" name="title" value="${esc(c.title)}" required placeholder="e.g. Put toys away, or Morning routine"></label>
-    <div class="grid two"><label class="field">Emoji (optional) <input type="text" name="emoji" value="${esc(choreview.choreEmoji(c))}" maxlength="4" placeholder="e.g. 🧸"></label><label class="field">Stars <input type="number" name="stars" min="1" max="20" value="${c.stars || 1}"></label></div>
+    <div class="grid two"><label class="field">Emoji (optional) <input type="text" name="emoji" value="${esc(choreview.choreEmoji(c))}" maxlength="4" placeholder="e.g. 🧸"></label><label class="field">Stars (children) <input type="number" name="stars" min="1" max="20" value="${c.stars || 1}"></label></div>
     <label class="field">Time (optional) <input type="time" name="time" value="${esc(choreview.cleanTime(c.time))}"></label>
     <p class="small muted" style="margin:-6px 0 0">No time = it goes under “Anytime today”.</p>
     <label class="check">Remind me <input type="checkbox" name="notify" ${c.reminderTime ? 'checked' : ''}></label><label class="field">Reminder time <input type="time" name="reminderTime" value="${esc(c.reminderTime || c.time || '09:00')}"></label>
-    <label class="field">Routine steps (optional, one per line) <textarea name="steps" rows="4" placeholder="🪥 Brush teeth&#10;👗 Get dressed&#10;🥣 Breakfast">${esc(choreview.stepsText(c.steps))}</textarea></label>
-    <label class="field">For <select name="kidId">${kids().map((k) => `<option value="${k.id}" ${c.kidId === k.id ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label>
-    <label class="field">Repeats <select name="freq">${[['daily', 'Every day (resets daily)'], ['weekly', 'Some days of the week'], ['monthly', 'Once a month']].map(([v, l]) => `<option value="${v}" ${x15.choreFreq(c) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="field">Sub-chores (optional, one per line) <textarea name="steps" rows="4" placeholder="🪥 Brush teeth&#10;👗 Get dressed&#10;🥣 Breakfast">${esc(choreview.stepsText(c.steps))}</textarea></label>
+    <label class="field">For <select name="kidId"><option value="">Everyone</option>${members().map((k) => `<option value="${k.id}" ${c.kidId === k.id ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label>
+    <label class="field">Notes (optional) <textarea name="notes" rows="2">${esc(c.notes || '')}</textarea></label>
+    <label class="field">Repeats <select name="freq">${[['once', 'One time'], ['daily', 'Every day (resets daily)'], ['weekly', 'Some days of the week'], ['monthly', 'Once a month'], ['yearly', 'Once a year']].map(([v, l]) => `<option value="${v}" ${x15.choreFreq(c) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <div class="field" data-cdays ${x15.choreFreq(c) === 'weekly' ? '' : 'hidden'}><span>On</span>${daysPick(c.days || [])}</div>
     <label class="field" data-cmonth ${x15.choreFreq(c) === 'monthly' ? '' : 'hidden'}>Day of the month <input type="number" name="monthDay" min="1" max="31" value="${Number(c.monthDay) || Number(today().slice(8, 10))}"></label>
+    <label class="field" data-cdate ${['once', 'yearly'].includes(x15.choreFreq(c)) ? '' : 'hidden'}>Date <input type="date" name="date" value="${esc(c.date || today())}"></label>
+    ${!isNew && c.freq === 'once' ? '<button class="btn ghost to-backlog" value="backlog" formnovalidate>Move back to backlog</button>' : ''}
     ${!isNew && choreStreakOf(c) >= 2 ? `<p class="small muted" style="margin:0">🔥 ${choreStreakOf(c)} in a row</p>` : ''}
     <div class="sheet-actions">${!isNew ? '<button class="btn danger" value="delete" formnovalidate>Delete</button>' : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
     (f, action) => {
       if (action === 'delete') { store.remove('chores', c.id); return; }
-      const freq = String(f.get('freq') || 'daily'); let days = f.getAll('days').map(Number);
+      if (action === 'backlog') { store.remove('chores', c.id); store.upsert('todos', { title: c.title, who: c.kidId || '', notes: c.notes || '', done: false }); toast('Moved back to the backlog'); return; }
+      const freq = String(f.get('freq') || 'daily'); const forId = String(f.get('kidId') || ''); const dated = freq === 'once' || freq === 'yearly'; let days = f.getAll('days').map(Number);
       if (freq === 'weekly' && !days.length) days = [dow(today())];
-      store.upsert('chores', { ...(isNew ? { createdOn: today() } : c), reminderTime: f.get('notify') ? String(f.get('reminderTime') || '09:00') : '', title: String(f.get('title')).trim(), emoji: String(f.get('emoji') || '').trim(), time: choreview.cleanTime(f.get('time')), steps: choreview.parseSteps(f.get('steps')), stars: Math.max(1, Number(f.get('stars')) || 1), kidId: String(f.get('kidId')), freq, days: freq === 'weekly' ? days : [], monthDay: freq === 'monthly' ? Math.max(1, Math.min(31, Number(f.get('monthDay')) || 1)) : null });
+      store.upsert('chores', { ...(isNew ? { createdOn: today() } : c), reminderTime: f.get('notify') ? String(f.get('reminderTime') || '09:00') : '', title: String(f.get('title')).trim(), emoji: String(f.get('emoji') || '').trim(), time: choreview.cleanTime(f.get('time')), steps: choreview.parseSteps(f.get('steps')), stars: isKid(forId) ? Math.max(1, Number(f.get('stars')) || 1) : 0, kidId: forId, notes: String(f.get('notes') || '').trim(), date: dated ? String(f.get('date') || today()) : (c.date || ''), freq, days: freq === 'weekly' ? days : [], monthDay: freq === 'monthly' ? Math.max(1, Math.min(31, Number(f.get('monthDay')) || 1)) : null });
       if (f.get('notify')) enablePush(true); toast(isNew ? 'Task added' : 'Task saved');
     });
-  const cf = d0.querySelector('form'); const syncC = () => { cf.querySelector('[data-cdays]').hidden = cf.freq.value !== 'weekly'; cf.querySelector('[data-cmonth]').hidden = cf.freq.value !== 'monthly'; };
+  const cf = d0.querySelector('form'); const syncC = () => { cf.querySelector('[data-cdays]').hidden = cf.freq.value !== 'weekly'; cf.querySelector('[data-cmonth]').hidden = cf.freq.value !== 'monthly'; cf.querySelector('[data-cdate]').hidden = !['once', 'yearly'].includes(cf.freq.value); };
   cf.freq.addEventListener('change', syncC);
 }
 function budgetAppSheet(k) {
@@ -3325,6 +3366,7 @@ function walmartRow(i) {
   const q = i.qty || 1;
   return `<li class="g-swipe wm-item ${i.done ? 'done' : ''}" data-id="${esc(i.id)}"><button type="button" class="swipe-back" tabindex="-1" aria-label="Delete ${esc(i.name)}">Delete</button><div class="g-row swipe-front ${i.done ? 'done' : ''}"><button type="button" class="g-tick" data-act="toggle-grocery" data-id="${i.id}" role="checkbox" aria-checked="${!!i.done}" aria-label="${esc(i.name)}">${icon('check', 16)}</button>
     <button type="button" class="g-main" data-act="grocery-item" data-id="${i.id}" aria-label="Edit ${esc(i.name)}"><span class="g-name">${esc(i.name)}${i.amounts && i.amounts.length ? ` <span class="amt">${esc(glist.amountText(i.amounts))}</span>` : ''}</span>${glist.sourcesOf(i).length ? `<span class="g-for wm-src">for: ${esc(glist.sourcesText(glist.sourcesOf(i)))}</span>` : ''}</button>
+    ${!i.done && backlog.canSchedule(i.list, store.get('lists', i.list)) ? `<button type="button" class="g-sched" data-act="item-schedule" data-id="${i.id}" aria-label="Schedule ${esc(i.name)}" title="Schedule">${icon('calendar', 18)}</button>` : ''}
     ${i.done ? '' : `<span class="qty" role="group" aria-label="Quantity"><button class="x" data-act="wm-qty" data-id="${i.id}" data-v="-1" aria-label="Fewer">−</button><b>${q}</b><button class="x" data-act="wm-qty" data-id="${i.id}" data-v="1" aria-label="More">+</button></span>`}</div></li>`;
 }
 
@@ -3647,7 +3689,7 @@ function bdLines(a) {
   if (a.kind === 'template') return [a.title,'Independent list copy · Original stays unchanged'];
   if (a.kind === 'shopping') return [a.item, a.already ? 'Already on the list' : `${bdListName(a.list)} list`];
   if (a.kind === 'event') return [a.title, `${bdDay(a.date)} · ${bdTime(a)}${a.who.length ? ' · ' + bdWho(a.who) : ''}${a.location ? ' · '+a.location:''}${a.remind ? ' · Reminder ' + bdRemind(a.remind) : ''}`];
-  if (a.kind === 'todo') return [a.title, `${a.due ? 'Due ' + bdDay(a.due) : 'No due date'}${a.who ? ' · ' + bdWho([a.who]) : ''}`];
+  if (a.kind === 'todo') return [a.title, `${a.due ? 'Chore · ' + bdDay(a.due) : 'Backlog · no date'}${a.who ? ' · ' + bdWho([a.who]) : ''}`];
   if (a.kind === 'meal') return [a.title, `${slotLabel(a.slot)} · ${a.date ? bdDay(a.date) : 'Unscheduled meals · No day chosen'}${a.prep?' · Prep Ahead '+a.prep.date+' '+a.prep.time:''}`];
   if (a.kind === 'chore' || a.kind === 'routine') return [a.title, `${kidName(a.kid)} · ${a.days.length ? a.days.map((d) => DOW[d]).join(', ') : 'Every day'} · ${a.stars} star${a.stars === 1 ? '' : 's'}${a.steps.length ? ` · ${a.steps.length} steps` : ''}`];
   if (a.kind === 'reward') return [a.title, `Costs ${a.stars} star${a.stars === 1 ? '' : 's'}`];
@@ -3676,7 +3718,12 @@ function bdApply(a) {
   if (a.op === 'update') {
     const r = store.get(coll, a.id); if (!r) return []; const p = a.patch;
     if (a.kind === 'event') { const next = { ...r }; if (p.title) next.title = p.title; if (p.date) next.date = p.date; if (p.start) { const dur = r.start && r.end ? toMin(r.end) - toMin(r.start) : 60; next.start = p.start; next.allDay = false; const e = Math.min(toMin(p.start) + dur, 23 * 60 + 59); next.end = p.end || `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`; } if(p.location)next.location=p.location;if(p.notes)next.notes=p.notes;if (p.remind) next.remind = p.remind; if (p.who) next.who = p.who; store.upsert('events', next); }
-    else if (a.kind === 'todo') { store.upsert('todos', { ...r, ...(p.title ? { title: p.title } : {}), ...(p.date ? { due: p.date } : {}), ...(p.who ? { who: p.who } : {}), ...(p.notes?{notes:p.notes}:{}),...(p.recur?{recur:p.recur}:{}),...(p.reminderTime?{reminderTime:p.reminderTime}:{}), ...(p.done ? { done: true } : {}) }); if(p.done && !r.done){const next=hh.nextTodo({...r,...(p.date?{due:p.date}:{})},today());if(next && !store.get('todos',next.id))store.upsert('todos',next);}
+    else if (a.kind === 'todo') {
+      // One finished record: done, the next repeat and the move to Chores all come from it, as the checkbox does.
+      const fin = { ...r, ...(p.title ? { title: p.title } : {}), ...(p.date ? { due: p.date } : {}), ...(p.who ? { who: p.who } : {}), ...(p.notes ? { notes: p.notes } : {}), ...(p.recur ? { recur: p.recur } : {}), ...(p.reminderTime ? { reminderTime: p.reminderTime } : {}) };
+      if (p.done && !r.done) completeTodo({ ...fin, done: false });
+      else if (fin.due && !fin.done) moveToChores('todos', fin, backlog.schedOfTodo(fin), true);
+      else store.upsert('todos', fin);
     } else if (a.kind === 'shopping') store.upsert('grocery', { ...r, ...(p.title ? { name: p.title } : {}), ...(p.done ? { done: true } : {}) });
     else if (a.kind === 'meal') {
       const day = p.date || r.date; const slot = p.slot || r.slot;
@@ -3685,7 +3732,7 @@ function bdApply(a) {
       else store.upsert('mealPlan', incoming);
     } else if (a.kind === 'chore' || a.kind === 'routine') {
       if (p.title || p.stars || p.kidTo) store.upsert('chores', { ...r, ...(p.title ? { title: p.title } : {}), ...(p.stars ? { stars: p.stars } : {}), ...(p.kidTo ? { kidId: p.kidTo } : {}) });
-      if (p.done && !choreDone(r.id, t)) { const st = choreview.stepsOf(r); if (st.length) { const ds = doneSteps(t); st.forEach((_, i) => ds.add(`${r.id}#${i}`)); saveSteps(t, ds); } store.upsert('starLog', { id: `${r.id}|${t}`, kidId: r.kidId, choreId: r.id, date: t, stars: r.stars || 1 }); }
+      if (p.done && !choreDone(r.id, t)) { const st = choreview.stepsOf(r); if (st.length) { const ds = doneSteps(t); st.forEach((_, i) => ds.add(`${r.id}#${i}`)); saveSteps(t, ds); } markChoreDone(r, t); }
     } else if (a.kind === 'reward') store.upsert('rewards', { ...r, ...(p.title ? { title: p.title } : {}), ...(p.stars ? { cost: p.stars } : {}) });
     else if (a.kind === 'leftover') store.upsert('leftovers', { ...r, ...(p.title ? { name: p.title } : {}), ...(p.done ? { done: true, usedOn: t } : {}) });
     else if (a.kind === 'place') store.upsert('funSaved', { ...r, ...(p.done ? { been: true, beenOn: r.beenOn || t } : {}) });
@@ -3696,7 +3743,10 @@ function bdApply(a) {
   if(a.kind==='template'){const template=tpl.allTemplates(store.doc.templates).find(t=>t.id===a.id);if(!template)return [];const l=copyTemplate(template,a.title);return l?[['lists',l.id],...store.list('grocery').filter(g=>g.list===l.id).map(g=>['grocery',g.id])]:[];}
   if (a.kind === 'shopping') { const before = new Set(store.list('grocery').map((g) => g.id)); addGrocery([a.item], '', a.list || 'grocery'); return store.list('grocery').filter((g) => !before.has(g.id)).map((g) => ['grocery', g.id]); }
   if (a.kind === 'event') { const ev = store.upsert('events', { title: a.title, location:a.location || '', notes:a.notes || '', date: a.date, start: a.allDay ? '' : a.start, end: a.allDay ? '' : (a.end || bd.endOf(a.start)), allDay: !!a.allDay, who: a.who, recur: { freq: 'none', days: [] }, remind: a.remind || 0 }); return [['events', ev.id]]; }
-  if (a.kind === 'todo') { const x = store.upsert('todos', { title: a.title, who: a.who || '', due: a.due || '', notes:a.notes || '', recur:a.recur, reminderTime:a.reminderTime || '', done: false }); return [['todos', x.id]]; }
+  if (a.kind === 'todo') {
+    if (a.due) { const x = store.upsert('chores', backlog.choreFrom({ title: a.title, who: a.who || '', notes: a.notes || '' }, { date: a.due, repeat: a.recur?.freq, reminderTime: a.reminderTime || '' }, today(), isKid(a.who))); return [['chores', x.id]]; }
+    const x = store.upsert('todos', { title: a.title, who: a.who || '', notes: a.notes || '', done: false }); return [['todos', x.id]];
+  }
   if (a.kind === 'meal') {
     if (!a.date) {
       const hit = store.list('meals').find((m) => String(m.name).toLowerCase() === a.title.toLowerCase());
@@ -3887,7 +3937,7 @@ function pushSyncSoon() {
     if (!store || ui.locked) return; const now = Date.now();
     const occ = occurrences(store.list('events'), addDays(today(), -1), addDays(today(), 35));
     const rows = asst.reminderRows(x15.dueReminders(occ, now - 20 * 60e3, now + 35 * 864e5), (r) => `${fmtDate(r.on, { weekday: 'short', month: 'short', day: 'numeric' })}${r.start ? ' at ' + clock(fmtTime(r.start)) : ''}`);
-    const personal = hh.extraReminders(store.doc,today(),30,{now,morning:bdViewer().role==='child'?{}:morningPrefs(),pantry:bdViewer().role==='child'?{}:pantryPref(),summary:morningText,choreOccurs:(c,day)=>choresFor(c.kidId,day).some(x=>x.id===c.id),choreDone:(c,day)=>!!choreDone(c.id,day)});
+    const personal = hh.extraReminders(store.doc,today(),30,{now,morning:bdViewer().role==='child'?{}:morningPrefs(),pantry:bdViewer().role==='child'?{}:pantryPref(),summary:morningText,choreOccurs:(c,day)=>choreOnDay(c,day),choreDone:(c,day)=>!!choreDone(c.id,day)});
     push.syncReminders(session, rows, personal).then(ok=>{if(ok)ui.remindersUntil=addDays(today(),30);});
   }, 1500);
 }
@@ -3897,7 +3947,10 @@ const actions = {
   'holiday-section': (el) => { (ui.holidaySections ||= {})[el.dataset.id] = el.dataset.v; rerender(); },
   'new-event': (el) => eventSheet(null, el.dataset.day),
   'edit-event': (el) => { const ev = store.get('events', el.dataset.id); if (ev) eventSheet(ev, el.dataset.on); },
-  'new-chore': () => { if (!kids().length) { toast('Add a child in Settings first'); return; } choreSheet(null); },
+  'new-chore': () => choreSheet(null),
+  'chore-open': (el) => { const o = (ui.choreOpen ||= new Set()); o.has(el.dataset.id) ? o.delete(el.dataset.id) : o.add(el.dataset.id); rerender(); },
+  'todo-schedule': (el) => scheduleSheet('todos', store.get('todos', el.dataset.id)),
+  'item-schedule': (el) => scheduleSheet('grocery', store.get('grocery', el.dataset.id)),
   'edit-chore': (el) => choreSheet(store.get('chores', el.dataset.id)),
   'toggle-chore': (el) => {
     const { id, day } = el.dataset;
@@ -3906,7 +3959,7 @@ const actions = {
     const c = store.get('chores', id);
     if (choreview.stepsOf(c).length) { const ds = doneSteps(day); choreview.stepsOf(c).forEach((_, i) => done ? ds.delete(`${id}#${i}`) : ds.add(`${id}#${i}`)); saveSteps(day, ds); }
     if (done) store.remove('starLog', done.id);
-    else { store.upsert('starLog', { id: `${id}|${day}`, kidId: c.kidId, choreId: id, date: day, stars: c.stars || 1 }); toast(`⭐ +${c.stars || 1} for ${member(c.kidId)?.name || ''}!`); }
+    else { const n = markChoreDone(c, day); if (n) toast(`⭐ +${n} for ${member(c.kidId)?.name || ''}!`); }
   },
   'banner-close': (el) => { ui.banners = (ui.banners || []).filter((b) => b.tag !== el.dataset.tag); rerender(); },
   'notify-ask': () => enablePush(false),
@@ -3926,7 +3979,7 @@ const actions = {
     const t = today(); const id = el.dataset.id; const step = Number(el.dataset.step); const c = store.get('chores', id); if (!c) return;
     if (ui.kidSkip) ui.kidSkip.delete(`${id}#${step}`);
     if (step >= 0) { const ds = doneSteps(t); ds.add(`${id}#${step}`); saveSteps(t, ds); if (!choreview.routineDone(c, ds)) { rerender(); return; } }
-    if (!choreDone(id, t)) { store.upsert('starLog', { id: `${id}|${t}`, kidId: c.kidId, choreId: id, date: t, stars: c.stars || 1 }); toast(`⭐ +${c.stars || 1}!`); } else rerender();
+    if (!choreDone(id, t)) { const n = markChoreDone(c, t); if (n) toast(`⭐ +${n}!`); } else rerender();
   },
   'sit-len': (el) => { ui.sitLen = el.dataset.v; rerender(); },
   'sit-make': async (el) => { el.disabled = true; const l = await sitCreate(ui.sitLen || 'tonight'); if (l) { toast('Link made'); sitShare(l); } else el.disabled = false; },
@@ -3950,7 +4003,7 @@ const actions = {
     const t = today(); const id = el.dataset.id; const key = `${id}#${Number(el.dataset.step)}`; const c = store.get('chores', id); if (!c || choreDone(id, t)) return;
     const ds = doneSteps(t); if (ds.has(key)) { ds.delete(key); saveSteps(t, ds); rerender(); return; }
     ds.add(key); saveSteps(t, ds);
-    if (choreview.routineDone(c, ds)) { store.upsert('starLog', { id: `${id}|${t}`, kidId: c.kidId, choreId: id, date: t, stars: c.stars || 1 }); toast(`⭐ +${c.stars || 1}!`); } else rerender();
+    if (choreview.routineDone(c, ds)) { const n = markChoreDone(c, t); if (n) toast(`⭐ +${n}!`); } else rerender();
   },
   'tx-all': () => { ui.txAll = !ui.txAll; rerender(); },
   'chore-done': () => { ui.choreDoneOpen = !ui.choreDoneOpen; rerender(); },
@@ -4344,9 +4397,11 @@ document.addEventListener('submit', async (e) => {
     const list = form.dataset.list || ''; const key = list || 'main';
     const v = form.querySelector('.t-new').value.trim(); if (!v) return;
     const d = todoDraft(list);
-    const item = { title: v, who: d.who, due: d.due, done: false }; if (list) item.listId = list;
+    const item = { title: v, who: d.who, done: false }; if (list) item.listId = list;
     ui.todoDraft[key] = { who: '', due: '', text: '' };
-    store.upsert('todos', item);
+    // Only a date picked with the calendar icon schedules; the typed words are kept exactly as written.
+    if (d.due) { store.upsert('chores', backlog.choreFrom({ title: v, who: d.who }, { date: d.due }, today(), isKid(d.who))); toast(`Added to Chores · ${fmtTodoDate(d.due)}`); }
+    else store.upsert('todos', item);
     document.getElementById('t-new-' + key)?.focus();
   }
   if (kind === 'meal-slots') {

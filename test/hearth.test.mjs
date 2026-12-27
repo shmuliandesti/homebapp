@@ -60,7 +60,7 @@ test('final boards: routine steps, setup ZIP, and relocated Home and Money featu
   const app = await readFile(new URL('../public/js/app.js', import.meta.url), 'utf8');
   // Ticking the last step of a routine earns its stars once (same rule as Kid mode); a finished routine is not re-awarded.
   assert.ok(app.includes("'routine-step': (el) => {") && app.includes('if (!c || choreDone(id, t)) return;'));
-  assert.ok(app.includes("if (choreview.routineDone(c, ds)) { store.upsert('starLog', { id: `${id}|${t}`, kidId: c.kidId, choreId: id, date: t, stars: c.stars || 1 });"));
+  assert.ok(app.includes("if (choreview.routineDone(c, ds)) { const n = markChoreDone(c, t);"));
   // The ZIP typed at setup is the same family ZIP that Settings edits.
   assert.ok(app.includes("const zip = String(f.get('zip') || '').trim(); if (zip) doc.family.zip = zip;"));
   // Features the boards do not show stay reachable: Add, sorting chores, My budgets.

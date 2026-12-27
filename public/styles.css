@@ -2878,3 +2878,16 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
   .cal-month-toolbar .cal-filter-button { padding: 6px 8px; }
   .cal-type-legend { padding: 0 4px; gap: 12px; }
 }
+
+/* Backlog, scheduling and sub-chores (Dec 27) */
+.todo-sched { appearance: none; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; margin-right: 4px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--brand-soft); color: var(--brand-deep); font: inherit; font-size: .88rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.todo-sched .lic { color: inherit; }
+.g-sched { appearance: none; flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--brand-deep); cursor: pointer; padding: 0; }
+.g-sched:hover, .todo-sched:hover { background: var(--brand-soft); }
+.g-sched .lic { color: inherit; }
+.btn.sched-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--brand-soft); color: var(--brand-deep); border: 1px solid var(--hairline); }
+.btn.to-backlog { align-self: flex-start; }
+.sub-toggle .lic { transform: rotate(90deg); transition: transform .15s; }
+.sub-toggle.open .lic { transform: rotate(-90deg); }
+.sub-chores { margin: 0 0 6px 34px; padding-left: 12px; border-left: 2px solid var(--brand-soft); }
+.sub-chores .sub-chore { min-height: 46px; border-bottom: 0; }
