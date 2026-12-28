@@ -98,7 +98,7 @@
 - [x] Verify saving, reopening, disabling, repeating events and both notification scheduling paths.
 
 # Custom chore schedules and multi-person chores (Dec 28)
-- [ ] Remove parenthetical labels from the chore editor.
-- [ ] Support custom daily, multi-weekday weekly, and monthly chore schedules in both reminder paths.
-- [ ] Assign one chore to several family members, with both per-person completion and an anyone-can-take-it mode.
-- [ ] Add tests and verify phone and desktop editing, filtering, completion, and reminders.
+- [x] Remove parenthetical labels from the chore editor.
+- [x] Support custom daily, multi-weekday weekly, and monthly chore schedules in both reminder paths.
+- [x] Assign one chore to several family members, with both per-person completion and an anyone-can-take-it mode.
+- [x] Add tests and verify phone and desktop editing, filtering, completion, and reminder settings/generation.
