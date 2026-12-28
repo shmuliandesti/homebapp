@@ -242,7 +242,7 @@ export function setSession(s) { if (s) localStorage.setItem(SESSION_KEY, JSON.st
 
 // ---------- store (observable) ----------
 export class Store {
-  constructor(adapter) { this.adapter = adapter; this.doc = emptyDoc(); this.listeners = new Set(); this.saveTimer = null; this.status = 'idle'; }
+  constructor(adapter) { this.adapter = adapter; this.doc = emptyDoc(); this.listeners = new Set(); this.saveTimer = null; this.status = 'idle'; this._flushing = false; this._dirty = false; }
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   emit() { for (const fn of this.listeners) fn(this.doc); }
   async init() { const d = await this.adapter.load(); if (d) this.doc = { ...emptyDoc(), ...d }; return this.doc; }
@@ -267,19 +267,34 @@ export class Store {
   setFamily(patch) { this.doc.family = { ...this.doc.family, ...patch }; this.doc.familyUpdatedAt = now(); this.changed(); }
   changed() {
     this.emit();
+    this._dirty = true;
     clearTimeout(this.saveTimer);
     this.status = 'saving';
     this.saveTimer = setTimeout(() => this.flush(), 400);
   }
   async flush() {
-    if (this.paused) return;
+    if (this.paused || this._flushing) return;
+    this._flushing = true;
+    this._dirty = false;
     const ad = this.adapter;
-    const res = await ad.save(this.doc);
-    if (ad !== this.adapter || this.paused) return; // passcode changed on this device meanwhile
-    if (res && res.retired) { this.status = 'retired'; for (const fn of this.listeners) fn(this.doc, 'status'); return; }
-    if (res && res.doc && res.doc !== this.doc) { this.doc = res.doc; this.emit(); }
-    this.status = res && res.ok ? 'saved' : (res && res.offline ? 'offline' : 'error');
-    for (const fn of this.listeners) fn(this.doc, 'status');
+    try {
+      const res = await ad.save(this.doc);
+      if (ad !== this.adapter || this.paused) return; // passcode changed on this device meanwhile
+      if (res && res.retired) { this.status = 'retired'; for (const fn of this.listeners) fn(this.doc, 'status'); return; }
+      // Merge instead of replacing so edits saved while this sync was in flight are never reverted.
+      if (res && res.doc && res.doc !== this.doc) {
+        const merged = mergeDocs(this.doc, res.doc);
+        if (JSON.stringify(merged) !== JSON.stringify(this.doc)) { this.doc = merged; this.emit(); }
+      }
+      this.status = res && res.ok ? 'saved' : (res && res.offline ? 'offline' : 'error');
+      for (const fn of this.listeners) fn(this.doc, 'status');
+    } finally {
+      this._flushing = false;
+      if (this._dirty && !this.paused && ad === this.adapter) {
+        clearTimeout(this.saveTimer);
+        this.saveTimer = setTimeout(() => this.flush(), 200);
+      }
+    }
   }
   async pull() {
     if (this.adapter.kind !== 'cloud' || this.paused) return;

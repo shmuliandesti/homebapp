@@ -4,7 +4,7 @@ import { useEffect } from "react";
 // Home Base is the original plain-JavaScript app in public/ (js/app.js and styles.css). This page
 // is its index.html: it puts the same markup on screen and starts the original code, which then
 // draws everything inside #app itself and moves between screens with #/… links.
-const BUILD = "warm-hearth-4";
+const BUILD = "warm-hearth-5";
 const BOOT_HTML =
   '<div class="boot"><div class="logo-mark" aria-hidden="true">🏡</div><p>Loading Home Base…</p></div>';
 

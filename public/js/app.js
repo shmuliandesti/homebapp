@@ -2874,6 +2874,13 @@ function sheet(html, onSubmit, bar = '') {
   const form = d.querySelector('form');
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => { if (e.target === d || e.target.closest?.('[data-close]')) d.close(); });
+  form.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.target.type === 'button' || e.target.type === 'submit') return;
+    const save = form.querySelector('button[value="save"]');
+    if (!save) return;
+    e.preventDefault();
+    form.requestSubmit(save);
+  });
   form.addEventListener('submit', (e) => {
     const btn = e.submitter;
     if (btn && btn.value === 'cancel') return;
@@ -2908,7 +2915,8 @@ function eventSheet(ev, on, prefill = null) {
       <div class="hl-wrap"><div class="hl-back" aria-hidden="true"></div><input type="text" id="ev-title" name="title" value="${esc(ev.title)}" required placeholder="e.g. Dentist 3pm" autocomplete="off"></div>
       <div class="time-hit" hidden role="status"></div></div>
     <label class="field has-ic">${icon('calendar', 20)}Date <input type="date" name="date" value="${esc(ev.date)}" required></label>
-    <label class="field">Location / address <input type="text" name="location" value="${esc(ev.location || '')}" placeholder="Type an address"></label>${ev.location ? `<a class="btn ghost" href="${esc(hh.mapsUrl(ev.location))}" target="_blank" rel="noopener">Open Google Maps</a>` : ''}
+    <div class="field ev-loc"><label for="ev-loc">${icon('pin', 20)}Location / address</label>
+      <div class="ev-loc-body">${ev.location ? `<div class="ev-loc-view"><a class="ev-loc-link" href="${esc(hh.mapsUrl(ev.location))}" target="_blank" rel="noopener">${esc(ev.location)}</a><button type="button" class="ev-loc-edit" data-loc-edit>Edit</button></div>` : ''}<input type="text" id="ev-loc" name="location" value="${esc(ev.location || '')}" placeholder="Type an address" ${ev.location ? 'hidden' : ''}></div></div>
     <label class="field has-ic ev-switch">${icon('clock', 20)}All day <input type="checkbox" name="allDay" ${ev.allDay ? 'checked' : ''}></label>
     <div class="grid two" data-times><label class="field has-ic">${icon('clock', 20)}Starts <input type="time" name="start" value="${esc(ev.start || '')}"></label><label class="field has-ic">${icon('clock', 20)}Ends <input type="time" name="end" value="${esc(ev.end || '')}"></label></div>
     <div class="field ev-for"><span>${icon('users', 20)}For</span>${whoPick(ev.who || [])}</div>
@@ -2977,6 +2985,11 @@ function eventSheet(ev, on, prefill = null) {
   ti.addEventListener('input', detect);
   ti.addEventListener('scroll', () => { back.scrollLeft = ti.scrollLeft; });
   paint();
+  form.querySelector('[data-loc-edit]')?.addEventListener('click', () => {
+    form.querySelector('.ev-loc-view')?.remove();
+    const loc = form.querySelector('#ev-loc');
+    if (loc) { loc.hidden = false; loc.focus(); loc.select(); }
+  });
   // --- Everyone ⇄ people
   form.querySelectorAll('input[name=who]').forEach((b) => b.addEventListener('change', () => {
     const boxes = [...form.querySelectorAll('input[name=who]')];
@@ -4352,7 +4365,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-27-month-three-events-1';
+const APP_BUILD = '2026-12-28-event-location-link-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
