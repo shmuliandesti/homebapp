@@ -243,6 +243,12 @@ dialog.sheet::backdrop { background: rgba(30,30,25,.35); }
 .who-pick label > span { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; border: 2px solid var(--line); font-weight: 700; cursor: pointer; }
 .who-pick input:checked + span { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, var(--card)); }
 .who-pick input:focus-visible + span { outline: 3px solid var(--focus); }
+.chore-who { margin: 4px 0; }
+.chore-interval, .chore-month { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chore-interval input { width: 88px; }
+.chore-month select, .chore-month input, .chore-interval input { min-height: 42px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--input-bg); padding: 0 10px; color: var(--ink); font: inherit; }
+.chore-month select { flex: 1 1 150px; }
+.chore-month input { width: 92px; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
 .swatches button { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--card); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
 .swatches button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink); }

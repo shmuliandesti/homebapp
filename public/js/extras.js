@@ -88,12 +88,34 @@ export function topUsuals(usuals, openNames, k = 8) {
 }
 
 // ---- chores: c.freq 'daily' | 'weekly' (c.days) | 'monthly' (c.monthDay). Older chores have only days
-// (none = every day), which reads as daily/weekly exactly as before.
+// (none = every day), which reads as daily/weekly exactly as before. interval and repeatAnchor add
+// custom every-N-days/weeks/months schedules without changing older records.
 export function choreFreq(c) { return c.freq || (c.days && c.days.length && c.days.length < 7 ? 'weekly' : 'daily'); }
+export function choreInterval(c) { const n = Number(c?.interval); return Number.isInteger(n) && n >= 1 && n <= 99 ? n : 1; }
+const choreAnchor = (c) => c.repeatAnchor || c.date || c.createdOn || '';
+const validIso = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+const weekStart = (iso) => { const d = at(iso); d.setDate(d.getDate() - d.getDay()); return isoOf(d); };
+const monthDiff = (a, b) => { const x = at(a), y = at(b); return (y.getFullYear() - x.getFullYear()) * 12 + y.getMonth() - x.getMonth(); };
+const nthWeekday = (d) => Math.ceil(d.getDate() / 7);
 export function choreOn(c, iso) {
-  const f = choreFreq(c); const d = at(iso);
-  if (f === 'monthly') { const md = Number(c.monthDay) || 1; const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return d.getDate() === Math.min(md, last); }
-  if (f === 'weekly') return !c.days || !c.days.length || c.days.includes(d.getDay());
+  const f = choreFreq(c); const d = at(iso); const interval = choreInterval(c); const anchor = choreAnchor(c);
+  if (c.date && iso < c.date) return false;
+  if (f === 'once') return c.date === iso;
+  if (f === 'yearly') return !!c.date && c.date.slice(5) === iso.slice(5);
+  if (f === 'monthly') {
+    if (interval > 1 && validIso(anchor)) { const diff = monthDiff(anchor, iso); if (diff < 0 || diff % interval) return false; }
+    const by = c.monthBy || 'date';
+    if (by === 'weekday') { const wd = Number.isInteger(c.wd) ? c.wd : (validIso(anchor) ? at(anchor).getDay() : 0); const nth = Number(c.nth) || (validIso(anchor) ? nthWeekday(at(anchor)) : 1); return d.getDay() === wd && nthWeekday(d) === nth; }
+    if (by === 'last') { const wd = Number.isInteger(c.wd) ? c.wd : (validIso(anchor) ? at(anchor).getDay() : 0); const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return d.getDay() === wd && d.getDate() + 7 > last; }
+    const md = Number(c.monthDay) || (validIso(c.date) ? Number(c.date.slice(8, 10)) : 1); const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return d.getDate() === Math.min(md, last);
+  }
+  if (f === 'weekly') {
+    const days = Array.isArray(c.days) ? c.days : [];
+    if (days.length && !days.includes(d.getDay())) return false;
+    if (interval > 1 && validIso(anchor)) { const diff = daysBetweenIso(weekStart(anchor), weekStart(iso)); return diff >= 0 && diff % (interval * 7) === 0; }
+    return true;
+  }
+  if (f === 'daily' && interval > 1 && validIso(anchor)) { const diff = daysBetweenIso(anchor, iso); return diff >= 0 && diff % interval === 0; }
   return true;
 }
 // Streak: consecutive scheduled days done, counting back from today (today counts once done; an

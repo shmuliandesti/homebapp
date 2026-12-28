@@ -27,12 +27,13 @@ export const KIND_COLLECTION = { recipe: 'meals', coupon: 'coupons', shopping: '
 export const needsConfirm = (a) => a.op === 'delete' || a.op === 'redeem' || a.op === 'share';
 /** What a child's device may do: tick their own chores and routines, spend their own stars. */
 export function childMay(a, kidId) {
-  if (a.op === 'update' && (a.kind === 'chore' || a.kind === 'routine')) return a.done === true && a.kid === kidId;
+  if (a.op === 'update' && (a.kind === 'chore' || a.kind === 'routine')) return a.done === true && (a.kid === kidId || (Array.isArray(a.children) && a.children.includes(kidId)));
   if (a.op === 'redeem' && a.kind === 'reward') return a.kid === kidId;
   return false;
 }
 
 const live = (doc, c) => (Array.isArray(doc && doc[c]) ? doc[c].filter((x) => x && !x.deleted) : []);
+const assignees = (c) => [...new Set([...(Array.isArray(c?.kidIds) ? c.kidIds : []), c?.kidId].filter(Boolean))];
 const pick = (o, keys) => { const out = {}; for (const k of keys) if (o[k] !== undefined && o[k] !== '' && o[k] !== null && !(Array.isArray(o[k]) && !o[k].length)) out[k] = o[k]; return out; };
 
 /**
@@ -47,14 +48,14 @@ export function buildContext(doc, opts) {
   const child = viewer.role === 'child';
   const members = live(doc, 'members').filter((m) => m.name);
   const kidIds = new Set(members.filter((m) => m.role === 'kid').map((m) => m.id));
-  const chore = (c) => ({ ...pick(c, ['id', 'title', 'stars', 'time']), child: c.kidId, days: c.freq === 'weekly' ? c.days : c.freq || 'daily', steps: Array.isArray(c.steps) && c.steps.length ? c.steps.map((s) => s.title).filter(Boolean) : undefined, done_today: opts.choreDone ? !!opts.choreDone(c.id) : undefined });
+  const chore = (c) => ({ ...pick(c, ['id', 'title', 'stars', 'time']), child: c.kidId, children: assignees(c), completion: c.completionMode === 'any' ? 'anyone' : 'each', days: c.freq === 'weekly' ? c.days : c.freq || 'daily', steps: Array.isArray(c.steps) && c.steps.length ? c.steps.map((s) => s.title).filter(Boolean) : undefined, done_today: opts.choreDone ? !!opts.choreDone(c.id) : undefined });
   const chores = live(doc, 'chores');
   const rewards = live(doc, 'rewards');
   let data;
   if (child) {
     data = {
-      my_chores: chores.filter((c) => c.kidId === viewer.id && !(c.steps || []).length).map(chore),
-      my_routines: chores.filter((c) => c.kidId === viewer.id && (c.steps || []).length).map(chore),
+      my_chores: chores.filter((c) => assignees(c).includes(viewer.id) && !(c.steps || []).length).map(chore),
+      my_routines: chores.filter((c) => assignees(c).includes(viewer.id) && (c.steps || []).length).map(chore),
       my_stars: opts.stars ? opts.stars(viewer.id) : 0,
       rewards: rewards.filter((r) => !Array.isArray(r.kids) || !r.kids.length || r.kids.includes(viewer.id)).map((r) => pick(r, ['id', 'title', 'cost'])),
     };
@@ -185,7 +186,7 @@ export function cleanPlan(raw, ctx) {
         if ((kind === 'chore' || kind === 'routine') && kid) patch.kidTo = kid;
         if (kind === 'meal' && (ctx.slotKeys || []).includes(r.slot) && r.slot !== rec.slot) patch.slot = r.slot;
         if (!Object.keys(patch).length) { skip(name, 'I wasn’t sure what to change.'); continue; }
-        out.push({ op, kind, id: rec.id, title: name, patch, done: patch.done === true, kid: rec.kidId || '' });
+        out.push({ op, kind, id: rec.id, title: name, patch, done: patch.done === true, kid: rec.kidId || '', ...((kind === 'chore' || kind === 'routine') ? { children: assignees(rec) } : {}) });
       }
     }
     for (const a of out) {

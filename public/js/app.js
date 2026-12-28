@@ -98,16 +98,58 @@ function starsOf(kidId) { return store.list('starLog').filter((s) => s.kidId ===
 // Chores are for anyone in the family (Dec 27): a child, a parent, or Everyone (no owner). Stars stay for children.
 const isKid = (id) => member(id)?.role === 'kid';
 const EVERYONE = { id: '', name: 'Everyone', color: 'var(--family)' };
-const choreOwner = (c) => member(c.kidId) || EVERYONE;
+const choreOwner = (c) => {
+  const ids = choreview.assigneesOf(c); const people = ids.map((id) => member(id)).filter(Boolean);
+  if (!people.length) return EVERYONE;
+  if (people.length === 1) return people[0];
+  return { id: ids[0] || '', name: people.map((m) => m.name).join(' + '), color: 'var(--family)' };
+};
 function choreOnDay(c, day) { const r = backlog.choreShows(c, day, today(), c.freq === 'once' ? store.list('starLog').filter((s) => s.choreId === c.id).map((s) => s.date) : []); return r === null ? x15.choreOn(c, day) : r; }
-function choresFor(kidId, day) { return store.list('chores').filter((c) => c.kidId === kidId && choreOnDay(c, day)); }
-function allChoreRows(day) { return store.list('chores').filter((c) => choreOnDay(c, day)).map((c) => ({ c, k: choreOwner(c), done: !!choreDone(c.id, day) })); }
-function markChoreDone(c, day) { const stars = isKid(c.kidId) ? (c.stars || 1) : 0; store.upsert('starLog', { id: `${c.id}|${day}`, kidId: c.kidId, choreId: c.id, date: day, stars }); return stars; }
+function choresFor(kidId, day) { return store.list('chores').filter((c) => choreview.hasAssignee(c, kidId) && choreOnDay(c, day)); }
+function allChoreRows(day) {
+  const rows = [];
+  for (const c of store.list('chores').filter((c) => choreOnDay(c, day))) {
+    const ids = choreview.assigneesOf(c);
+    if (ids.length > 1 && choreview.completionMode(c) !== 'any') {
+      for (const id of ids) rows.push({ c, k: member(id) || EVERYONE, personId: id, done: !!choreDone(c.id, day, id) });
+    } else rows.push({ c, k: choreOwner(c), personId: '', done: !!choreDone(c.id, day) });
+  }
+  return rows;
+}
+function markChoreDone(c, day, personId = '') {
+  const ids = choreview.assigneesOf(c); const shared = ids.length > 1;
+  const people = shared && choreview.completionMode(c) !== 'any' ? (personId && ids.includes(personId) ? [personId] : ids) : [personId || ids[0] || ''];
+  let total = 0;
+  for (const who of people) {
+    const stars = isKid(who) ? (c.stars || 1) : 0;
+    const id = shared && choreview.completionMode(c) !== 'any' ? `${c.id}|${day}|${who}` : `${c.id}|${day}`;
+    store.upsert('starLog', { id, kidId: who, choreId: c.id, date: day, stars }); total += stars;
+  }
+  return total;
+}
 // 🔥 streak: scheduled days done in a row (v1.5)
-const choreStreakOf = (c) => x15.choreStreak(c, today(), (d) => !!choreDone(c.id, d));
+const choreStreakOf = (c) => x15.choreStreak(c, today(), (d) => choreFullyDone(c, d));
 const streakHtml = (c) => { const n = choreStreakOf(c); return n >= 2 ? `<span class="streak" title="${n} in a row">🔥 ${n}</span>` : ''; };
-const choreWhen = (c) => { const f = x15.choreFreq(c); return f === 'once' ? fmtTodoDate(c.date) : f === 'yearly' ? `Yearly · ${fmtDate(c.date, { month: 'short', day: 'numeric' })}` : f === 'monthly' ? `Monthly · day ${Number(c.monthDay) || 1}` : f === 'weekly' ? c.days.map((x) => DOW[x]).join(', ') : 'Every day'; };
-function choreDone(choreId, day) { return store.list('starLog').find((s) => s.choreId === choreId && s.date === day); }
+const choreWhen = (c) => {
+  const f = x15.choreFreq(c); const n = x15.choreInterval(c);
+  if (f === 'once') return fmtTodoDate(c.date);
+  if (f === 'yearly') return `Yearly · ${fmtDate(c.date, { month: 'short', day: 'numeric' })}`;
+  if (f === 'daily') return n === 1 ? 'Every day' : `Every ${n} days`;
+  if (f === 'weekly') { const days = (c.days || []).slice().sort().map((x) => DOW[x]).join(', ') || 'Every week'; return `${n === 1 ? '' : `Every ${n} weeks · `}${days}`; }
+  if (f === 'monthly') {
+    let label;
+    if (c.monthBy === 'weekday' || c.monthBy === 'last') label = recurLabel({ freq: 'monthly', monthBy: c.monthBy, nth: c.nth, wd: c.wd }, c.date || today()).replace(/^Monthly on (the )?/, '');
+    else label = `day ${Number(c.monthDay) || Number((c.date || today()).slice(8, 10)) || 1}`;
+    return `${n === 1 ? 'Monthly' : `Every ${n} months`} · ${label}`;
+  }
+  return 'Every day';
+};
+function choreDone(choreId, day, personId = '') {
+  const c = store.get('chores', choreId);
+  if (c) return choreview.completionFor(store.list('starLog'), c, day, personId);
+  return store.list('starLog').find((s) => s.choreId === choreId && s.date === day && (!personId || s.kidId === personId));
+}
+function choreFullyDone(c, day) { return choreview.fullyDone(store.list('starLog'), c, day); }
 
 // Every day: Breakfast, Lunch, Dinner, Snack, plus up to 3 custom meals from Settings → Meals.
 // Holiday meals (slot "hol:…") show on their dates. Old Shabbos-slot plans are moved once (meals.js).
@@ -284,6 +326,12 @@ function checkReminders() {
   for (const r of x15.dueReminders(occ, now - 20 * 60e3, now)) {
     if (shown[r.key]) continue; shown[r.key] = now;
     notify(r.title, `${fmtDate(r.on, { weekday: 'short', month: 'short', day: 'numeric' })}${r.start ? ' at ' + fmtTime(r.start) : ''} · ${x15.remindLabel(r.minutes)}`, r.key);
+  }
+  // Chores use the same occurrence and completion rules as closed-app push scheduling.
+  const choreRows = hh.choreReminderRows(store.doc, today(), 1, { choreOccurs: (c, day) => choreOnDay(c, day), choreDone: (c, day) => choreFullyDone(c, day) });
+  for (const r of choreRows) {
+    if (r.at < now - 20 * 60e3 || r.at > now || shown[r.key]) continue;
+    shown[r.key] = now; notify(r.title, r.body, r.key);
   }
   const mp = morningPrefs();
   if (mp.on && x15.morningDue(new Date(), mp.time || '07:30', mp.last)) { setMorningPrefs({ last: today() }); if(!ui.pushOn)notify('Good morning ☀️', morningText(), 'morning-' + today()); }
@@ -700,12 +748,12 @@ function hcTile(key, ic, title, items, more = 0, soft = '') {
 // a stripe + an empty check circle in the member's deeper color (filled with a white ✓ once done), a small solid
 // initial badge on the circle's bottom-right corner in both states, then the title (wraps, never cut).
 // The first name is never shown. Unassigned: a muted circle and no badge.
-function hcChoreRow({ c, k, done }, day) {
+function hcChoreRow({ c, k, done, personId = '' }, day) {
   const col = hc.safeColor(k && k.color); const ini = hc.firstInitial(k && k.name);
   const pop = ui.hcPop && ui.hcPop.id === c.id && Date.now() - ui.hcPop.at < 900 ? ' pop' : '';
   const aria = `Mark ${c.title} ${done ? 'not done' : 'done'}${k && k.name ? ' for ' + k.name : ''}`;
   return { label: `${c.title}${done ? ', done' : ''}`, raw: `<div class="hc-chore${done ? ' done' : ''}${col ? '' : ' nobody'}"${col ? ` style="--who:${col}"` : ''}>
-    <button type="button" class="hc-check${pop}" data-act="toggle-chore" data-from="home" data-id="${esc(c.id)}" data-day="${esc(day)}" aria-pressed="${done}" aria-label="${esc(aria)}"><span class="hc-ring" aria-hidden="true">${done ? '✓' : ''}</span>${col && ini ? `<b class="hc-badge" aria-hidden="true">${esc(ini)}</b>` : ''}</button>
+    <button type="button" class="hc-check${pop}" data-act="toggle-chore" data-from="home" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${esc(day)}" aria-pressed="${done}" aria-label="${esc(aria)}"><span class="hc-ring" aria-hidden="true">${done ? '✓' : ''}</span>${col && ini ? `<b class="hc-badge" aria-hidden="true">${esc(ini)}</b>` : ''}</button>
     <span class="hc-ct">${esc(c.title)}</span></div>` };
 }
 const hcShort = (d) => fmtDate(d, { weekday: 'short' });
@@ -796,11 +844,11 @@ function viewHomeCrisp() {
   const nTop = cards.length;   // Warm Hearth: these stay on top; the rest folds under "today's details"
   // Tasks
   const ks = kids(); const rows = [];
-  rows.push(...allChoreRows(t).filter((r) => person === 'family' || r.c.kidId === person));
+  rows.push(...allChoreRows(t).filter((r) => person === 'family' || r.personId === person || (!r.personId && choreview.hasAssignee(r.c, person))));
   const ordered = hc.choreOrder(rows, ui.hcPinned || new Set());
   const nDone = rows.filter((r) => r.done).length;
-  const taskRow = ({ c, k, done }) => { const emo = choreview.choreEmoji(c); const tm = choreview.fmtTime(c.time);
-    return `<div class="x-row ${done ? 'done' : ''}">${xCheck(`data-act="toggle-chore" data-from="home" data-id="${esc(c.id)}" data-day="${t}"`, done, `${c.title}${done ? ', done' : ''}`)}${emo ? `<span class="x-emo" aria-hidden="true">${esc(emo)}</span>` : ''}<span class="x-main"><span class="x-t">${esc(c.title)}</span></span><span class="x-end x-muted">${done ? 'Done' : tm ? `${esc(tm.t)} ${tm.ap}` : esc(k.name)}</span></div>`; };
+  const taskRow = ({ c, k, done, personId = '' }) => { const emo = choreview.choreEmoji(c); const tm = choreview.fmtTime(c.time);
+    return `<div class="x-row ${done ? 'done' : ''}">${xCheck(`data-act="toggle-chore" data-from="home" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${t}"`, done, `${c.title}${done ? ', done' : ''}`)}${emo ? `<span class="x-emo" aria-hidden="true">${esc(emo)}</span>` : ''}<span class="x-main"><span class="x-t">${esc(c.title)}</span></span><span class="x-end x-muted">${done ? 'Done' : tm ? `${esc(tm.t)} ${tm.ap}` : esc(k.name)}</span></div>`; };
   cards.push(xCard('Tasks', !ks.length ? '<p class="x-empty">Add your kids in Settings to start their tasks.</p>' : rows.length ? ordered.slice(0, 5).map(taskRow).join('') + (ordered.length > 5 ? `<a class="x-link x-more" href="#/chores">+${ordered.length - 5} more →</a>` : '') : '<p class="x-empty">No tasks today.</p>',
     { right: rows.length ? xBadge(`${nDone} of ${rows.length} done`, 'rose') : '', attrs: cardAttrs('chores', 'Tasks. Open Tasks') }));
   // Dinner & Walmart
@@ -857,9 +905,9 @@ function viewHomeSimple(id) {
   const evs = occurrences(store.list('events'), t, t).filter((e) => hearth.eventFor(e, id)).sort((a, b) => (a.allDay ? -1 : toMinS(a.start)) - (b.allDay ? -1 : toMinS(b.start)))
     .filter((e) => e.allDay || toMinS(e.end || e.start) >= nowMin);
   const chip = (m) => `<button type="button" class="sv-who${id === m.id ? ' on' : ''}" data-act="simple-who" data-v="${esc(m.id)}" aria-pressed="${id === m.id}"><span class="avatar" style="background:${m.color}">${avatarSymbol(m)}</span><span>${esc(m.name)}</span></button>`;
-  const rows = allChoreRows(t).filter((r) => !who || r.c.kidId === who.id);
-  const choreRow = ({ c, k, done }) => { const emo = choreview.choreEmoji(c);
-    return `<button type="button" class="sv-chore${done ? ' done' : ''}" data-act="toggle-chore" data-from="home" data-id="${esc(c.id)}" data-day="${t}" aria-pressed="${done}"><span class="sv-box" aria-hidden="true">${done ? icon('check', 22) : ''}</span><span class="sv-ct">${emo ? esc(emo) + ' ' : ''}${esc(c.title)}</span>${kid ? '' : `<span class="sv-by">${esc(k.name)}</span>`}</button>`; };
+  const rows = allChoreRows(t).filter((r) => !who || r.personId === who.id || (!r.personId && choreview.hasAssignee(r.c, who.id)));
+  const choreRow = ({ c, k, done, personId = '' }) => { const emo = choreview.choreEmoji(c);
+    return `<button type="button" class="sv-chore${done ? ' done' : ''}" data-act="toggle-chore" data-from="home" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${t}" aria-pressed="${done}"><span class="sv-box" aria-hidden="true">${done ? icon('check', 22) : ''}</span><span class="sv-ct">${emo ? esc(emo) + ' ' : ''}${esc(c.title)}</span>${kid ? '' : `<span class="sv-by">${esc(k.name)}</span>`}</button>`; };
   const ms = plannedOn(t); const dinner = ms.find((m) => /dinner|supper/i.test(m.label)) || ms[ms.length - 1];
   const toBuy = store.list('grocery').filter((g) => !g.done).length;
   return `<div class="sv">
@@ -931,13 +979,13 @@ function viewHome() {
 }
 // Home: a compact row per kid (progress + stars) with tap-to-toggle chore chips.
 function kidChoresMini(k, day) {
-  const cs = choresFor(k.id, day); const done = cs.filter((c) => choreDone(c.id, day)).length;
+  const cs = choresFor(k.id, day); const done = cs.filter((c) => choreDone(c.id, day, k.id)).length;
   const pct = cs.length ? Math.round((done / cs.length) * 100) : 0;
   return `<div class="kid-mini" style="--kid:${k.color}">
     <div class="km-head"><span class="avatar sm" style="background:${k.color}">${avatarSymbol(k)}</span>
       <div class="km-meta"><b>${esc(k.name)}</b><div class="km-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${cs.length}" aria-valuenow="${done}" aria-label="${esc(k.name)}: ${done} of ${cs.length} done"><span style="width:${pct}%"></span></div></div>
       <span class="km-count">${done}/${cs.length}</span><span class="stars sm">⭐ ${starsOf(k.id)}</span></div>
-    ${cs.length ? `<div class="km-chips">${cs.map((c) => { const d = choreDone(c.id, day); return `<button class="chore-chip ${d ? 'done' : ''}" data-act="toggle-chore" data-id="${c.id}" data-day="${day}" aria-pressed="${!!d}"><span class="emo" aria-hidden="true">${esc(c.emoji || '⭐')}</span><span class="t">${esc(c.title)}</span>${streakHtml(c)}<span class="v">${d ? '✓' : '+' + (c.stars || 1)}</span></button>`; }).join('')}</div>` : '<p class="small muted" style="margin:6px 0 0">No chores today.</p>'}
+    ${cs.length ? `<div class="km-chips">${cs.map((c) => { const d = choreDone(c.id, day, k.id); return `<button class="chore-chip ${d ? 'done' : ''}" data-act="toggle-chore" data-id="${c.id}" data-person="${esc(k.id)}" data-day="${day}" aria-pressed="${!!d}"><span class="emo" aria-hidden="true">${esc(c.emoji || '⭐')}</span><span class="t">${esc(c.title)}</span>${streakHtml(c)}<span class="v">${d ? '✓' : '+' + (c.stars || 1)}</span></button>`; }).join('')}</div>` : '<p class="small muted" style="margin:6px 0 0">No chores today.</p>'}
   </div>`;
 }
 function moneyMini(snap) {
@@ -956,7 +1004,7 @@ function kidChores(k, day, compact = false) {
   const cs = choresFor(k.id, day);
   return `<div class="card kid-card" style="--kid:${k.color};box-shadow:none;border:1px solid var(--line)">
     <div class="row" style="margin-bottom:10px"><span class="avatar" style="background:${k.color}">${avatarSymbol(k)}</span><b style="flex:1;font-size:1.1rem">${esc(k.name)}</b><span class="stars">⭐ ${starsOf(k.id)}</span></div>
-    <div class="grid" style="gap:8px">${cs.map((c) => { const d = choreDone(c.id, day); return `<button class="chore-btn ${d ? 'done' : ''}" data-act="toggle-chore" data-id="${c.id}" data-day="${day}" aria-pressed="${!!d}"><span class="emo" aria-hidden="true">${esc(c.emoji || '⭐')}</span><span class="t">${esc(c.title)}</span><span class="v">${d ? '✓' : '+' + (c.stars || 1) + '★'}</span></button>`; }).join('') || `<p class="empty">No chores today${compact ? '' : ' — tap + to add one'}.</p>`}</div>
+    <div class="grid" style="gap:8px">${cs.map((c) => { const d = choreDone(c.id, day, k.id); return `<button class="chore-btn ${d ? 'done' : ''}" data-act="toggle-chore" data-id="${c.id}" data-person="${esc(k.id)}" data-day="${day}" aria-pressed="${!!d}"><span class="emo" aria-hidden="true">${esc(c.emoji || '⭐')}</span><span class="t">${esc(c.title)}</span><span class="v">${d ? '✓' : '+' + (c.stars || 1) + '★'}</span></button>`; }).join('') || `<p class="empty">No chores today${compact ? '' : ' — tap + to add one'}.</p>`}</div>
   </div>`;
 }
 // Household tools stay inside the original screens and encrypted document.
@@ -1030,14 +1078,15 @@ function migrateStepTicks() {
 function timeHtml(v) { const f = choreview.fmtTime(v); return f ? `<span class="tl-time">${esc(f.t)}<small>${f.ap}</small></span>` : ''; }
 // Tasks, Option 1 top + Option 3 body (Esti, Dec 19): people pills, a dark progress box, then By Person | By Schedule |
 // Done with clean person-grouped cards. Emoji only when one was chosen (choreview.choreEmoji): no default star, no gap.
-function xTaskRow({ c, k, done }, t, showWho) {
+function xTaskRow({ c, k, done, personId = '' }, t, showWho) {
   const emo = choreview.choreEmoji(c); const st = choreview.stepsOf(c); const ds = doneSteps(t); const tm = choreview.fmtTime(c.time);
-  const isOn = (n) => done || ds.has(`${c.id}#${n}`); const open = st.length > 0 && !!ui.choreOpen?.has(c.id);
+  const isOn = (n) => done || ds.has(choreview.stepKey(c, personId, n)); const open = st.length > 0 && !!ui.choreOpen?.has(c.id);
   const late = c.freq === 'once' && c.date < t && !done;
-  const sub = [done ? 'Done' : late ? `Overdue · ${esc(fmtTodoDate(c.date))}` : tm ? `${esc(tm.t)} ${tm.ap}` : 'Anytime', c.freq === 'once' && !late ? 'One-time' : '', showWho ? esc(k.name) : '', st.length ? `${st.filter((_, n) => isOn(n)).length} of ${st.length} sub-chores` : ''].filter(Boolean).join(' · ');
+  const whoText = c.completionMode === 'any' && choreview.assigneesOf(c).length > 1 ? 'Up for grabs' : esc(k.name);
+  const sub = [done ? 'Done' : late ? `Overdue · ${esc(fmtTodoDate(c.date))}` : tm ? `${esc(tm.t)} ${tm.ap}` : 'Anytime', c.freq === 'once' && !late ? 'One-time' : '', showWho ? whoText : '', st.length ? `${st.filter((_, n) => isOn(n)).length} of ${st.length} sub-chores` : ''].filter(Boolean).join(' · ');
   // Sub-chores open inside the row (Dec 27): tick them one by one, or tick the chore itself to finish them all.
-  const steps = open ? `<div class="sub-chores" role="group" aria-label="Sub-chores of ${esc(c.title)}">${st.map((x, n) => `<div class="x-row routine-step sub-chore ${isOn(n) ? 'done' : ''}">${xCheck(`data-act="routine-step" data-id="${esc(c.id)}" data-step="${n}"${done ? ' disabled' : ''}`, isOn(n), `${x.title}${isOn(n) ? ', done' : ''}`)}<span class="x-main"><span class="x-t">${x.emoji ? esc(x.emoji) + ' ' : ''}${esc(x.title)}</span></span></div>`).join('')}</div>` : '';
-  return `<div class="x-row task-row ${done ? 'done' : ''}" style="--who:${k.color}">${xCheck(`data-act="toggle-chore" data-id="${esc(c.id)}" data-day="${t}"`, done, `${c.title}${done ? ', done' : ''}`)}${emo ? `<span class="x-emo" aria-hidden="true">${esc(emo)}</span>` : ''}<span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${sub}${streakHtml(c)}</span></span>${st.length ? `<button type="button" class="ch-edit sub-toggle${open ? ' open' : ''}" data-act="chore-open" data-id="${esc(c.id)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} sub-chores of ${esc(c.title)}">${icon('chevron', 18)}</button>` : ''}<button type="button" class="ch-edit" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}">${icon('chevron', 18)}</button></div>${steps}`;
+  const steps = open ? `<div class="sub-chores" role="group" aria-label="Sub-chores of ${esc(c.title)}">${st.map((x, n) => `<div class="x-row routine-step sub-chore ${isOn(n) ? 'done' : ''}">${xCheck(`data-act="routine-step" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-step="${n}"${done ? ' disabled' : ''}`, isOn(n), `${x.title}${isOn(n) ? ', done' : ''}`)}<span class="x-main"><span class="x-t">${x.emoji ? esc(x.emoji) + ' ' : ''}${esc(x.title)}</span></span></div>`).join('')}</div>` : '';
+  return `<div class="x-row task-row ${done ? 'done' : ''}" style="--who:${k.color}">${xCheck(`data-act="toggle-chore" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${t}"`, done, `${c.title}${done ? ', done' : ''}`)}${emo ? `<span class="x-emo" aria-hidden="true">${esc(emo)}</span>` : ''}<span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${sub}${streakHtml(c)}</span></span>${st.length ? `<button type="button" class="ch-edit sub-toggle${open ? ' open' : ''}" data-act="chore-open" data-id="${esc(c.id)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} sub-chores of ${esc(c.title)}">${icon('chevron', 18)}</button>` : ''}<button type="button" class="ch-edit" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}">${icon('chevron', 18)}</button></div>${steps}`;
 }
 function tasksBento(ks, shown, all, sel, t) {
   const nDone = all.filter((r) => r.done).length; const pct = all.length ? Math.round((nDone / all.length) * 100) : 0;
@@ -1057,10 +1106,10 @@ function tasksBento(ks, shown, all, sel, t) {
     list = `<section class="x-card task-list">${rows.map((r) => xTaskRow(r, t, many)).join('') || `<p class="x-empty">${nDone ? 'All done for today 🎉' : 'No tasks today.'}</p>`}</section>`;
   } else if (sec === 'routines') {
     const ds = doneSteps(t); const rows = order(all.filter((r) => choreview.stepsOf(r.c).length > 0));
-    list = rows.map(({ c, k, done }) => { const st = choreview.stepsOf(c); const isOn = (i) => done || ds.has(`${c.id}#${i}`); const n = st.filter((_, i) => isOn(i)).length; const emo = choreview.choreEmoji(c);
+    list = rows.map(({ c, k, done, personId = '' }) => { const st = choreview.stepsOf(c); const isOn = (i) => done || ds.has(choreview.stepKey(c, personId, i)); const n = st.filter((_, i) => isOn(i)).length; const emo = choreview.choreEmoji(c);
       return `<section class="x-card routine-card"><button type="button" class="routine-head" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}"><span class="routine-ic" aria-hidden="true">${emo ? esc(emo) : icon('leaf', 26)}</span><span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${n} of ${st.length} completed${many ? ' · ' + esc(k.name) : ''}</span></span>${icon('chevron', 18)}</button>
-        ${st.map((x, i) => `<div class="x-row routine-step ${isOn(i) ? 'done' : ''}">${xCheck(`data-act="routine-step" data-id="${esc(c.id)}" data-step="${i}"${done ? ' disabled' : ''}`, isOn(i), `${x.title}${isOn(i) ? ', done' : ''}`)}<span class="x-main"><span class="x-t">${x.emoji ? esc(x.emoji) + ' ' : ''}${esc(x.title)}</span></span></div>`).join('')}
-        <button type="button" class="routine-all" data-act="toggle-chore" data-id="${esc(c.id)}" data-day="${t}">${done ? 'Undo routine' : 'Mark whole routine done'}</button></section>`; }).join('')
+        ${st.map((x, i) => `<div class="x-row routine-step ${isOn(i) ? 'done' : ''}">${xCheck(`data-act="routine-step" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-step="${i}"${done ? ' disabled' : ''}`, isOn(i), `${x.title}${isOn(i) ? ', done' : ''}`)}<span class="x-main"><span class="x-t">${x.emoji ? esc(x.emoji) + ' ' : ''}${esc(x.title)}</span></span></div>`).join('')}
+        <button type="button" class="routine-all" data-act="toggle-chore" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${t}">${done ? 'Undo routine' : 'Mark whole routine done'}</button></section>`; }).join('')
       || '<section class="x-card task-list"><p class="x-empty">No routines today. A routine is a chore with sub-chores.</p></section>';
   } else {
     const rows = byTime(all.filter((r) => r.done));
@@ -1076,7 +1125,7 @@ function viewChores() {
   const sel = choreview.pickKid(ui.choreKid, ks.map((k) => k.id));
   if (ui.kidMode && kk.some((k) => k.id === ui.kidMode)) return viewKidMode(kk.find((k) => k.id === ui.kidMode), t);
   const shown = sel ? ks.filter((k) => k.id === sel) : [...ks, EVERYONE];
-  const all = allChoreRows(t).filter((r) => !sel || r.c.kidId === sel);
+  const all = allChoreRows(t).filter((r) => !sel || r.personId === sel || (!r.personId && choreview.hasAssignee(r.c, sel)));
   const others = choresNotToday(sel, t);
   const isRw = ui.taskSection === 'rewards';
   const kidShown = sel && isKid(sel) ? kk.filter((k) => k.id === sel) : kk;
@@ -1095,10 +1144,10 @@ function viewChores() {
 // Kid mode: full screen, one step at a time, big picture, "I did it!".
 function viewKidMode(k, t) {
   const ds = doneSteps(t);
-  const rows = choresFor(k.id, t).map((c) => ({ c, done: !!choreDone(c.id, t) }));
+  const rows = choresFor(k.id, t).map((c) => ({ c, personId: k.id, done: !!choreDone(c.id, t, k.id) }));
   const skip = ui.kidSkip || new Set();
   const q0 = choreview.kidQueue(rows, ds);
-  const q = q0.filter((s) => !skip.has(`${s.choreId}#${s.step}`)).concat(q0.filter((s) => skip.has(`${s.choreId}#${s.step}`)));
+  const q = q0.filter((s) => !skip.has(s.key)).concat(q0.filter((s) => skip.has(s.key)));
   const s = q[0];
   const total = rows.reduce((n, r) => n + Math.max(1, choreview.stepsOf(r.c).length), 0);
   const left = q0.length;
@@ -1111,8 +1160,8 @@ function viewKidMode(k, t) {
         <div class="km-title">${esc(s.title)}</div>
         <div class="km-sub">${s.of ? `${esc(s.routine)} · step ${s.n} of ${s.of}` : `${left} left today`}</div>
       </div>
-      <button type="button" class="km-did" data-act="kid-did" data-id="${esc(s.choreId)}" data-step="${s.step}">I did it!</button>
-      ${q.length > 1 ? `<button type="button" class="km-skip" data-act="kid-skip" data-id="${esc(s.choreId)}" data-step="${s.step}">Skip for now</button>` : ''}`
+      <button type="button" class="km-did" data-act="kid-did" data-id="${esc(s.choreId)}" data-person="${esc(s.personId || '')}" data-step="${s.step}">I did it!</button>
+      ${q.length > 1 ? `<button type="button" class="km-skip" data-act="kid-skip" data-id="${esc(s.choreId)}" data-person="${esc(s.personId || '')}" data-step="${s.step}">Skip for now</button>` : ''}`
     : `<div class="km-card"><div class="km-emo" aria-hidden="true">🎉</div><div class="km-title">All done!</div><div class="km-sub">Great job, ${esc(k.name)}!</div></div>
       <button type="button" class="km-did" data-act="kid-exit">Done</button>`}
   </section>`;
@@ -1141,7 +1190,7 @@ function rewardsCard(ks, rewards) {
 }
 function choresNotToday(sel, t) {
   // Everything not on today: repeating chores for other days and one-time chores still ahead. A finished one-time chore is gone.
-  const others = store.list('chores').filter((c) => (!sel || c.kidId === sel) && !choreOnDay(c, t) && !(c.freq === 'once' && c.date < t));
+  const others = store.list('chores').filter((c) => (!sel || choreview.hasAssignee(c, sel)) && !choreOnDay(c, t) && !(c.freq === 'once' && c.date < t));
   if (!others.length) return '';
   return `<p class="small muted" style="margin:12px 0 6px">Coming up and other days</p><div class="row wrap" style="gap:6px">${others.map((c) => `<button class="pill" style="border:0;cursor:pointer;background:var(--surface-3)" data-act="edit-chore" data-id="${c.id}">${choreview.choreEmoji(c) ? esc(choreview.choreEmoji(c)) + ' ' : ''}${esc(c.title)} · ${esc(choreWhen(c))}</button>`).join('')}</div>`;
 }
@@ -2740,13 +2789,13 @@ function wpBody(key, wk, st) {
     const ks = kids(); const ch = wpWeekChores(wk);
     if (!ks.length) return `<p class="empty">Add your kids in Settings to give them chores.</p>`;
     const kidOpts = (sel) => ks.map((k) => `<option value="${esc(k.id)}" ${k.id === sel ? 'selected' : ''}>${esc(k.name)}</option>`).join('');
-    const freqText = (c) => { const f = x15.choreFreq(c); return f === 'monthly' ? 'Once a month' : f === 'weekly' && c.days && c.days.length && c.days.length < 7 ? c.days.slice().sort().map((i) => DOW_LONG[i]).join(', ') : 'Every day'; };
+    const freqText = (c) => choreWhen(c);
     const row = (c, k) => { const col = hc.safeColor(k && k.color); const ini = hc.firstInitial(k && k.name);
       return `<div class="hc-chore wp-chore${col ? '' : ' nobody'}"${col ? ` style="--who:${col}"` : ''}><span class="wp-cb" aria-hidden="true"><span class="hc-ring"></span>${col && ini ? `<b class="hc-badge">${esc(ini)}</b>` : ''}</span>
         <span class="wp-ct"><b>${esc(c.emoji || '')} ${esc(c.title)}</b><span>${esc(freqText(c))}</span></span>
         <select data-wpsel="reassign" data-id="${esc(c.id)}" aria-label="Who does ${esc(c.title)}">${k ? '' : '<option value="" selected>Nobody yet</option>'}${kidOpts(k && k.id)}</select></div>`; };
-    const groups = ks.map((k) => ({ k, list: ch.filter((c) => c.kidId === k.id) }));
-    const none = ch.filter((c) => !ks.some((k) => k.id === c.kidId));
+    const groups = ks.map((k) => ({ k, list: ch.filter((c) => choreview.hasAssignee(c, k.id)) }));
+    const none = ch.filter((c) => !choreview.assigneesOf(c).length);
     return `<div class="wp-tools"><span class="small muted">${wplan.choresAssigned(ch, wpKidIds(), wplan.weekDays(wk), x15.choreOn)} assigned</span><button type="button" class="btn small" data-wp="same-chores">${icon('refresh', 16)} Same as last week</button></div>
       ${groups.map(({ k, list }) => `<div class="wp-kid" style="--who:${hc.safeColor(k.color) || 'var(--tick-line)'}"><h4><span class="wp-kdot">${esc(hc.firstInitial(k.name))}</span>${esc(k.name)} <span class="muted small">${list.length} ${list.length === 1 ? 'chore' : 'chores'}</span></h4>${list.map((c) => row(c, k)).join('') || '<p class="small muted wp-none">No chores this week</p>'}</div>`).join('')}
       ${none.length ? `<div class="wp-kid"><h4>Not assigned</h4>${none.map((c) => row(c, null)).join('')}</div>` : ''}
@@ -2820,7 +2869,7 @@ function planSheet(start) {
     if (a === 'same-chores') {
       return commit(() => {
         const last = store.get('weekPlans', addDays(wk, -7)); const moves = wplan.sameAsLastWeek(store.list('chores'), last && last.chores, wpKidIds());
-        for (const m of moves) { const c = store.get('chores', m.id); if (c) store.upsert('chores', { ...c, kidId: m.kidId }); }
+        for (const m of moves) { const c = store.get('chores', m.id); if (c) store.upsert('chores', { ...c, kidId: m.kidId, kidIds: [m.kidId], completionMode: 'each' }); }
         wpSnapChores(wk); wpMarkDone(wk, 'chores');
         toast(moves.length ? `Moved ${moves.length} ${moves.length === 1 ? 'chore' : 'chores'} back to last week's kid` : "Same chores as last week ✓");
       });
@@ -2828,14 +2877,14 @@ function planSheet(start) {
     if (a === 'add-chore') {
       const inp = d.querySelector('[data-wpin=chore]'); const title = String(inp.value).trim(); if (!title) { inp.focus(); return; }
       const kidId = d.querySelector('[data-wpsel=chore-kid]').value; st.choreKid = kidId;
-      return commit(() => { store.upsert('chores', { createdOn: today(), title, emoji: '⭐', stars: 1, kidId, freq: 'daily', days: [], monthDay: null }); wpSnapChores(wk); toast('Chore added'); });
+      return commit(() => { store.upsert('chores', { createdOn: today(), title, emoji: '⭐', stars: 1, kidId, kidIds: [kidId], completionMode: 'each', freq: 'daily', days: [], monthDay: null }); wpSnapChores(wk); toast('Chore added'); });
     }
     if (a === 'shop') { const g = wpShopGroups(wk); if (!g.length) { toast('No planned recipes with ingredients this week'); return; } addToListSheet(`Week of ${fmtDate(wk, { month: 'long', day: 'numeric' })}`, g); }
   });
   d.addEventListener('change', (e) => {
     const el = e.target; const w = el.dataset.wpsel;
     if (w === 'meal' && el.value) return commit(() => wpAddRecipe(el.dataset.day, el.dataset.slot, el.value));
-    if (w === 'reassign' && el.value) return commit(() => { const c = store.get('chores', el.dataset.id); if (c) store.upsert('chores', { ...c, kidId: el.value }); wpSnapChores(wk); });
+    if (w === 'reassign' && el.value) return commit(() => { const c = store.get('chores', el.dataset.id); if (c) store.upsert('chores', { ...c, kidId: el.value, kidIds: [el.value], completionMode: 'each' }); wpSnapChores(wk); });
     if (w === 'chore-kid') st.choreKid = el.value;
   });
   d.addEventListener('input', (e) => { if (e.target.id === 'wp-q') { st.q = e.target.value; const box = d.querySelector('#wp-picks'); if (box) box.innerHTML = wpPickHtml(st); } });
@@ -3036,33 +3085,68 @@ function eventSheet(ev, on, prefill = null) {
 function choreSheet(c) {
   const isNew = !c;
   c = c || { title: '', emoji: '', stars: 1, kidId: member(ui.choreKid)?.id || kids()[0]?.id || '', days: [] };
+  const freq = x15.choreFreq(c); const start = c.date || c.repeatAnchor || today(); const interval = x15.choreInterval(c);
+  const selectedPeople = choreview.assigneesOf(c);
+  const monthChoice = c.monthBy === 'weekday' ? String(c.nth || 1) : c.monthBy === 'last' ? 'last' : 'date';
   const d0 = sheet(`<h2>${isNew ? 'New task' : 'Edit task'}</h2>
     <label class="field">Task <input type="text" name="title" value="${esc(c.title)}" required placeholder="e.g. Put toys away, or Morning routine"></label>
-    <div class="grid two"><label class="field">Emoji (optional) <input type="text" name="emoji" value="${esc(choreview.choreEmoji(c))}" maxlength="4" placeholder="e.g. 🧸"></label><label class="field">Stars (children) <input type="number" name="stars" min="1" max="20" value="${c.stars || 1}"></label></div>
-    <label class="field">Time (optional) <input type="time" name="time" value="${esc(choreview.cleanTime(c.time))}"></label>
+    <div class="grid two"><label class="field">Emoji <input type="text" name="emoji" value="${esc(choreview.choreEmoji(c))}" maxlength="4" placeholder="e.g. 🧸"></label><label class="field">Stars <input type="number" name="stars" min="1" max="20" value="${c.stars || 1}"></label></div>
+    <label class="field">Time <input type="time" name="time" value="${esc(choreview.cleanTime(c.time))}"></label>
     <p class="small muted" style="margin:-6px 0 0">No time = it goes under “Anytime today”.</p>
     <label class="check">Remind me <input type="checkbox" name="notify" ${c.reminderTime ? 'checked' : ''}></label><label class="field">Reminder time <input type="time" name="reminderTime" value="${esc(c.reminderTime || c.time || '09:00')}"></label>
-    <label class="field">Sub-chores (optional, one per line) <textarea name="steps" rows="4" placeholder="🪥 Brush teeth&#10;👗 Get dressed&#10;🥣 Breakfast">${esc(choreview.stepsText(c.steps))}</textarea></label>
-    <label class="field">For <select name="kidId"><option value="">Everyone</option>${members().map((k) => `<option value="${k.id}" ${c.kidId === k.id ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label>
-    <label class="field">Notes (optional) <textarea name="notes" rows="2">${esc(c.notes || '')}</textarea></label>
-    <label class="field">Repeats <select name="freq">${[['once', 'One time'], ['daily', 'Every day (resets daily)'], ['weekly', 'Some days of the week'], ['monthly', 'Once a month'], ['yearly', 'Once a year']].map(([v, l]) => `<option value="${v}" ${x15.choreFreq(c) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <div class="field" data-cdays ${x15.choreFreq(c) === 'weekly' ? '' : 'hidden'}><span>On</span>${daysPick(c.days || [])}</div>
-    <label class="field" data-cmonth ${x15.choreFreq(c) === 'monthly' ? '' : 'hidden'}>Day of the month <input type="number" name="monthDay" min="1" max="31" value="${Number(c.monthDay) || Number(today().slice(8, 10))}"></label>
-    <label class="field" data-cdate ${['once', 'yearly'].includes(x15.choreFreq(c)) ? '' : 'hidden'}>Date <input type="date" name="date" value="${esc(c.date || today())}"></label>
+    <p class="small muted" style="margin:-6px 0 0">Reminders follow this repeat schedule.</p>
+    <label class="field">Sub-chores (one per line) <textarea name="steps" rows="4" placeholder="🪥 Brush teeth&#10;👗 Get dressed&#10;🥣 Breakfast">${esc(choreview.stepsText(c.steps))}</textarea></label>
+    <div class="field" data-cwho><span>For</span><div class="who-pick chore-who" role="group" aria-label="Who does this chore">
+      <label style="--c:var(--family)"><input type="checkbox" name="kidIds" value="" ${selectedPeople.length ? '' : 'checked'}><span>${icon('everyone', 22)}Everyone</span></label>
+      ${members().map((k) => `<label style="--c:${k.color}"><input type="checkbox" name="kidIds" value="${esc(k.id)}" ${selectedPeople.includes(k.id) ? 'checked' : ''}><span><span class="dot" style="background:${k.color}"></span>${esc(k.name)}</span></label>`).join('')}
+    </div><small class="small muted">Choose one or more people.</small></div>
+    <div class="field" data-ccompletion hidden><span>Who completes it?</span><select name="completionMode"><option value="each" ${c.completionMode !== 'any' ? 'selected' : ''}>Each person must do it</option><option value="any" ${c.completionMode === 'any' ? 'selected' : ''}>Anyone can take it</option></select><small class="small muted" data-ccompletion-help>One completion finishes it for everyone.</small></div>
+    <label class="field">Notes <textarea name="notes" rows="2">${esc(c.notes || '')}</textarea></label>
+    <label class="field">Repeats <select name="freq">${[['once', 'One time'], ['daily', 'Every day'], ['weekly', 'Days of the week'], ['monthly', 'Monthly'], ['yearly', 'Once a year']].map(([v, l]) => `<option value="${v}" ${freq === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="field" data-cinterval>Repeat every <span class="chore-interval"><input type="number" name="interval" min="1" max="99" step="1" value="${interval}" aria-label="Repeat interval"><span data-interval-unit>days</span></span></label>
+    <div class="field" data-cdays ${freq === 'weekly' ? '' : 'hidden'}><span>On</span>${daysPick(c.days || [])}</div>
+    <div class="field" data-cmonth ${freq === 'monthly' ? '' : 'hidden'}><span>Monthly on</span><div class="chore-month"><select name="monthBy" aria-label="Monthly pattern">${[['date', 'Day of the month'], ['1', 'First weekday'], ['2', 'Second weekday'], ['3', 'Third weekday'], ['4', 'Fourth weekday'], ['last', 'Last weekday']].map(([v, l]) => `<option value="${v}" ${monthChoice === v ? 'selected' : ''}>${l}</option>`).join('')}</select><input type="number" name="monthDay" aria-label="Day of the month" min="1" max="31" value="${Number(c.monthDay) || Number(start.slice(8, 10))}"><select name="monthWday" aria-label="Monthly weekday">${DOW_LONG.map((day, n) => `<option value="${n}" ${Number(c.wd ?? dow(start)) === n ? 'selected' : ''}>${day}</option>`).join('')}</select></div></div>
+    <label class="field" data-cdate><span data-cdate-label>Date</span><input type="date" name="date" value="${esc(start)}"></label>
     ${!isNew && c.freq === 'once' ? '<button class="btn ghost to-backlog" value="backlog" formnovalidate>Move back to backlog</button>' : ''}
     ${!isNew && choreStreakOf(c) >= 2 ? `<p class="small muted" style="margin:0">🔥 ${choreStreakOf(c)} in a row</p>` : ''}
     <div class="sheet-actions">${!isNew ? '<button class="btn danger" value="delete" formnovalidate>Delete</button>' : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Save</button></div>`,
     (f, action) => {
       if (action === 'delete') { store.remove('chores', c.id); return; }
       if (action === 'backlog') { store.remove('chores', c.id); store.upsert('todos', { title: c.title, who: c.kidId || '', notes: c.notes || '', done: false }); toast('Moved back to the backlog'); return; }
-      const freq = String(f.get('freq') || 'daily'); const forId = String(f.get('kidId') || ''); const dated = freq === 'once' || freq === 'yearly'; let days = f.getAll('days').map(Number);
-      if (freq === 'weekly' && !days.length) days = [dow(today())];
-      store.upsert('chores', { ...(isNew ? { createdOn: today() } : c), reminderTime: f.get('notify') ? String(f.get('reminderTime') || '09:00') : '', title: String(f.get('title')).trim(), emoji: String(f.get('emoji') || '').trim(), time: choreview.cleanTime(f.get('time')), steps: choreview.parseSteps(f.get('steps')), stars: isKid(forId) ? Math.max(1, Number(f.get('stars')) || 1) : 0, kidId: forId, notes: String(f.get('notes') || '').trim(), date: dated ? String(f.get('date') || today()) : (c.date || ''), freq, days: freq === 'weekly' ? days : [], monthDay: freq === 'monthly' ? Math.max(1, Math.min(31, Number(f.get('monthDay')) || 1)) : null });
+      const freq = String(f.get('freq') || 'daily'); const people = f.getAll('kidIds').map(String).filter(Boolean); const forId = people[0] || '';
+      const date = String(f.get('date') || today()); const repeating = ['daily', 'weekly', 'monthly'].includes(freq);
+      let days = [...new Set(f.getAll('days').map(Number))].sort(); if (freq === 'weekly' && !days.length) days = [dow(date)];
+      const monthChoice = String(f.get('monthBy') || 'date'); const monthBy = monthChoice === 'date' ? 'date' : monthChoice === 'last' ? 'last' : 'weekday';
+      const next = { ...(isNew ? { createdOn: today() } : c), reminderTime: f.get('notify') ? String(f.get('reminderTime') || '09:00') : '', title: String(f.get('title')).trim(), emoji: String(f.get('emoji') || '').trim(), time: choreview.cleanTime(f.get('time')), steps: choreview.parseSteps(f.get('steps')), stars: people.some((id) => isKid(id)) ? Math.max(1, Number(f.get('stars')) || 1) : 0, kidId: forId, kidIds: people, completionMode: people.length > 1 && String(f.get('completionMode')) === 'any' ? 'any' : 'each', notes: String(f.get('notes') || '').trim(), date, freq, days: freq === 'weekly' ? days : [], monthDay: freq === 'monthly' && monthBy === 'date' ? Math.max(1, Math.min(31, Number(f.get('monthDay')) || 1)) : null, interval: repeating ? Math.max(1, Math.min(99, Math.round(Number(f.get('interval')) || 1))) : 1, repeatAnchor: repeating ? date : (c.repeatAnchor || '') };
+      if (freq === 'monthly') { next.monthBy = monthBy; next.nth = monthBy === 'weekday' ? Number(monthChoice) : null; next.wd = monthBy !== 'date' ? Number(f.get('monthWday')) : null; }
+      else { delete next.monthBy; delete next.nth; delete next.wd; }
+      store.upsert('chores', next);
       if (f.get('notify')) enablePush(true); toast(isNew ? 'Task added' : 'Task saved');
     });
-  const cf = d0.querySelector('form'); const syncC = () => { cf.querySelector('[data-cdays]').hidden = cf.freq.value !== 'weekly'; cf.querySelector('[data-cmonth]').hidden = cf.freq.value !== 'monthly'; cf.querySelector('[data-cdate]').hidden = !['once', 'yearly'].includes(cf.freq.value); };
-  cf.freq.addEventListener('change', syncC);
+  const cf = d0.querySelector('form');
+  const syncC = () => {
+    const freq = cf.freq.value; const people = [...cf.querySelectorAll('input[name=kidIds]:checked')].map((x) => x.value).filter(Boolean); const multiple = people.length > 1;
+    cf.querySelector('[data-cdays]').hidden = freq !== 'weekly';
+    cf.querySelector('[data-cmonth]').hidden = freq !== 'monthly';
+    cf.querySelector('[data-cinterval]').hidden = !['daily', 'weekly', 'monthly'].includes(freq);
+    cf.querySelector('[data-interval-unit]').textContent = freq === 'daily' ? 'days' : freq === 'weekly' ? 'weeks' : 'months';
+    cf.querySelector('[data-cdate-label]').textContent = ['once', 'yearly'].includes(freq) ? 'Date' : 'Start date';
+    cf.querySelector('[data-ccompletion]').hidden = !multiple;
+    cf.querySelector('[data-ccompletion-help]').hidden = !multiple || cf.completionMode.value !== 'any';
+    cf.monthDay.hidden = cf.monthBy.value !== 'date'; cf.monthWday.hidden = cf.monthBy.value === 'date';
+    cf.reminderTime.disabled = !cf.notify.checked;
+  };
+  cf.freq.addEventListener('change', syncC); cf.monthBy.addEventListener('change', syncC); cf.completionMode.addEventListener('change', syncC); cf.notify.addEventListener('change', syncC);
+  cf.querySelectorAll('input[name=kidIds]').forEach((b) => b.addEventListener('change', () => {
+    const boxes = [...cf.querySelectorAll('input[name=kidIds]')];
+    if (!b.value && b.checked) boxes.forEach((x) => { if (x !== b) x.checked = false; });
+    else if (b.value && b.checked) boxes.find((x) => !x.value).checked = false;
+    if (!boxes.some((x) => x.checked)) boxes.find((x) => !x.value).checked = true;
+    syncC();
+  }));
+  syncC();
 }
+
 function budgetAppSheet(k) {
   const pv = ba.providerOf(k); if (!pv) return;
   const has = ba.isConnected(k); const on = activeBudget() === k;
@@ -3718,7 +3802,7 @@ function bdContext() {
   const now = new Date(); const custom = clists.customLists(store.list('lists')); const t = today();
   return asst.buildContext(store.doc, {
     today: t, now: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, weekday: now.toLocaleDateString('en-US', { weekday: 'long' }),
-    viewer: bdViewer(), templates:tpl.allTemplates(store.doc.templates), slots: allSlots().map(([k, l]) => [k, l]), planName, stars: starsOf, choreDone: (id) => !!choreDone(id, t),
+    viewer: bdViewer(), templates:tpl.allTemplates(store.doc.templates), slots: allSlots().map(([k, l]) => [k, l]), planName, stars: starsOf, choreDone: (id) => { const c = store.get('chores', id); return c ? choreFullyDone(c, t) : false; },
     lists: bdLists().map(([id, name]) => ({ id, name: String(name).slice(0, 40), store: shopstores.storeOf(custom.find((l) => l.id === id)?.store)?.name || '' })),
     history: BD.turns.filter((x) => x.text).map((x) => ({ role: x.role, text: x.role === 'assistant' ? [x.text, x.question, x.saved && x.saved.length ? `(Saved: ${x.saved.map((s) => s.note).join('; ')})` : ''].filter(Boolean).join(' ') : x.text })),
     pending: BD.review ? asst.pendingText(BD.review.actions) : '',
@@ -3792,8 +3876,14 @@ function bdApply(a) {
       if (day && (day !== r.date || slot !== r.slot)) { store.upsert('mealPlan', combineMealPlans(planFor(day, slot), incoming, day, slot)); store.remove('mealPlan', r.id); }
       else store.upsert('mealPlan', incoming);
     } else if (a.kind === 'chore' || a.kind === 'routine') {
-      if (p.title || p.stars || p.kidTo) store.upsert('chores', { ...r, ...(p.title ? { title: p.title } : {}), ...(p.stars ? { stars: p.stars } : {}), ...(p.kidTo ? { kidId: p.kidTo } : {}) });
-      if (p.done && !choreDone(r.id, t)) { const st = choreview.stepsOf(r); if (st.length) { const ds = doneSteps(t); st.forEach((_, i) => ds.add(`${r.id}#${i}`)); saveSteps(t, ds); } markChoreDone(r, t); }
+      if (p.title || p.stars || p.kidTo) store.upsert('chores', { ...r, ...(p.title ? { title: p.title } : {}), ...(p.stars ? { stars: p.stars } : {}), ...(p.kidTo ? { kidId: p.kidTo, kidIds: [p.kidTo], completionMode: 'each' } : {}) });
+      const person = bdViewer().role === 'child' ? bdViewer().id : '';
+      const complete = person ? !!choreDone(r.id, t, person) : choreFullyDone(r, t);
+      if (p.done && !complete) {
+        const st = choreview.stepsOf(r); const ids = choreview.assigneesOf(r); const stepPeople = ids.length > 1 && !person ? ids : [person];
+        if (st.length) { const ds = doneSteps(t); for (const who of stepPeople) st.forEach((_, i) => ds.add(choreview.stepKey(r, who, i))); saveSteps(t, ds); }
+        markChoreDone(r, t, person);
+      }
     } else if (a.kind === 'reward') store.upsert('rewards', { ...r, ...(p.title ? { title: p.title } : {}), ...(p.stars ? { cost: p.stars } : {}) });
     else if (a.kind === 'leftover') store.upsert('leftovers', { ...r, ...(p.title ? { name: p.title } : {}), ...(p.done ? { done: true, usedOn: t } : {}) });
     else if (a.kind === 'place') store.upsert('funSaved', { ...r, ...(p.done ? { been: true, beenOn: r.beenOn || t } : {}) });
@@ -4040,7 +4130,7 @@ function pushSyncSoon() {
     if (!store || ui.locked) return; const now = Date.now();
     const occ = occurrences(store.list('events'), addDays(today(), -1), addDays(today(), 49));
     const rows = asst.reminderRows(x15.dueReminders(occ, now - 20 * 60e3, now + 35 * 864e5), (r) => `${fmtDate(r.on, { weekday: 'short', month: 'short', day: 'numeric' })}${r.start ? ' at ' + clock(fmtTime(r.start)) : ''}`);
-    const personal = hh.extraReminders(store.doc,today(),30,{now,morning:bdViewer().role==='child'?{}:morningPrefs(),pantry:bdViewer().role==='child'?{}:pantryPref(),summary:morningText,choreOccurs:(c,day)=>choreOnDay(c,day),choreDone:(c,day)=>!!choreDone(c.id,day)});
+    const personal = hh.extraReminders(store.doc,today(),30,{now,morning:bdViewer().role==='child'?{}:morningPrefs(),pantry:bdViewer().role==='child'?{}:pantryPref(),summary:morningText,choreOccurs:(c,day)=>choreOnDay(c,day),choreDone:(c,day)=>choreFullyDone(c,day)});
     push.syncReminders(session, rows, personal).then(ok=>{if(ok)ui.remindersUntil=addDays(today(),30);});
   }, 1500);
 }
@@ -4056,13 +4146,12 @@ const actions = {
   'item-schedule': (el) => scheduleSheet('grocery', store.get('grocery', el.dataset.id)),
   'edit-chore': (el) => choreSheet(store.get('chores', el.dataset.id)),
   'toggle-chore': (el) => {
-    const { id, day } = el.dataset;
-    if (el.dataset.from === 'home') { (ui.hcPinned ||= new Set()).add(id); ui.hcPop = choreDone(id, day) ? null : { id, at: Date.now() }; }
-    const done = choreDone(id, day);
-    const c = store.get('chores', id);
-    if (choreview.stepsOf(c).length) { const ds = doneSteps(day); choreview.stepsOf(c).forEach((_, i) => done ? ds.delete(`${id}#${i}`) : ds.add(`${id}#${i}`)); saveSteps(day, ds); }
+    const { id, day } = el.dataset; const personId = el.dataset.person || '';
+    if (el.dataset.from === 'home') { (ui.hcPinned ||= new Set()).add(id); ui.hcPop = choreDone(id, day, personId) ? null : { id, at: Date.now() }; }
+    const c = store.get('chores', id); const done = choreDone(id, day, personId);
+    if (choreview.stepsOf(c).length) { const ds = doneSteps(day); choreview.stepsOf(c).forEach((_, i) => { const key = choreview.stepKey(c, personId, i); if (done) ds.delete(key); else ds.add(key); }); saveSteps(day, ds); }
     if (done) store.remove('starLog', done.id);
-    else { const n = markChoreDone(c, day); if (n) toast(`⭐ +${n} for ${member(c.kidId)?.name || ''}!`); }
+    else { const n = markChoreDone(c, day, personId); if (n) toast(`⭐ +${n} for ${member(personId || c.kidId)?.name || ''}!`); }
   },
   'banner-close': (el) => { ui.banners = (ui.banners || []).filter((b) => b.tag !== el.dataset.tag); rerender(); },
   'notify-ask': () => enablePush(false),
@@ -4077,12 +4166,12 @@ const actions = {
   organize: (el) => { organizeList(el.dataset.scope || 'grocery:grocery'); },
   'kid-mode': (el) => { ui.kidMode = el.dataset.v; ui.kidSkip = new Set(); rerender(); window.scrollTo(0, 0); },
   'kid-exit': () => { ui.kidMode = null; rerender(); },
-  'kid-skip': (el) => { (ui.kidSkip ||= new Set()).add(`${el.dataset.id}#${el.dataset.step}`); rerender(); },
+  'kid-skip': (el) => { const c = store.get('chores', el.dataset.id); (ui.kidSkip ||= new Set()).add(choreview.stepKey(c || {}, el.dataset.person || ui.kidMode || '', Number(el.dataset.step))); rerender(); },
   'kid-did': (el) => {
-    const t = today(); const id = el.dataset.id; const step = Number(el.dataset.step); const c = store.get('chores', id); if (!c) return;
-    if (ui.kidSkip) ui.kidSkip.delete(`${id}#${step}`);
-    if (step >= 0) { const ds = doneSteps(t); ds.add(`${id}#${step}`); saveSteps(t, ds); if (!choreview.routineDone(c, ds)) { rerender(); return; } }
-    if (!choreDone(id, t)) { const n = markChoreDone(c, t); if (n) toast(`⭐ +${n}!`); } else rerender();
+    const t = today(); const id = el.dataset.id; const step = Number(el.dataset.step); const personId = el.dataset.person || ui.kidMode || ''; const c = store.get('chores', id); if (!c) return;
+    if (ui.kidSkip) ui.kidSkip.delete(choreview.stepKey(c, personId, step));
+    if (step >= 0) { const ds = doneSteps(t); ds.add(choreview.stepKey(c, personId, step)); saveSteps(t, ds); if (!choreview.routineDone(c, ds, personId)) { rerender(); return; } }
+    if (!choreDone(id, t, personId)) { const n = markChoreDone(c, t, personId); if (n) toast(`⭐ +${n}!`); } else rerender();
   },
   'sit-len': (el) => { ui.sitLen = el.dataset.v; rerender(); },
   'sit-make': async (el) => { el.disabled = true; const l = await sitCreate(ui.sitLen || 'tonight'); if (l) { toast('Link made'); sitShare(l); } else el.disabled = false; },
@@ -4103,10 +4192,11 @@ const actions = {
   'task-view': (el) => { ui.taskView = el.dataset.v; rerender(); },
   // A routine's steps can be ticked from the Routines list too (same rule as Kid mode: the last step earns the stars).
   'routine-step': (el) => {
-    const t = today(); const id = el.dataset.id; const key = `${id}#${Number(el.dataset.step)}`; const c = store.get('chores', id); if (!c || choreDone(id, t)) return;
+    const t = today(); const id = el.dataset.id; const personId = el.dataset.person || ''; const c = store.get('chores', id); if (!c || choreDone(id, t, personId)) return;
+    const key = choreview.stepKey(c, personId, Number(el.dataset.step));
     const ds = doneSteps(t); if (ds.has(key)) { ds.delete(key); saveSteps(t, ds); rerender(); return; }
     ds.add(key); saveSteps(t, ds);
-    if (choreview.routineDone(c, ds)) { const n = markChoreDone(c, t); if (n) toast(`⭐ +${n}!`); } else rerender();
+    if (choreview.routineDone(c, ds, personId)) { const n = markChoreDone(c, t, personId); if (n) toast(`⭐ +${n}!`); } else rerender();
   },
   'tx-all': () => { ui.txAll = !ui.txAll; rerender(); },
   'chore-done': () => { ui.choreDoneOpen = !ui.choreDoneOpen; rerender(); },
@@ -4384,7 +4474,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-28-multiple-event-reminders-1';
+const APP_BUILD = '2026-12-28-custom-chores-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

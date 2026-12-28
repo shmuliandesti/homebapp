@@ -13,6 +13,33 @@ export function pickKid(sel, kidIds) {
   return sel && kidIds.includes(sel) ? sel : '';
 }
 
+// A chore may belong to several people. kidId remains the first assignee for older devices;
+// kidIds is the complete list, with an empty list meaning Everyone.
+export function assigneesOf(c) {
+  const many = Array.isArray(c?.kidIds) ? c.kidIds : [];
+  return [...new Set([...many, c?.kidId].filter((id) => typeof id === 'string' && id))];
+}
+export const hasAssignee = (c, id) => !!id && assigneesOf(c).includes(id);
+export const completionMode = (c) => c?.completionMode === 'any' ? 'any' : 'each';
+
+// Completion and routine ticks are per person for a shared chore in "each" mode. In "any"
+// mode one completion finishes the shared chore; single-person chores keep their original keys.
+export function completionFor(rows, c, day, personId = '') {
+  const matches = (rows || []).filter((s) => s && !s.deleted && s.choreId === c.id && s.date === day);
+  if (completionMode(c) === 'any') return matches[0] || null;
+  if (personId) return matches.find((s) => s.kidId === personId) || null;
+  return matches.find((s) => !s.kidId) || matches[0] || null;
+}
+export function fullyDone(rows, c, day) {
+  const ids = assigneesOf(c);
+  if (completionMode(c) === 'any') return (rows || []).some((s) => s && !s.deleted && s.choreId === c.id && s.date === day);
+  if (!ids.length) return !!completionFor(rows, c, day);
+  return ids.every((id) => !!completionFor(rows, c, day, id));
+}
+export function stepKey(c, personId, step) {
+  return assigneesOf(c).length > 1 && completionMode(c) !== 'any' ? `${c.id}|${personId || ''}#${step}` : `${c.id}#${step}`;
+}
+
 // Rewards (Esti, Nov 8): r.kids lists who can get it; empty or missing = everyone.
 export function rewardKids(r, kidIds) {
   const k = (r && Array.isArray(r.kids)) ? r.kids.filter((id) => kidIds.includes(id)) : [];
@@ -68,16 +95,16 @@ export function kidQueue(rows, doneSteps) {
   const { timed, anytime } = splitDay(rows.filter((r) => !r.done));
   const q = [];
   for (const r of [...timed, ...anytime]) {
-    const st = stepsOf(r.c);
-    if (!st.length) { q.push({ choreId: r.c.id, step: -1, emoji: choreEmoji(r.c), title: r.c.title, of: 0, n: 0 }); continue; }
-    st.forEach((s, i) => { if (!doneSteps.has(`${r.c.id}#${i}`)) q.push({ choreId: r.c.id, step: i, emoji: s.emoji, title: s.title, routine: r.c.title, n: i + 1, of: st.length }); });
+    const st = stepsOf(r.c); const personId = r.personId || '';
+    if (!st.length) { q.push({ choreId: r.c.id, personId, key: stepKey(r.c, personId, -1), step: -1, emoji: choreEmoji(r.c), title: r.c.title, of: 0, n: 0 }); continue; }
+    st.forEach((s, i) => { if (!doneSteps.has(stepKey(r.c, personId, i))) q.push({ choreId: r.c.id, personId, key: stepKey(r.c, personId, i), step: i, emoji: s.emoji, title: s.title, routine: r.c.title, n: i + 1, of: st.length }); });
   }
   return q;
 }
 // True when every step of the routine has been tapped today.
-export function routineDone(c, doneSteps) {
+export function routineDone(c, doneSteps, personId = '') {
   const st = stepsOf(c);
-  return st.length > 0 && st.every((_, i) => doneSteps.has(`${c.id}#${i}`));
+  return st.length > 0 && st.every((_, i) => doneSteps.has(stepKey(c, personId, i)));
 }
 
 // Routine step ticks, synced (Dec 24). One row per tick: id = `${day}|${choreId}#${stepIndex}`.
