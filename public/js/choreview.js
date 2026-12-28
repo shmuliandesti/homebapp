@@ -22,6 +22,12 @@ export function assigneesOf(c) {
 export const hasAssignee = (c, id) => !!id && assigneesOf(c).includes(id);
 export const completionMode = (c) => c?.completionMode === 'any' ? 'any' : 'each';
 
+// Kid mode belongs to a child selected for Simple view, never to a parent's chore filter.
+export function kidModeProfile(simpleId, members) {
+  if (!simpleId || simpleId === 'family') return null;
+  return (members || []).find((m) => m && !m.deleted && m.id === simpleId && m.role === 'kid') || null;
+}
+
 // Completion and routine ticks are per person for a shared chore in "each" mode. In "any"
 // mode one completion finishes the shared chore; single-person chores keep their original keys.
 export function completionFor(rows, c, day, personId = '') {

@@ -49,6 +49,9 @@ const ui = {
   calTypes: new Set(['events', 'meals', 'tasks']),
   calFiltersOpen: false,
   calWho: new Set(),    // empty = Everyone
+  chorePeriod: 'day',
+  choreDay: today(),
+  choreWeek: startOfWeek(today()),
   recipeCat: '',
   listTab: localStorage.getItem('homebase.listTab') || 'grocery',
   mealWeek: startOfWeek(today()),
@@ -513,7 +516,7 @@ function renderWho(doc) {
 }
 
 // ---------------------------------------------------------------- shell
-const ROUTES = [['home', icon('home'), 'Home'], ['calendar', icon('calendar'), 'Calendar'], ['lists', icon('clipboard'), 'Lists'], ['meals', icon('utensils'), 'Meals'], ['chores', icon('star'), 'Tasks'], ['money', icon('wallet'), 'Money'], ['holidays', icon('party'), 'Holidays'], ['fun', icon('ticket'), 'Fun'], ['sitter', icon('heart'), 'Babysitter'], ['brain', icon('mic'), 'Brain Dump']];
+const ROUTES = [['home', icon('home'), 'Home'], ['calendar', icon('calendar'), 'Calendar'], ['lists', icon('clipboard'), 'Lists'], ['meals', icon('utensils'), 'Meals'], ['chores', icon('star'), 'Chores'], ['money', icon('wallet'), 'Money'], ['holidays', icon('party'), 'Holidays'], ['fun', icon('ticket'), 'Fun'], ['sitter', icon('heart'), 'Babysitter'], ['brain', icon('mic'), 'Brain Dump']];
 // The Menu Bar (bottom bar) holds 2 to 5 sections + "More" (⋮); Home and Brain Dump are required (navrule.js).
 // Which ones is chosen per device in Settings.
 const NAV_KEY = 'homebase.nav.v1';
@@ -684,7 +687,7 @@ function pageSub(r) {
   if (r === 'calendar') { const c = parse(ui.calDate); return `${MONTHS[c.getMonth()]} ${c.getFullYear()}${heb ? ' · ' + heb.replace(/^\d+\s+/, '') : ''}`; }
   if (r === 'lists') { const n = store.list('grocery').filter((g) => !g.done).length; const k = clists.listTabs(store.list('lists')).filter((x) => !x.add).length; return `${k} lists · ${n} item${n === 1 ? '' : 's'} open`; }
   if (r === 'meals') return `Week of ${fmtDate(ui.mealWeek, { month: 'short', day: 'numeric' })}${kosher() ? ' · Kosher mode on' : ''}`;
-  if (r === 'chores') { let open = 0, done = 0; for (const x of allChoreRows(t)) (x.done ? done++ : open++); return `${open} task${open === 1 ? '' : 's'} open · ${done} done today`; }
+  if (r === 'chores') { let open = 0, done = 0; for (const x of allChoreRows(t)) (x.done ? done++ : open++); return `${open} chore${open === 1 ? '' : 's'} open · ${done} done today`; }
   if (r === 'money') return `${MONTHS[d.getMonth()]} ${d.getFullYear()} · ${daysLeftInMonth()} days left`;
   if (r === 'holidays') return `${kosher() && ui.hdate ? (ui.hdate.en.match(/\d{4}$/) || [''])[0] + ' · ' : ''}${store.doc.family.zip === '44118' || !store.doc.family.zip ? 'University Heights' : 'Zip ' + store.doc.family.zip}${kosher() ? ' zmanim' : ''}`;
   if (r === 'fun') return `Near ${store.doc.family.zip === '44118' || !store.doc.family.zip ? 'University Heights, OH 44118' : 'zip ' + store.doc.family.zip}`;
@@ -797,8 +800,8 @@ function viewHomeCompact() {
     hcTile('today', 'calendar', 'Calendar', ahead.slice(0, HC_MAX).map(evLine), ahead.length - HC_MAX, 'Nothing coming up. Add an event…'),
     hcTile('meals', 'utensils', 'Meals', [dinner ? `<b>Tonight</b> ${esc(planName(dinner.p))}` : '', dTom ? `<b>Tomorrow</b> ${esc(planName(dTom.p))}` : '', ...lo.slice(0, 2).map((x) => `🥡 ${esc(x.l.name)} <span class="muted">· ${esc(x.st.label)}</span>`)], 0, 'Plan dinner…'),
     hcTile('list', 'cart', 'List', groceries.slice(0, HC_MAX).map((g) => esc(g.name)), groceries.length - HC_MAX, 'List is clear ✓'),
-    ks.length ? hcTile('chores', 'star', 'Tasks', choreRows.slice(0, HC_MAX).map((r) => hcChoreRow(r, t)), choreRows.length - HC_MAX, 'No chores today')
-      : hcTile('chores', 'star', 'Tasks', [], 0, 'Add your kids…'),
+    ks.length ? hcTile('chores', 'star', 'Chores', choreRows.slice(0, HC_MAX).map((r) => hcChoreRow(r, t)), choreRows.length - HC_MAX, 'No chores today')
+      : hcTile('chores', 'star', 'Chores', [], 0, 'Add your kids…'),
     hcTile('money', 'wallet', 'Money', cats.slice(0, HC_MAX).map((c) => `<span class="hc-cat">${esc(c.name)}</span><b class="hc-pct ${pctCls(c.pct)}">${c.pct}%</b>`), 0, ui.money ? 'Set a budget…' : 'Loading…'),
     dates.length ? hcTile('dates', 'gift', 'Birthdays', dates.slice(0, HC_MAX).map((x) => `${x.emoji} ${esc(x.label.replace(/’s (birthday|anniversary)$/i, ''))} <span class="muted nw">· ${esc(hc.daysAway(x.days))}</span>`), dates.length - HC_MAX) : '',
     hcTile('holiday', 'party', 'Holidays', hols.slice(0, HC_MAX).map((h) => { const n = daysBetween(t, h.start); return `${esc(h.name)} <span class="muted nw">· ${esc(n > 0 ? hc.daysAway(n) : 'now')}</span>`; }), hols.length - HC_MAX, 'Plan a holiday…'),
@@ -849,8 +852,8 @@ function viewHomeCrisp() {
   const nDone = rows.filter((r) => r.done).length;
   const taskRow = ({ c, k, done, personId = '' }) => { const emo = choreview.choreEmoji(c); const tm = choreview.fmtTime(c.time);
     return `<div class="x-row ${done ? 'done' : ''}">${xCheck(`data-act="toggle-chore" data-from="home" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${t}"`, done, `${c.title}${done ? ', done' : ''}`)}${emo ? `<span class="x-emo" aria-hidden="true">${esc(emo)}</span>` : ''}<span class="x-main"><span class="x-t">${esc(c.title)}</span></span><span class="x-end x-muted">${done ? 'Done' : tm ? `${esc(tm.t)} ${tm.ap}` : esc(k.name)}</span></div>`; };
-  cards.push(xCard('Tasks', !ks.length ? '<p class="x-empty">Add your kids in Settings to start their tasks.</p>' : rows.length ? ordered.slice(0, 5).map(taskRow).join('') + (ordered.length > 5 ? `<a class="x-link x-more" href="#/chores">+${ordered.length - 5} more →</a>` : '') : '<p class="x-empty">No tasks today.</p>',
-    { right: rows.length ? xBadge(`${nDone} of ${rows.length} done`, 'rose') : '', attrs: cardAttrs('chores', 'Tasks. Open Tasks') }));
+  cards.push(xCard('Chores', !ks.length ? '<p class="x-empty">Add your kids in Settings to start their chores.</p>' : rows.length ? ordered.slice(0, 5).map(taskRow).join('') + (ordered.length > 5 ? `<a class="x-link x-more" href="#/chores">+${ordered.length - 5} more →</a>` : '') : '<p class="x-empty">No chores today.</p>',
+    { right: rows.length ? xBadge(`${nDone} of ${rows.length} done`, 'rose') : '', attrs: cardAttrs('chores', 'Chores. Open Chores') }));
   // Dinner & Walmart
   const mealOn = (d) => { const ms = plannedOn(d); return ms.find((m) => /dinner|supper/i.test(m.label)) || ms[ms.length - 1]; };
   const dinner = mealOn(t); const dk = dinner ? mealKind(mealsOf(dinner.p)) : '';
@@ -1088,12 +1091,30 @@ function xTaskRow({ c, k, done, personId = '' }, t, showWho) {
   const steps = open ? `<div class="sub-chores" role="group" aria-label="Sub-chores of ${esc(c.title)}">${st.map((x, n) => `<div class="x-row routine-step sub-chore ${isOn(n) ? 'done' : ''}">${xCheck(`data-act="routine-step" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-step="${n}"${done ? ' disabled' : ''}`, isOn(n), `${x.title}${isOn(n) ? ', done' : ''}`)}<span class="x-main"><span class="x-t">${x.emoji ? esc(x.emoji) + ' ' : ''}${esc(x.title)}</span></span></div>`).join('')}</div>` : '';
   return `<div class="x-row task-row ${done ? 'done' : ''}" style="--who:${k.color}">${xCheck(`data-act="toggle-chore" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${t}"`, done, `${c.title}${done ? ', done' : ''}`)}${emo ? `<span class="x-emo" aria-hidden="true">${esc(emo)}</span>` : ''}<span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${sub}${streakHtml(c)}</span></span>${st.length ? `<button type="button" class="ch-edit sub-toggle${open ? ' open' : ''}" data-act="chore-open" data-id="${esc(c.id)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} sub-chores of ${esc(c.title)}">${icon('chevron', 18)}</button>` : ''}<button type="button" class="ch-edit" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}">${icon('chevron', 18)}</button></div>${steps}`;
 }
+function chorePeriodBar(t) {
+  const period = ui.chorePeriod === 'week' ? 'week' : 'day';
+  const day = ui.choreDay || t;
+  const week = ui.choreWeek || startOfWeek(t);
+  const label = period === 'day'
+    ? fmtDate(day, { weekday: 'long', month: 'short', day: 'numeric' })
+    : `${fmtDate(week, { month: 'short', day: 'numeric' })} – ${fmtDate(addDays(week, 6), { month: 'short', day: 'numeric' })}`;
+  return `<div class="chore-period"><div class="chore-period-tabs">${xSeg('chore-period', period, [['day', 'Day'], ['week', 'Week']], 'View chores by')}</div><div class="chore-period-nav"><button type="button" data-act="chore-move" data-v="-1" aria-label="${period === 'day' ? 'Previous day' : 'Previous week'}">${icon('chevron-left', 18)}</button><button type="button" class="chore-period-current" data-act="chore-today" aria-label="${period === 'day' ? 'Go to today' : 'Go to this week'}">${esc(label)}</button><button type="button" data-act="chore-move" data-v="1" aria-label="${period === 'day' ? 'Next day' : 'Next week'}">${icon('chevron', 18)}</button></div></div>`;
+}
+
+function routineCard({ c, k, done, personId = '' }, t, many) {
+  const ds = doneSteps(t); const st = choreview.stepsOf(c); const isOn = (i) => done || ds.has(choreview.stepKey(c, personId, i)); const n = st.filter((_, i) => isOn(i)).length; const emo = choreview.choreEmoji(c);
+  return `<section class="x-card routine-card"><button type="button" class="routine-head" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}"><span class="routine-ic" aria-hidden="true">${emo ? esc(emo) : icon('leaf', 26)}</span><span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${n} of ${st.length} completed${many ? ' · ' + esc(k.name) : ''}</span></span>${icon('chevron', 18)}</button>
+    ${st.map((x, i) => `<div class="x-row routine-step ${isOn(i) ? 'done' : ''}">${xCheck(`data-act="routine-step" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-step="${i}"${done ? ' disabled' : ''}`, isOn(i), `${x.title}${isOn(i) ? ', done' : ''}`)}<span class="x-main"><span class="x-t">${x.emoji ? esc(x.emoji) + ' ' : ''}${esc(x.title)}</span></span></div>`).join('')}
+    <button type="button" class="routine-all" data-act="toggle-chore" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${t}">${done ? 'Undo routine' : 'Mark whole routine done'}</button></section>`;
+}
+
 function tasksBento(ks, shown, all, sel, t) {
   const nDone = all.filter((r) => r.done).length; const pct = all.length ? Math.round((nDone / all.length) * 100) : 0;
-  const pills = whoRow('Whose tasks', 'chore-kid', 'v', [{ id: '', name: 'Everyone' }, ...ks], (m) => sel === m.id);
-  const hero = `<section class="today-progress"><span class="tp-ic" aria-hidden="true">${icon('leaf', 28)}</span><div><h2>Today</h2><p>${nDone} of ${all.length} done</p>${xBar(pct)}</div></section>`;
+  const pills = whoRow('Whose chores', 'chore-kid', 'v', [{ id: '', name: 'Everyone' }, ...ks], (m) => sel === m.id);
+  const dayLabel = t === today() ? 'Today' : fmtDate(t, { weekday: 'long', month: 'short', day: 'numeric' });
+  const hero = `<section class="today-progress"><span class="tp-ic" aria-hidden="true">${icon('leaf', 28)}</span><div><h2>${esc(dayLabel)}</h2><p>${nDone} of ${all.length} done</p>${xBar(pct)}</div></section>`;
   const sec = ['routines', 'done'].includes(ui.taskSection) ? ui.taskSection : 'tasks';
-  const seg = xSeg('task-section', sec, [['tasks', 'Tasks'], ['routines', 'Routines'], ['done', 'Done']], 'Chores view');
+  const seg = xSeg('task-section', sec, [['tasks', 'Chores'], ['routines', 'Routines'], ['done', 'Done']], 'Chores view');
   const byTime = (rows) => { const { timed, anytime } = choreview.splitDay(rows); return [...timed, ...anytime]; };
   const many = !sel && shown.length > 1;
   const view = ui.taskView === 'schedule' ? 'schedule' : 'person';
@@ -1103,41 +1124,66 @@ function tasksBento(ks, shown, all, sel, t) {
   let list = '';
   if (sec === 'tasks') {
     const rows = order(all.filter((r) => !r.done));
-    list = `<section class="x-card task-list">${rows.map((r) => xTaskRow(r, t, many)).join('') || `<p class="x-empty">${nDone ? 'All done for today 🎉' : 'No tasks today.'}</p>`}</section>`;
+    list = `<section class="x-card task-list">${rows.map((r) => xTaskRow(r, t, many)).join('') || `<p class="x-empty">${nDone ? (t === today() ? 'All done for today 🎉' : 'All done for this day 🎉') : (t === today() ? 'No chores today.' : 'No chores on this day.')}</p>`}</section>`;
   } else if (sec === 'routines') {
-    const ds = doneSteps(t); const rows = order(all.filter((r) => choreview.stepsOf(r.c).length > 0));
-    list = rows.map(({ c, k, done, personId = '' }) => { const st = choreview.stepsOf(c); const isOn = (i) => done || ds.has(choreview.stepKey(c, personId, i)); const n = st.filter((_, i) => isOn(i)).length; const emo = choreview.choreEmoji(c);
-      return `<section class="x-card routine-card"><button type="button" class="routine-head" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}"><span class="routine-ic" aria-hidden="true">${emo ? esc(emo) : icon('leaf', 26)}</span><span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${n} of ${st.length} completed${many ? ' · ' + esc(k.name) : ''}</span></span>${icon('chevron', 18)}</button>
-        ${st.map((x, i) => `<div class="x-row routine-step ${isOn(i) ? 'done' : ''}">${xCheck(`data-act="routine-step" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-step="${i}"${done ? ' disabled' : ''}`, isOn(i), `${x.title}${isOn(i) ? ', done' : ''}`)}<span class="x-main"><span class="x-t">${x.emoji ? esc(x.emoji) + ' ' : ''}${esc(x.title)}</span></span></div>`).join('')}
-        <button type="button" class="routine-all" data-act="toggle-chore" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${t}">${done ? 'Undo routine' : 'Mark whole routine done'}</button></section>`; }).join('')
+    const rows = order(all.filter((r) => choreview.stepsOf(r.c).length > 0));
+    list = rows.map((r) => routineCard(r, t, many)).join('')
       || '<section class="x-card task-list"><p class="x-empty">No routines today. A routine is a chore with sub-chores.</p></section>';
   } else {
     const rows = byTime(all.filter((r) => r.done));
     list = `<section class="x-card task-list">${rows.map((r) => xTaskRow(r, t, many)).join('') || '<p class="x-empty">Nothing checked off yet today.</p>'}</section>`;
   }
-  return `${pills}${hero}${seg}${sort}${list}`;
+  return `${pills}${chorePeriodBar(t)}${hero}${seg}${sort}${list}`;
 }
+function choreWeekBento(ks, shown, sel, t) {
+  const week = ui.choreWeek || startOfWeek(t);
+  const days = wplan.weekDays(week);
+  const sec = ['routines', 'done'].includes(ui.taskSection) ? ui.taskSection : 'tasks';
+  const many = !sel && shown.length > 1;
+  const view = ui.taskView === 'schedule' ? 'schedule' : 'person';
+  const byTime = (rows) => { const { timed, anytime } = choreview.splitDay(rows); return [...timed, ...anytime]; };
+  const order = (rows) => (many && view === 'person' ? shown.flatMap((k) => byTime(rows.filter((r) => r.k.id === k.id))) : byTime(rows));
+  const allDays = days.map((day) => ({ day, rows: allChoreRows(day).filter((r) => !sel || r.personId === sel || (!r.personId && choreview.hasAssignee(r.c, sel))) }));
+  const flat = allDays.flatMap((x) => x.rows);
+  const nDone = flat.filter((r) => r.done).length; const pct = flat.length ? Math.round((nDone / flat.length) * 100) : 0;
+  const pills = whoRow('Whose chores', 'chore-kid', 'v', [{ id: '', name: 'Everyone' }, ...ks], (m) => sel === m.id);
+  const hero = `<section class="today-progress"><span class="tp-ic" aria-hidden="true">${icon('leaf', 28)}</span><div><h2>This week</h2><p>${nDone} of ${flat.length} done</p>${xBar(pct)}</div></section>`;
+  const seg = xSeg('task-section', sec, [['tasks', 'Chores'], ['routines', 'Routines'], ['done', 'Done']], 'Chores view');
+  const body = allDays.map(({ day, rows }) => {
+    const visible = order(sec === 'done' ? rows.filter((r) => r.done) : sec === 'routines' ? rows.filter((r) => choreview.stepsOf(r.c).length > 0) : rows.filter((r) => !r.done));
+    const title = day === t ? 'Today' : fmtDate(day, { weekday: 'long', month: 'short', day: 'numeric' });
+    const empty = sec === 'done' ? 'Nothing checked off.' : sec === 'routines' ? 'No routines.' : 'No chores.';
+    const content = visible.length
+      ? sec === 'routines' ? visible.map((r) => routineCard(r, day, many)).join('') : `<section class="x-card task-list">${visible.map((r) => xTaskRow(r, day, many)).join('')}</section>`
+      : `<section class="x-card task-list"><p class="x-empty">${empty}</p></section>`;
+    return `<section class="chore-week-day"><h3>${esc(title)}</h3>${content}</section>`;
+  }).join('');
+  return `${pills}${chorePeriodBar(t)}${hero}${seg}<div class="chore-week-list">${body}</div>`;
+}
+
 function viewChores() {
   const t = today();
   const ks = members(); const kk = kids();
   if (!ks.length) return '<div class="card"><p class="empty">Add your family in Settings to start their chores.</p></div>';
   const rewards = store.list('rewards').sort((a, b) => a.cost - b.cost);
   const sel = choreview.pickKid(ui.choreKid, ks.map((k) => k.id));
-  if (ui.kidMode && kk.some((k) => k.id === ui.kidMode)) return viewKidMode(kk.find((k) => k.id === ui.kidMode), t);
+  const profileKid = choreview.kidModeProfile(simpleWho(), ks);
+  if (profileKid) return viewKidMode(profileKid, t);
   const shown = sel ? ks.filter((k) => k.id === sel) : [...ks, EVERYONE];
-  const all = allChoreRows(t).filter((r) => !sel || r.personId === sel || (!r.personId && choreview.hasAssignee(r.c, sel)));
-  const others = choresNotToday(sel, t);
+  const day = ui.choreDay || t;
+  const all = allChoreRows(day).filter((r) => !sel || r.personId === sel || (!r.personId && choreview.hasAssignee(r.c, sel)));
+  const others = ui.chorePeriod === 'week' ? '' : choresNotToday(sel, day);
   const isRw = ui.taskSection === 'rewards';
   const kidShown = sel && isKid(sel) ? kk.filter((k) => k.id === sel) : kk;
-  const kidLinks = `<div class="kid-links">${kidShown.map((k) => `<button type="button" class="kid-mode-link" data-act="kid-mode" data-v="${esc(k.id)}">${kidShown.length === 1 && sel ? 'Open Kid mode' : `Kid mode · ${esc(k.name)}`}</button>`).join('')}</div>`;
   if (isRw) {
     // Board 12: a star tile per child (tap one to see only theirs), then one card per reward.
     const starTiles = `<div class="star-tiles" role="group" aria-label="Whose rewards">${kk.map((k) => `<button type="button" class="star-tile" data-act="chore-kid" data-v="${sel === k.id ? '' : esc(k.id)}" aria-pressed="${sel === k.id}"><span class="person-initial" aria-hidden="true">${personSymbol(k)}</span><b>${esc(k.name)}</b><span>${icon('star', 20)} ${starsOf(k.id)} star${starsOf(k.id) === 1 ? '' : 's'}</span></button>`).join('')}</div>`;
     return `<div class="x-wrap pg-rewards">${starTiles}${rewardsCard(kidShown, rewards)}<a class="section-link" href="#/chores" data-act="task-section" data-v="tasks">${icon('broom', 20)} Chores and routines ${icon('chevron', 18)}</a></div>`;
   }
   const routines = ui.taskSection === 'routines';
-  return `<div class="x-wrap pg-chores">${tasksBento(ks, shown, all, sel, t)}
-    ${ui.taskSection === 'done' ? '' : `<button type="button" class="btn primary page-action" data-act="new-chore">${icon('plus', 20)} ${routines ? 'Add routine' : 'Add task'}</button>`}${kidLinks}
+  const body = ui.chorePeriod === 'week' ? choreWeekBento(ks, shown, sel, t) : tasksBento(ks, shown, all, sel, day);
+  return `<div class="x-wrap pg-chores">${body}
+    ${ui.taskSection === 'done' ? '' : `<button type="button" class="btn primary page-action" data-act="new-chore">${icon('plus', 20)} ${routines ? 'Add routine' : 'Add chore'}</button>`}
     ${others ? `<section class="card ch-list"><div class="ch-other" style="margin:0">${others}</div></section>` : ''}
     <a class="section-link" href="#/chores" data-act="task-section" data-v="rewards">${icon('star', 20)} See rewards and stars ${icon('chevron', 18)}</a></div>`;
 }
@@ -1525,7 +1571,7 @@ function entryLabel(e) {
 function calendarEntryHtml(e, compact = false) {
   const event = e.type === 'event'; const meal = e.type === 'meal';
   const title = compact ? cv.monthTitle(e) : entryLabel(e);
-  return `<button type="button" class="cal-entry cal-${e.type} ${e.done ? 'done' : ''}" ${entryAttrs(e)} style="--entry-color:${entryColor(e)}" aria-label="${event ? 'Event' : meal ? 'Meal' : 'Task'}: ${esc(entryLabel(e))}" title="${esc(entryLabel(e))}">${icon(event ? 'calendar' : meal ? 'utensils' : 'check-circle', 13)}<span>${esc(cv.softHyphenate(title))}</span></button>`;
+  return `<button type="button" class="cal-entry cal-${e.type} ${e.done ? 'done' : ''}" ${entryAttrs(e)} style="--entry-color:${entryColor(e)}" aria-label="${event ? 'Event' : meal ? 'Meal' : 'Chore'}: ${esc(entryLabel(e))}" title="${esc(entryLabel(e))}">${icon(event ? 'calendar' : meal ? 'utensils' : 'check-circle', 13)}<span>${esc(cv.softHyphenate(title))}</span></button>`;
 }
 // One month cell item - a Jewish-holiday line or a calendar entry.
 function monthCellHtml(it) {
@@ -1570,8 +1616,8 @@ function viewCalendarBento() {
       const moreBtn = more > 0 ? `<button type="button" class="cal-more" data-act="cal-day-open" data-day="${day}" aria-label="${esc(cv.moreLabel(more))} on ${esc(fmtDate(day))}">${esc(cv.moreLabel(more))}</button>` : '';
       return `<section class="cal-month-day ${cls}" role="gridcell" aria-label="${esc(fmtDate(day))}" data-testid="calendar-day-${day}"><button type="button" class="cal-date" data-act="cal-day-open" data-day="${day}" aria-label="Open ${esc(fmtDate(day))}">${parse(day).getDate()}</button><div class="cal-day-content"><div class="cal-day-entries">${shown.map(monthCellHtml).join('')}${moreBtn}</div></div></section>`;
     }).join('');
-    const filters = `<div class="cal-filter-wrap"><button type="button" class="btn small cal-filter-button" data-act="cal-filter-open" aria-expanded="${ui.calFiltersOpen}" aria-label="Calendar filters">${icon('filter', 18)} Filters</button>${ui.calFiltersOpen ? `<div class="cal-filter-options" role="group" aria-label="Show on calendar">${[['events','calendar','Events'],['meals','utensils','Meals'],['tasks','check-circle','Dated tasks']].map(([k, ic, label]) => `<button type="button" role="checkbox" aria-checked="${ui.calTypes.has(k)}" data-act="cal-type" data-v="${k}">${icon(ic, 18)} ${label}<span aria-hidden="true">${ui.calTypes.has(k) ? '✓' : '○'}</span></button>`).join('')}</div>` : ''}</div>`;
-    body = `<section class="x-card cal-month-card"><div class="cal-month-toolbar">${nav}${filters}</div><div class="cal-type-legend">${[['events','calendar','Events'],['meals','utensils','Meals'],['tasks','check-circle','Dated tasks']].map(([k,ic,label]) => `<span class="${ui.calTypes.has(k) ? '' : 'off'}">${icon(ic,14)}${label}</span>`).join('')}</div><div class="cal-full-grid" role="grid" aria-label="${esc(title)} calendar">${DOW.map(x => `<div class="dh" role="columnheader">${esc(x)}</div>`).join('')}${cells}</div></section>`;
+    const filters = `<div class="cal-filter-wrap"><button type="button" class="btn small cal-filter-button" data-act="cal-filter-open" aria-expanded="${ui.calFiltersOpen}" aria-label="Calendar filters">${icon('filter', 18)} Filters</button>${ui.calFiltersOpen ? `<div class="cal-filter-options" role="group" aria-label="Show on calendar">${[['events','calendar','Events'],['meals','utensils','Meals'],['tasks','check-circle','Dated chores']].map(([k, ic, label]) => `<button type="button" role="checkbox" aria-checked="${ui.calTypes.has(k)}" data-act="cal-type" data-v="${k}">${icon(ic, 18)} ${label}<span aria-hidden="true">${ui.calTypes.has(k) ? '✓' : '○'}</span></button>`).join('')}</div>` : ''}</div>`;
+    body = `<section class="x-card cal-month-card"><div class="cal-month-toolbar">${nav}${filters}</div><div class="cal-type-legend">${[['events','calendar','Events'],['meals','utensils','Meals'],['tasks','check-circle','Dated chores']].map(([k,ic,label]) => `<span class="${ui.calTypes.has(k) ? '' : 'off'}">${icon(ic,14)}${label}</span>`).join('')}</div><div class="cal-full-grid" role="grid" aria-label="${esc(title)} calendar">${DOW.map(x => `<div class="dh" role="columnheader">${esc(x)}</div>`).join('')}${cells}</div></section>`;
   } else if (ui.calView === 'week') {
     body = viewCalendar({ bodyOnly: true });
   } else {
@@ -3088,8 +3134,8 @@ function choreSheet(c) {
   const freq = x15.choreFreq(c); const start = c.date || c.repeatAnchor || today(); const interval = x15.choreInterval(c);
   const selectedPeople = choreview.assigneesOf(c);
   const monthChoice = c.monthBy === 'weekday' ? String(c.nth || 1) : c.monthBy === 'last' ? 'last' : 'date';
-  const d0 = sheet(`<h2>${isNew ? 'New task' : 'Edit task'}</h2>
-    <label class="field">Task <input type="text" name="title" value="${esc(c.title)}" required placeholder="e.g. Put toys away, or Morning routine"></label>
+  const d0 = sheet(`<h2>${isNew ? 'New chore' : 'Edit chore'}</h2>
+    <label class="field">Chore <input type="text" name="title" value="${esc(c.title)}" required placeholder="e.g. Put toys away, or Morning routine"></label>
     <div class="grid two"><label class="field">Emoji <input type="text" name="emoji" value="${esc(choreview.choreEmoji(c))}" maxlength="4" placeholder="e.g. 🧸"></label><label class="field">Stars <input type="number" name="stars" min="1" max="20" value="${c.stars || 1}"></label></div>
     <label class="field">Time <input type="time" name="time" value="${esc(choreview.cleanTime(c.time))}"></label>
     <p class="small muted" style="margin:-6px 0 0">No time = it goes under “Anytime today”.</p>
@@ -3121,7 +3167,7 @@ function choreSheet(c) {
       if (freq === 'monthly') { next.monthBy = monthBy; next.nth = monthBy === 'weekday' ? Number(monthChoice) : null; next.wd = monthBy !== 'date' ? Number(f.get('monthWday')) : null; }
       else { delete next.monthBy; delete next.nth; delete next.wd; }
       store.upsert('chores', next);
-      if (f.get('notify')) enablePush(true); toast(isNew ? 'Task added' : 'Task saved');
+      if (f.get('notify')) enablePush(true); toast(isNew ? 'Chore added' : 'Chore saved');
     });
   const cf = d0.querySelector('form');
   const syncC = () => {
@@ -4164,8 +4210,7 @@ const actions = {
   'grocery-aisle': (el) => { const g = store.get('grocery', el.dataset.id); if (g) aisleSheet(g); },
   'grocery-item': (el) => { const g = store.get('grocery', el.dataset.id); if (g) groceryItemSheet(g); },
   organize: (el) => { organizeList(el.dataset.scope || 'grocery:grocery'); },
-  'kid-mode': (el) => { ui.kidMode = el.dataset.v; ui.kidSkip = new Set(); rerender(); window.scrollTo(0, 0); },
-  'kid-exit': () => { ui.kidMode = null; rerender(); },
+  'kid-exit': () => { ui.kidMode = null; ui.kidSkip = new Set(); location.hash = '#/home'; },
   'kid-skip': (el) => { const c = store.get('chores', el.dataset.id); (ui.kidSkip ||= new Set()).add(choreview.stepKey(c || {}, el.dataset.person || ui.kidMode || '', Number(el.dataset.step))); rerender(); },
   'kid-did': (el) => {
     const t = today(); const id = el.dataset.id; const step = Number(el.dataset.step); const personId = el.dataset.person || ui.kidMode || ''; const c = store.get('chores', id); if (!c) return;
@@ -4190,6 +4235,9 @@ const actions = {
   'chore-kid': (el) => { ui.choreKid = el.dataset.v || ''; rerender(); },
   'task-section': (el) => { ui.taskSection = el.dataset.v; rerender(); },
   'task-view': (el) => { ui.taskView = el.dataset.v; rerender(); },
+  'chore-period': (el) => { ui.chorePeriod = el.dataset.v === 'week' ? 'week' : 'day'; rerender(); },
+  'chore-move': (el) => { const n = Number(el.dataset.v) || 0; if (ui.chorePeriod === 'week') ui.choreWeek = addDays(ui.choreWeek || startOfWeek(today()), n * 7); else ui.choreDay = addDays(ui.choreDay || today(), n); rerender(); },
+  'chore-today': () => { ui.choreDay = today(); ui.choreWeek = startOfWeek(today()); rerender(); },
   // A routine's steps can be ticked from the Routines list too (same rule as Kid mode: the last step earns the stars).
   'routine-step': (el) => {
     const t = today(); const id = el.dataset.id; const personId = el.dataset.person || ''; const c = store.get('chores', id); if (!c || choreDone(id, t, personId)) return;
@@ -4474,7 +4522,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-28-custom-chores-1';
+const APP_BUILD = '2026-12-28-chore-views-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

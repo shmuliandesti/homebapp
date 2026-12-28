@@ -55,7 +55,7 @@ test('compact Home chores tile: check circle toggles in place, never the first n
   assert.match(fn, /class="hc-check[^"]*" data-act="toggle-chore" data-from="home"/, 'the circle reuses the toggle-chore action');
   assert.match(fn, /aria-label="\$\{esc\(aria\)\}"/); assert.match(fn, /Mark \$\{c\.title\}/);
   assert.ok(!/esc\(k\.name\)/.test(fn), 'the visible row never prints the member name');
-  assert.match(app, /hcTile\('chores', 'star', 'Tasks', choreRows\.slice\(0, HC_MAX\)/);
+  assert.match(app, /hcTile\('chores', 'star', 'Chores', choreRows\.slice\(0, HC_MAX\)/);
   const css = fs.readFileSync(new URL('../public/styles.css', import.meta.url), 'utf8');
   assert.match(css, /\.hc-check \{[^}]*width: 36px; height: 36px/, 'tap target at least 36px');
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.hc-check\.pop/);
