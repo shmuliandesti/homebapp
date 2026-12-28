@@ -111,3 +111,7 @@
 
 # Repeat-choice wording (Dec 28)
 - [x] Change chore repeat options to Once, daily, weekly, monthly, annually.
+
+# Chore person icons (Dec 28)
+- [ ] Replace written assignee names with person icons beside the arrows on chores and routines, including shared chores.
+- [ ] Verify Day/Week, routines, shared icons and phone/desktop layout.

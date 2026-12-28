@@ -1081,15 +1081,22 @@ function migrateStepTicks() {
 function timeHtml(v) { const f = choreview.fmtTime(v); return f ? `<span class="tl-time">${esc(f.t)}<small>${f.ap}</small></span>` : ''; }
 // Tasks, Option 1 top + Option 3 body (Esti, Dec 19): people pills, a dark progress box, then By Person | By Schedule |
 // Done with clean person-grouped cards. Emoji only when one was chosen (choreview.choreEmoji): no default star, no gap.
+// Keep the owner visible without repeating names in every subtitle.
+function chorePersonIcons(c, k) {
+  const shared = choreview.completionMode(c) === 'any' && choreview.assigneesOf(c).length > 1;
+  const people = shared ? choreview.assigneesOf(c).map((id) => member(id)).filter(Boolean) : [k];
+  const label = people.map((m) => m.name).join(', ') || 'Everyone';
+  return `<span class="chore-people${shared ? ' shared' : ''}" role="group" aria-label="${esc(shared ? 'Up for grabs: ' : 'Assigned to: ')}${esc(label)}" title="${esc(label)}">${people.slice(0, 3).map((m) => `<span class="avatar chore-person" role="img" aria-label="${esc(m.name)}" style="background:${esc(m.color || 'var(--family)')}">${m.id ? avatarSymbol(m) : icon('everyone', 22)}</span>`).join('')}${people.length > 3 ? `<span class="avatar chore-person chore-person-more" aria-hidden="true">+${people.length - 3}</span>` : ''}</span>`;
+}
 function xTaskRow({ c, k, done, personId = '' }, t, showWho) {
   const emo = choreview.choreEmoji(c); const st = choreview.stepsOf(c); const ds = doneSteps(t); const tm = choreview.fmtTime(c.time);
   const isOn = (n) => done || ds.has(choreview.stepKey(c, personId, n)); const open = st.length > 0 && !!ui.choreOpen?.has(c.id);
   const late = c.freq === 'once' && c.date < t && !done;
-  const whoText = c.completionMode === 'any' && choreview.assigneesOf(c).length > 1 ? 'Up for grabs' : esc(k.name);
+  const whoText = choreview.completionMode(c) === 'any' && choreview.assigneesOf(c).length > 1 ? 'Up for grabs' : '';
   const sub = [done ? 'Done' : late ? `Overdue · ${esc(fmtTodoDate(c.date))}` : tm ? `${esc(tm.t)} ${tm.ap}` : 'Anytime', c.freq === 'once' && !late ? 'One-time' : '', showWho ? whoText : '', st.length ? `${st.filter((_, n) => isOn(n)).length} of ${st.length} sub-chores` : ''].filter(Boolean).join(' · ');
   // Sub-chores open inside the row (Dec 27): tick them one by one, or tick the chore itself to finish them all.
   const steps = open ? `<div class="sub-chores" role="group" aria-label="Sub-chores of ${esc(c.title)}">${st.map((x, n) => `<div class="x-row routine-step sub-chore ${isOn(n) ? 'done' : ''}">${xCheck(`data-act="routine-step" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-step="${n}"${done ? ' disabled' : ''}`, isOn(n), `${x.title}${isOn(n) ? ', done' : ''}`)}<span class="x-main"><span class="x-t">${x.emoji ? esc(x.emoji) + ' ' : ''}${esc(x.title)}</span></span></div>`).join('')}</div>` : '';
-  return `<div class="x-row task-row ${done ? 'done' : ''}" style="--who:${k.color}">${xCheck(`data-act="toggle-chore" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${t}"`, done, `${c.title}${done ? ', done' : ''}`)}${emo ? `<span class="x-emo" aria-hidden="true">${esc(emo)}</span>` : ''}<span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${sub}${streakHtml(c)}</span></span>${st.length ? `<button type="button" class="ch-edit sub-toggle${open ? ' open' : ''}" data-act="chore-open" data-id="${esc(c.id)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} sub-chores of ${esc(c.title)}">${icon('chevron', 18)}</button>` : ''}<button type="button" class="ch-edit" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}">${icon('chevron', 18)}</button></div>${steps}`;
+  return `<div class="x-row task-row ${done ? 'done' : ''}" style="--who:${k.color}">${xCheck(`data-act="toggle-chore" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${t}"`, done, `${c.title}${done ? ', done' : ''}`)}${emo ? `<span class="x-emo" aria-hidden="true">${esc(emo)}</span>` : ''}<span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${sub}${streakHtml(c)}</span></span>${st.length ? `<button type="button" class="ch-edit sub-toggle${open ? ' open' : ''}" data-act="chore-open" data-id="${esc(c.id)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} sub-chores of ${esc(c.title)}">${icon('chevron', 18)}</button>` : ''}${chorePersonIcons(c, k)}<button type="button" class="ch-edit" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}">${icon('chevron', 18)}</button></div>${steps}`;
 }
 function chorePeriodBar(t) {
   const period = ui.chorePeriod === 'week' ? 'week' : 'day';
@@ -1103,7 +1110,7 @@ function chorePeriodBar(t) {
 
 function routineCard({ c, k, done, personId = '' }, t, many) {
   const ds = doneSteps(t); const st = choreview.stepsOf(c); const isOn = (i) => done || ds.has(choreview.stepKey(c, personId, i)); const n = st.filter((_, i) => isOn(i)).length; const emo = choreview.choreEmoji(c);
-  return `<section class="x-card routine-card"><button type="button" class="routine-head" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}"><span class="routine-ic" aria-hidden="true">${emo ? esc(emo) : icon('leaf', 26)}</span><span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${n} of ${st.length} completed${many ? ' · ' + esc(k.name) : ''}</span></span>${icon('chevron', 18)}</button>
+  return `<section class="x-card routine-card"><button type="button" class="routine-head" data-act="edit-chore" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.title)}"><span class="routine-ic" aria-hidden="true">${emo ? esc(emo) : icon('leaf', 26)}</span><span class="x-main"><span class="x-t">${esc(c.title)}</span><span class="x-s">${n} of ${st.length} completed${choreview.completionMode(c) === 'any' && choreview.assigneesOf(c).length > 1 ? ' · Up for grabs' : ''}</span></span>${chorePersonIcons(c, k)}${icon('chevron', 18)}</button>
     ${st.map((x, i) => `<div class="x-row routine-step ${isOn(i) ? 'done' : ''}">${xCheck(`data-act="routine-step" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-step="${i}"${done ? ' disabled' : ''}`, isOn(i), `${x.title}${isOn(i) ? ', done' : ''}`)}<span class="x-main"><span class="x-t">${x.emoji ? esc(x.emoji) + ' ' : ''}${esc(x.title)}</span></span></div>`).join('')}
     <button type="button" class="routine-all" data-act="toggle-chore" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${t}">${done ? 'Undo routine' : 'Mark whole routine done'}</button></section>`;
 }
@@ -4522,7 +4529,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-28-chore-views-2';
+const APP_BUILD = '2026-12-28-chore-icons-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
