@@ -92,3 +92,7 @@
 - [x] Three events per day box on phones and desktop, the rest behind "+N more"; the day box grows instead of cutting a title off.
 - [x] Bump the stylesheet and app build labels so phones stop showing the cached look.
 - [ ] Publish so the live app picks up the new Month layout and the new build label.
+
+# Multiple event reminders (Dec 28)
+- [x] Multiple preset selections and custom minutes, hours or days, preserving older reminders.
+- [x] Verify saving, reopening, disabling, repeating events and both notification scheduling paths.

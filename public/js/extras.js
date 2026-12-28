@@ -10,6 +10,22 @@ const daysBetweenIso = (a, b) => Math.round((at(b) - at(a)) / 864e5);
 
 // ---- calendar reminders. ev.remind = minutes before (10, 30, 60, 1440); 0/absent = none.
 export const REMIND_OPTIONS = [[0, 'No reminder'], [10, '10 minutes before'], [30, '30 minutes before'], [60, '1 hour before'], [120, '2 hours before'], [1440, '1 day before']];
+export const MAX_REMIND_MINUTES = 20160;
+export function reminderMinutes(ev) {
+  const values = Array.isArray(ev.reminders) ? ev.reminders : Number(ev.remind) > 0 ? [ev.remind] : [];
+  return [...new Set(values.map(Number).filter(m => Number.isInteger(m) && m >= 0 && m <= MAX_REMIND_MINUTES))].sort((a,b) => a-b);
+}
+export function customReminderMinutes(value, unit) {
+  const n = Number(value); const factor = { minutes: 1, hours: 60, days: 1440 }[unit];
+  const minutes = n * factor;
+  return String(value).trim() && Number.isFinite(n) && n > 0 && Number.isInteger(minutes) && minutes <= MAX_REMIND_MINUTES ? minutes : null;
+}
+export function reminderChoiceLabel(m) {
+  if (m === 0) return 'At event time';
+  const n = m % 1440 === 0 ? m / 1440 : m % 60 === 0 ? m / 60 : m;
+  const unit = m % 1440 === 0 ? 'day' : m % 60 === 0 ? 'hour' : 'minute';
+  return `${n} ${unit}${n === 1 ? '' : 's'} before`;
+}
 /** The choices for "Remind me": the standard ones plus whatever this event already uses. */
 export function remindChoices(cur) {
   const m = Number(cur) || 0; const out = REMIND_OPTIONS.filter(([v]) => v > 0);
@@ -20,14 +36,16 @@ export function remindChoices(cur) {
 export function dueReminders(occs, fromMs, toMs) {
   const out = [];
   for (const o of occs) {
-    const m = Number(o.remind) || 0; if (!m) continue;
+    if (o.deleted) continue;
     const startAt = at(o.on, o.allDay ? '09:00' : o.start || '09:00').getTime();
+    for (const m of reminderMinutes(o)) {
     const fire = startAt - m * 60e3;
     if (fire >= fromMs && fire <= toMs) out.push({ key: `${o.id}|${o.on}|${m}`, title: o.title, on: o.on, start: o.allDay ? '' : o.start || '', fire, startAt, minutes: m });
+    }
   }
   return out.sort((a, b) => a.fire - b.fire);
 }
-export const remindLabel = (m) => (m >= 1440 ? 'tomorrow' : m >= 60 ? (m % 60 === 0 ? `in ${m / 60} hour${m === 60 ? '' : 's'}` : `in ${m} min`) : `in ${m} min`);
+export const remindLabel = (m) => m === 0 ? 'now' : m >= 1440 && m % 1440 === 0 ? `in ${m / 1440} day${m === 1440 ? '' : 's'}` : m >= 60 ? (m % 60 === 0 ? `in ${m / 60} hour${m === 60 ? '' : 's'}` : `in ${m} min`) : `in ${m} min`;
 // Morning summary: is it due now? (time 'HH:MM', lastShown iso date)
 export function morningDue(now, time, lastShown) {
   if (!time) return false;

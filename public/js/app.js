@@ -280,10 +280,10 @@ function checkReminders() {
   const now = Date.now();
   let shown = {}; try { shown = JSON.parse(localStorage.getItem(REMINDED_KEY)) || {}; } catch {}
   for (const k of Object.keys(shown)) if (now - shown[k] > 3 * 864e5) delete shown[k];
-  const occ = occurrences(store.list('events'), today(), addDays(today(), 2));
+  const occ = occurrences(store.list('events'), addDays(today(), -1), addDays(today(), 15));
   for (const r of x15.dueReminders(occ, now - 20 * 60e3, now)) {
     if (shown[r.key]) continue; shown[r.key] = now;
-    notify(r.title, `${r.minutes >= 1440 ? 'Tomorrow' : 'Today'}${r.start ? ' at ' + fmtTime(r.start) : ''} · ${x15.remindLabel(r.minutes)}`, r.key);
+    notify(r.title, `${fmtDate(r.on, { weekday: 'short', month: 'short', day: 'numeric' })}${r.start ? ' at ' + fmtTime(r.start) : ''} · ${x15.remindLabel(r.minutes)}`, r.key);
   }
   const mp = morningPrefs();
   if (mp.on && x15.morningDue(new Date(), mp.time || '07:30', mp.last)) { setMorningPrefs({ last: today() }); if(!ui.pushOn)notify('Good morning ☀️', morningText(), 'morning-' + today()); }
@@ -2909,6 +2909,8 @@ function eventSheet(ev, on, prefill = null) {
   ev = ev || { title: '', date: on || ui.calDate, start: '17:00', end: '18:00', allDay: false, who: ui.calWho.size ? [...ui.calWho] : ['family'], recur: { freq: 'none', days: [] }, ...(prefill || {}) };
   const r = ev.recur || { freq: 'none', days: [] };
   const recurring = r.freq !== 'none';
+  const selectedReminders = x15.reminderMinutes(ev);
+  const reminderOptions = [...new Set([0, ...x15.REMIND_OPTIONS.filter(([v]) => v > 0).map(([v]) => v), 2880, 10080, ...selectedReminders])].sort((a,b) => a-b);
   const d = sheet(`
     <h2>${isNew ? 'Add event' : 'Edit event'}</h2><p class="sheet-sub">A few details and you’re set.</p>
     <div class="field ev-title"><label for="ev-title">${icon('list', 20)}Title</label>
@@ -2922,8 +2924,13 @@ function eventSheet(ev, on, prefill = null) {
     <div class="field ev-for"><span>${icon('users', 20)}For</span>${whoPick(ev.who || [])}</div>
     <label class="field has-ic">${icon('refresh', 20)}Repeat <select name="freq">${repeatOptions(ev.date, r)}</select></label>
     <div class="field" data-weekly ${r.freq === 'weekly' ? '' : 'hidden'}><span>On</span>${daysPick(r.days && r.days.length ? r.days : [dow(ev.date)])}</div>
-    <label class="field has-ic ev-switch">${icon('bell', 20)}Remind me <input type="checkbox" name="remindOn" ${Number(ev.remind) ? 'checked' : ''}></label>
-    <label class="field has-ic" data-remind ${Number(ev.remind) ? '' : 'hidden'}>${icon('clock', 20)}When <select name="remind" aria-label="Remind me when">${x15.remindChoices(ev.remind).map(([v, l]) => `<option value="${v}" ${(Number(ev.remind) || 60) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="field has-ic ev-switch">${icon('bell', 20)}Remind me <input type="checkbox" name="remindOn" ${selectedReminders.length ? 'checked' : ''}></label>
+    <div class="ev-reminders" data-remind ${selectedReminders.length ? '' : 'hidden'}>
+      <p class="small muted">Choose one or more times. All-day events use 9:00 AM.</p>
+      <div class="ev-reminder-options" role="group" aria-label="Notification times">${reminderOptions.map(m => `<label class="check"><input type="checkbox" name="reminderMinutes" value="${m}" ${selectedReminders.includes(m) ? 'checked' : ''}>${esc(x15.reminderChoiceLabel(m))}</label>`).join('')}</div>
+      <div class="ev-reminder-custom"><label>Custom amount<input type="number" name="reminderAmount" min="0.01" max="20160" step="any" inputmode="decimal" placeholder="e.g. 45"></label><label>Custom unit<select name="reminderUnit"><option value="minutes">Minutes</option><option value="hours">Hours</option><option value="days">Days</option></select></label><button type="button" class="btn small" data-reminder-add>Add time</button></div>
+      <p class="small muted">Custom times can be up to 14 days before the event.</p>
+    </div>
     <label class="field has-ic" data-until ${recurring ? '' : 'hidden'}>${icon('calendar', 20)}Repeat ends <input type="date" name="until" value="${esc(r.until || '')}"></label>
     <label class="field">Notes <textarea name="notes">${esc(ev.notes || '')}</textarea></label>
     ${!isNew && recurring ? '<p class="small muted">Changes apply to every time this repeats.</p>' : ''}
@@ -2942,18 +2949,29 @@ function eventSheet(ev, on, prefill = null) {
       if (hit && !hitUndone) title = stripTime(title, hit);   // the detected time moves into the time fields
       const recur = { freq, days: freq === 'weekly' ? (days.length ? days : [dow(date)]) : [], until: freq !== 'none' ? String(f.get('until') || '') : '' };
       if (freq === 'monthly') { recur.monthBy = monthBy || 'date'; if (recur.monthBy !== 'date') { recur.wd = dow(date); if (recur.monthBy === 'weekday') recur.nth = nthOfMonth(date); } }
+      const reminders = f.get('remindOn') ? x15.reminderMinutes({ reminders: f.getAll('reminderMinutes') }) : [];
+      if (f.get('remindOn') && !reminders.length) { toast('Choose at least one reminder time'); return false; }
       const item = {
         ...(isNew ? {} : ev), title, date, allDay: !!f.get('allDay'),
         start: f.get('allDay') ? '' : String(f.get('start') || ''), end: f.get('allDay') ? '' : String(f.get('end') || ''),
-        who, location: String(f.get('location') || '').trim(), notes: String(f.get('notes') || ''), recur, remind: f.get('remindOn') ? Number(f.get('remind')) || 60 : 0,
+        who, location: String(f.get('location') || '').trim(), notes: String(f.get('notes') || ''), recur, reminders, remind: reminders.find(m => m > 0) || 0,
       };
-      if (item.remind) setTimeout(() => enablePush(true), 300);   // the event saves either way
+      if (reminders.length) setTimeout(() => enablePush(true), 300);   // the event saves either way
       delete item.on;
       if (!item.title) return false;
       store.upsert('events', item);
       toast(isNew ? 'Event added' : 'Event saved');
     });
   const form = d.querySelector('form');
+  form.querySelector('[data-reminder-add]').addEventListener('click', () => {
+    const amount = form.elements.namedItem('reminderAmount');
+    const minutes = x15.customReminderMinutes(amount.value, form.elements.namedItem('reminderUnit').value);
+    if (minutes === null) { toast('Enter a time from 1 minute to 14 days before'); return; }
+    const options = form.querySelector('.ev-reminder-options');
+    let box = options.querySelector(`input[value="${minutes}"]`);
+    if (!box) { options.insertAdjacentHTML('beforeend', `<label class="check"><input type="checkbox" name="reminderMinutes" value="${minutes}">${esc(x15.reminderChoiceLabel(minutes))}</label>`); box = options.querySelector(`input[value="${minutes}"]`); }
+    box.checked = true; amount.value = '';
+  });
   // --- time typed in the title: detect, highlight, fill the times, strip on save, undo
   const ti = form.querySelector('#ev-title'); const back = form.querySelector('.hl-back'); const chip = form.querySelector('.time-hit');
   let hit = null; let hitUndone = false; let before = null; let ignored = '';
@@ -3010,6 +3028,7 @@ function eventSheet(ev, on, prefill = null) {
     form.querySelector('[data-until]').hidden = fq === 'none';
     form.querySelector('[data-times]').hidden = form.allDay.checked;
     form.querySelector('[data-remind]').hidden = !form.remindOn.checked;
+    form.querySelectorAll('[data-remind] input, [data-remind] select, [data-remind] button').forEach(el => { el.disabled = !form.remindOn.checked; });
   }
   form.addEventListener('change', sync); sync();
 }
@@ -3759,7 +3778,7 @@ function bdApply(a) {
   }
   if (a.op === 'update') {
     const r = store.get(coll, a.id); if (!r) return []; const p = a.patch;
-    if (a.kind === 'event') { const next = { ...r }; if (p.title) next.title = p.title; if (p.date) next.date = p.date; if (p.start) { const dur = r.start && r.end ? toMin(r.end) - toMin(r.start) : 60; next.start = p.start; next.allDay = false; const e = Math.min(toMin(p.start) + dur, 23 * 60 + 59); next.end = p.end || `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`; } if(p.location)next.location=p.location;if(p.notes)next.notes=p.notes;if (p.remind) next.remind = p.remind; if (p.who) next.who = p.who; store.upsert('events', next); }
+    if (a.kind === 'event') { const next = { ...r }; if (p.title) next.title = p.title; if (p.date) next.date = p.date; if (p.start) { const dur = r.start && r.end ? toMin(r.end) - toMin(r.start) : 60; next.start = p.start; next.allDay = false; const e = Math.min(toMin(p.start) + dur, 23 * 60 + 59); next.end = p.end || `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`; } if(p.location)next.location=p.location;if(p.notes)next.notes=p.notes;if (p.remind) { next.remind = p.remind; next.reminders = [p.remind]; } if (p.who) next.who = p.who; store.upsert('events', next); }
     else if (a.kind === 'todo') {
       // One finished record: done, the next repeat and the move to Chores all come from it, as the checkbox does.
       const fin = { ...r, ...(p.title ? { title: p.title } : {}), ...(p.date ? { due: p.date } : {}), ...(p.who ? { who: p.who } : {}), ...(p.notes ? { notes: p.notes } : {}), ...(p.recur ? { recur: p.recur } : {}), ...(p.reminderTime ? { reminderTime: p.reminderTime } : {}) };
@@ -4019,7 +4038,7 @@ function pushSyncSoon() {
   clearTimeout(pushT);
   pushT = setTimeout(() => {
     if (!store || ui.locked) return; const now = Date.now();
-    const occ = occurrences(store.list('events'), addDays(today(), -1), addDays(today(), 35));
+    const occ = occurrences(store.list('events'), addDays(today(), -1), addDays(today(), 49));
     const rows = asst.reminderRows(x15.dueReminders(occ, now - 20 * 60e3, now + 35 * 864e5), (r) => `${fmtDate(r.on, { weekday: 'short', month: 'short', day: 'numeric' })}${r.start ? ' at ' + clock(fmtTime(r.start)) : ''}`);
     const personal = hh.extraReminders(store.doc,today(),30,{now,morning:bdViewer().role==='child'?{}:morningPrefs(),pantry:bdViewer().role==='child'?{}:pantryPref(),summary:morningText,choreOccurs:(c,day)=>choreOnDay(c,day),choreDone:(c,day)=>!!choreDone(c.id,day)});
     push.syncReminders(session, rows, personal).then(ok=>{if(ok)ui.remindersUntil=addDays(today(),30);});
@@ -4365,7 +4384,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-28-event-location-link-1';
+const APP_BUILD = '2026-12-28-multiple-event-reminders-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
