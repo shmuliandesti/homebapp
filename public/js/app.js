@@ -3148,7 +3148,7 @@ function choreSheet(c) {
     </div><small class="small muted">Choose one or more people.</small></div>
     <div class="field" data-ccompletion hidden><span>Who completes it?</span><select name="completionMode" aria-label="Who completes it?"><option value="each" ${c.completionMode !== 'any' ? 'selected' : ''}>Each person must do it</option><option value="any" ${c.completionMode === 'any' ? 'selected' : ''}>Anyone can take it</option></select><small class="small muted" data-ccompletion-help>One completion finishes it for everyone.</small></div>
     <label class="field">Notes <textarea name="notes" rows="2">${esc(c.notes || '')}</textarea></label>
-    <label class="field">Repeats <select name="freq">${[['once', 'One time'], ['daily', 'Every day'], ['weekly', 'Days of the week'], ['monthly', 'Monthly'], ['yearly', 'Once a year']].map(([v, l]) => `<option value="${v}" ${freq === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="field">Repeats <select name="freq">${[['once', 'Once'], ['daily', 'daily'], ['weekly', 'weekly'], ['monthly', 'monthly'], ['yearly', 'annually']].map(([v, l]) => `<option value="${v}" ${freq === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="field" data-cinterval>Repeat every <span class="chore-interval"><input type="number" name="interval" min="1" max="99" step="1" value="${interval}" aria-label="Repeat interval"><span data-interval-unit>days</span></span></label>
     <div class="field" data-cdays ${freq === 'weekly' ? '' : 'hidden'}><span>On</span>${daysPick(c.days || [])}</div>
     <div class="field" data-cmonth ${freq === 'monthly' ? '' : 'hidden'}><span>Monthly on</span><div class="chore-month"><select name="monthBy" aria-label="Monthly pattern">${[['date', 'Day of the month'], ['1', 'First weekday'], ['2', 'Second weekday'], ['3', 'Third weekday'], ['4', 'Fourth weekday'], ['last', 'Last weekday']].map(([v, l]) => `<option value="${v}" ${monthChoice === v ? 'selected' : ''}>${l}</option>`).join('')}</select><input type="number" name="monthDay" aria-label="Day of the month" min="1" max="31" value="${Number(c.monthDay) || Number(start.slice(8, 10))}"><select name="monthWday" aria-label="Monthly weekday">${DOW_LONG.map((day, n) => `<option value="${n}" ${Number(c.wd ?? dow(start)) === n ? 'selected' : ''}>${day}</option>`).join('')}</select></div></div>
@@ -4522,7 +4522,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-28-chore-views-1';
+const APP_BUILD = '2026-12-28-chore-views-2';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

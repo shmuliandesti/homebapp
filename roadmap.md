@@ -104,7 +104,10 @@
 - [x] Add tests and verify phone and desktop editing, filtering, completion, and reminder settings/generation.
 
 # Kid mode and Chores labels (Dec 28)
-- [ ] Remove Chores Kid mode buttons; open Kid mode only for a child Simple-view profile.
-- [ ] Rename visible Chores-page "Tasks" labels to "Chores".
-- [ ] Test parent/child gating, labels, and phone/desktop rendering.
-- [ ] Add Day/Week viewing for chores and routines with per-person/profile filtering.
+- [x] Remove Chores Kid mode buttons; open Kid mode only for a child Simple-view profile.
+- [x] Rename visible Chores-page "Tasks" labels to "Chores".
+- [x] Test parent/child gating, labels, and phone/desktop rendering.
+- [x] Add Day/Week viewing for chores and routines with per-person/profile filtering.
+
+# Repeat-choice wording (Dec 28)
+- [x] Change chore repeat options to Once, daily, weekly, monthly, annually.
