@@ -125,5 +125,5 @@
 - [x] Verify chores, routines, completion and undo on phone and desktop.
 
 # Calendar day containment (Dec 29)
-- [ ] Keep all visible entries and +N more inside each day block, including Month.
-- [ ] Verify crowded days and full-day access on phone, tablet and desktop across calendar views.
+- [x] Keep all visible entries and +N more inside each day block, including Month.
+- [x] Verify crowded days and full-day access on phone, tablet and desktop across calendar views.
