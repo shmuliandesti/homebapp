@@ -4,7 +4,7 @@
 
 - Refresh Recipes with cozy, elegant rows in the existing warm ivory and sage style. Use balanced spacing—not too compact or too roomy—with readable names, a quiet dish icon and an arrow.
 - Put category and status beneath each recipe name, rather than placing status off to the side. Retain serving information where available without crowding the name.
-- Remove ingredient-count summaries from recipe rows, the recipe library and recipe details. Keep the actual ingredients, directions and grocery-list actions available.
+- Remove ingredient-count summaries from recipe rows (not the recipe library and recipe details). Keep the actual ingredients, directions and grocery-list actions available.
 - Preserve recipe creation, editing, deletion, category management and existing swipe actions.
 
 ## Filter menu

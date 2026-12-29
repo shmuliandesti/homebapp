@@ -1,4 +1,7 @@
 # Current work
+- [x] Refresh cozy recipe rows and category/status filter menus, preserving library/detail ingredient counts.
+- [x] Add weekly Leftovers beside Unscheduled meals with expiration-week carryover.
+- [x] Test filter and carryover rules and verify recipe/weekly actions on phone and desktop.
 - [x] Match the approved boards more closely: quiet shell, Home proportions, Money, Fun, Holidays, Babysitter, and focused editors.
 - [x] Check every main page and original interaction flows at phone and desktop sizes.
 - [x] Bring approved page previews into the original app: calm Home, grouped More, planning, shopping, family tools, settings, and focused editing screens.

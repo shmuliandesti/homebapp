@@ -55,6 +55,10 @@ const ui = {
   choreDay: today(),
   choreWeek: startOfWeek(today()),
   recipeCat: '',
+  recipeCategories: [],
+  recipeStatuses: [],
+  recipeShowStatus: true,
+  recipeFiltersOpen: false,
   listTab: localStorage.getItem('homebase.listTab') || 'grocery',
   mealWeek: startOfWeek(today()),
   jewish: new Map(),   // 'from|to' -> items
@@ -1742,8 +1746,8 @@ function viewMealsBento() {
   const legend = '<div class="x-legend"><span><span class="x-ing have">✓ on a list</span></span><span><span class="x-ing miss">missing</span></span></div>';
   let body = '';
   if (tab === 'leftovers') { body = leftoversCard(); } else if (tab === 'recipes') {
-    const rs = store.list('meals').filter(m=>hh.recipeMatches(m,ui.recipeKind,kosher())).slice().sort((a, b) => a.name.localeCompare(b.name));
-    body = `${kindChips('data-recipe-shelf-kind',ui.recipeKind)}<div class="recipe-shelf">${rs.map((m) => sw.swipeRow(m.id, m.name, `<button type="button" class="recipe-shelf-row" data-act="view-recipe" data-id="${esc(m.id)}"><span class="recipe-symbol">${icon('utensils', 30)}</span><span><b>${esc(m.name)}</b><small>${esc(m.category || `${(m.ingredients || []).length} ingredients`)}${m.serves ? ` · Serves ${esc(m.serves)}` : ''}</small></span>${kindBadge(m.kind)}${icon('chevron', 18)}</button>`, 'div', 'rc-swipe')).join('') || '<p class="empty">No recipes yet. Open the recipe library to add your first.</p>'}</div><button type="button" class="meal-primary" data-act="meal-library">${icon('book', 24)}<span>Recipe library<small>Add recipes and manage categories</small></span></button>`;
+    const rs = filteredRecipes();
+    body = `${recipeFilterMenu()}<div class="recipe-shelf">${rs.map((m) => sw.swipeRow(m.id, m.name, `<button type="button" class="recipe-shelf-row" data-act="view-recipe" data-id="${esc(m.id)}"><span class="recipe-symbol">${icon('utensils', 26)}</span><span><b>${esc(m.name)}</b>${recipeMetadata(m)}</span>${icon('chevron', 18)}</button>`, 'div', 'rc-swipe')).join('') || recipeEmpty()}</div><button type="button" class="meal-primary" data-act="meal-library">${icon('book', 24)}<span>Recipe library<small>Add recipes and manage categories</small></span></button>`;
   } else if (tab === 'shabbos') {
     const fri = days.find((d) => dow(d) === 5) || addDays(s, 5); const sat = addDays(fri, 1); const sh = ui.shabbos;
     const shHero = kosher() && sh && !sh.error ? `<div class="x-tiles">${xTile({ label: 'Candle Lighting', value: esc(sh.candles || '—'), sub: sh.candlesDate ? esc(fmtDate(sh.candlesDate, { weekday: 'long', month: 'short', day: 'numeric' })) : '', tag: 'div', cls: 'lav' })}${xTile({ label: 'Havdalah', value: esc(sh.havdalah || '—'), sub: sh.parsha ? esc(sh.parsha.replace(/^Parashat\s+/, 'Parshas ')) : '', tag: 'div' })}</div>` : '';
@@ -1756,6 +1760,47 @@ function viewMealsBento() {
   }
   return { top: seg, body, details: tab === 'week' ? `<details class="meal-details"><summary>Tonight & missing ingredients</summary>${hero}${miss}</details>` : '' };
 }
+const recipeStatusLabel = k => ({ meat: 'Meat', dairy: 'Dairy', pareve: 'Parve' }[k] || k);
+const filteredRecipes = () => store.list('meals').filter(m => hh.recipeFilterMatches(m, ui.recipeCategories, ui.recipeStatuses, kosher())).sort((a,b) => a.name.localeCompare(b.name));
+const recipeEmpty = () => `<p class="empty">${store.list('meals').length ? 'No recipes match these filters. Clear filters to see all recipes.' : 'No recipes yet. Open the recipe library to add your first.'}</p>`;
+function recipeMetadata(m, library = false) {
+  return `<span class="recipe-meta"><small>${esc(m.category || 'No category')}</small>${kosher() && ui.recipeShowStatus && m.kind ? `<span class="tag ${esc(m.kind)}">${esc(recipeStatusLabel(m.kind))}</span>` : ''}${m.serves ? `<small>Serves ${esc(m.serves)}</small>` : ''}${library ? `<small>${(m.ingredients || []).length} ingredients${m.directions ? ' · has directions' : ''}</small>` : ''}</span>`;
+}
+function recipeFilterMenu() {
+  const active = ui.recipeCategories.length || (kosher() && ui.recipeStatuses.length);
+  const choices = (items, group, selected) => items.map(([v,label]) => `<label><input type="checkbox" data-recipe-toggle="${group}" value="${esc(v)}" ${selected.includes(v) ? 'checked' : ''}>${esc(label)}</label>`).join('');
+  return `<div class="recipe-toolbar"><span class="small muted">${filteredRecipes().length} recipes</span><div class="recipe-filter-wrap"><button type="button" class="icon-btn chore-filter-button${active ? ' active' : ''}" data-recipe-control="open" aria-label="Recipe filters" aria-expanded="${ui.recipeFiltersOpen}" aria-controls="recipe-filter-options">${icon('filter',20)}</button>${ui.recipeFiltersOpen ? `<div class="recipe-filter-options" id="recipe-filter-options" role="group" aria-label="Recipe filter options"><fieldset><legend>Category</legend>${choices([...categories().map(c => [c,c]), ['__none','No category']], 'category', ui.recipeCategories)}</fieldset>${kosher() ? `<label class="recipe-status-switch"><input type="checkbox" data-recipe-toggle="show" ${ui.recipeShowStatus ? 'checked' : ''}>Show status</label><fieldset><legend>Status</legend>${choices([['meat','Meat'],['dairy','Dairy'],['pareve','Parve']], 'status', ui.recipeStatuses)}</fieldset>` : ''}<button type="button" class="btn ghost small" data-recipe-control="clear">Clear filters</button><button type="button" class="btn small" data-recipe-control="close">Close filters</button></div>` : ''}</div></div>`;
+}
+function weeklyLeftoversCard(week) {
+  const rows = store.list('leftovers').filter(l => hh.leftoverInWeek(l,week)).sort((a,b) => a.useBy.localeCompare(b.useBy));
+  return xCard('Leftovers', `<p class="small muted">Saved food to use through its expiration week.</p><div class="x-rows">${rows.map(l => { const st = x15.leftoverStatus(l,today()); return `<div class="x-row weekly-leftover ${st.level}"><button type="button" class="x-main weekly-leftover-open" data-act="edit-leftover" data-id="${esc(l.id)}" aria-label="Edit ${esc(l.name)}"><b>${esc(l.name)}</b><span class="x-s">Use by ${esc(fmtDate(l.useBy,{weekday:'short',month:'short',day:'numeric'}))}</span>${st.level === 'expired' ? `<span class="x-s leftover-warning">${esc(st.label)}</span>` : ''}</button><button type="button" class="x-btn" data-act="leftover-done" data-id="${esc(l.id)}" aria-label="Mark ${esc(l.name)} used">Mark used</button></div>`; }).join('') || '<p class="empty">No leftovers for this week.</p>'}</div><button type="button" class="btn" data-act="new-leftover">${icon('plus',18)} Add leftover</button>`);
+}
+// Filter controls also work inside the recipe-library dialog, which has its own redraw.
+function redrawRecipeFilters(el, focusSelector) {
+  const d = el.closest('dialog');
+  if (d) d.dispatchEvent(new Event('recipe-filters-changed')); else rerender();
+  (d || document).querySelector(focusSelector)?.focus();
+}
+document.addEventListener('click', e => {
+  if (!store) return;
+  const el = e.target.closest('[data-recipe-control]');
+  if (!el) { if (ui.recipeFiltersOpen && !e.target.closest('.recipe-filter-wrap') && !document.querySelector('dialog[open]')) { ui.recipeFiltersOpen = false; rerender(); } return; }
+  e.preventDefault();
+  const action = el.dataset.recipeControl;
+  if (action === 'clear') { ui.recipeCategories = []; ui.recipeStatuses = []; }
+  else ui.recipeFiltersOpen = action === 'open' ? !ui.recipeFiltersOpen : false;
+  redrawRecipeFilters(el, action === 'clear' ? '[data-recipe-control="clear"]' : '[data-recipe-control="open"]');
+});
+document.addEventListener('change', e => {
+  const el = e.target; const group = el.dataset.recipeToggle;
+  if (!store || !group) return;
+  if (group === 'show') ui.recipeShowStatus = el.checked;
+  else { const key = group === 'category' ? 'recipeCategories' : 'recipeStatuses'; ui[key] = el.checked ? [...new Set([...ui[key],el.value])] : ui[key].filter(v => v !== el.value); }
+  redrawRecipeFilters(el, `[data-recipe-toggle="${group}"][value="${CSS.escape(el.value)}"]`);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && ui.recipeFiltersOpen) { e.preventDefault(); ui.recipeFiltersOpen = false; redrawRecipeFilters(e.target, '[data-recipe-control="open"]'); }
+});
 function unscheduledMealsCard() {
   const ideas = store.list('mealPlan').filter(isUnscheduledMeal);
   return xCard('Unscheduled meals', `<p class="small muted">Meal ideas stay here until you choose a day.</p><div class="x-rows">${ideas.map((p) => `<div class="x-row"><span class="x-main"><b>${esc(planName(p))}</b><span class="x-s">${esc(slotLabel(p.slot))} · No day chosen</span></span><button type="button" class="x-btn" data-act="meal-idea" data-id="${esc(p.id)}" aria-label="Choose a day for ${esc(planName(p))}">Choose day</button></div>`).join('') || '<p class="empty">No unscheduled meals yet. Add an idea here or tell Brain Dump.</p>'}</div><button type="button" class="btn" data-act="meal-idea">${icon('plus', 18)} Add meal idea</button>`);
@@ -1787,7 +1832,7 @@ function viewMeals() {
   const xb = viewMealsBento(); const planning = !['recipes', 'leftovers'].includes(ui.mealTab);
   return `${xb.top}${planning ? `<div class="meal-week-nav" role="group" aria-label="Week"><button type="button" data-act="meal-move" data-v="-7" aria-label="Previous week">${icon('chevron-left', 18)}</button><button type="button" data-act="meal-this" aria-label="Go to this week">${esc(fmtDate(s, { month: 'short', day: 'numeric' }))} – ${esc(fmtDate(addDays(s, 6), { month: 'short', day: 'numeric' }))}</button><button type="button" data-act="meal-move" data-v="7" aria-label="Next week">${icon('chevron', 18)}</button></div>` : ''}
     ${hiddenNames.length ? `<p class="small muted">Hidden on this device: ${hiddenNames.map(esc).join(', ')} · <button class="linkish" data-act="meal-view">change</button></p>` : ''}
-    ${xb.body}${planning ? unscheduledMealsCard() : ''}
+    ${xb.body}${planning ? `<div class="meal-week-extras">${unscheduledMealsCard()}${weeklyLeftoversCard(s)}</div>` : ''}
     ${planning ? `<div class="meal-board-actions"><button type="button" class="meal-primary" data-act="week-to-grocery">${icon('plus', 28)}<span>Add week to list<small>Get everything you need</small></span></button><button type="button" class="meal-tool" data-act="meal-view">${icon('utensils', 24)}<span>Show meals<small>Choose which meals to show</small></span></button><button type="button" class="meal-tool" data-act="can-make">${icon('search', 24)}<span>What can I make?<small>Browse ideas</small></span></button></div>` : ''}${xb.details}`;
 }
 // The previous 7-column planner grid. Not rendered since the Clean UI (xb.body replaced it); kept with mealSlotHtml for the native port.
@@ -3401,15 +3446,11 @@ function recipeViewSheet(m) {
 // The recipe box: filter and group by Category.
 function librarySheet() {
   const draw = () => {
-    const cat = ui.recipeCat;
-    const labels = ['Kids love', 'Easy', 'Quick', 'Make ahead'];
-    // Labels: kids love, easy, etc. + dairy/meat/parve filter (ui.recipeLabel, ui.recipeKind)
-    const ms = store.list('meals').filter(m => hh.recipeMatches(m, ui.recipeKind, kosher())).filter((m) => !cat || (cat === '__none' ? !m.category : m.category === cat)).sort((a, b) => a.name.localeCompare(b.name));
+    const ms = filteredRecipes();
     const groups = new Map();
     for (const m of ms) { const g = m.category || 'No category'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(m); }
     const keys = [...groups.keys()].sort((a, b) => (a === 'No category') - (b === 'No category') || a.localeCompare(b));
-    return `${catChips(cat, 'data-lib-cat')}${kindChips('data-lib-kind', ui.recipeKind)}
-      <div class="lib-list">${keys.map((g) => `<div class="lib-group"><h4>${esc(g)} <span class="muted">${groups.get(g).length}</span></h4>${groups.get(g).map((m) => `<div class="item lib-item"><button type="button" class="t lib-open" data-open="${m.id}"><b>${esc(m.name)}</b><span>${(m.ingredients || []).length} ingredients${m.directions ? ' · has directions' : ''}</span></button>${kosher() && m.kind ? `<span class="tag ${m.kind}">${m.kind}</span>` : ''}<button type="button" class="x" data-edit="${m.id}" aria-label="Edit ${esc(m.name)}">${icon('edit', 18)}</button></div>`).join('')}</div>`).join('') || '<p class="empty">No recipes in this category yet.</p>'}</div>`;
+    return `${recipeFilterMenu()}<div class="lib-list">${keys.map((g) => `<div class="lib-group"><h4>${esc(g)} <span class="muted">${groups.get(g).length}</span></h4>${groups.get(g).map((m) => `<div class="item lib-item"><button type="button" class="t lib-open" data-open="${m.id}"><b>${esc(m.name)}</b>${recipeMetadata(m,true)}</button><button type="button" class="x" data-edit="${m.id}" aria-label="Edit ${esc(m.name)}">${icon('edit', 18)}</button></div>`).join('')}</div>`).join('') || recipeEmpty()}</div>`;
   };
   const d = sheet(`<h2><span class="h-ic">${icon('book', 20)}</span>Recipes</h2><div id="lib-body">${draw()}</div>
     <details class="cat-manage"><summary>Manage categories</summary>
@@ -3419,6 +3460,8 @@ function librarySheet() {
     (f, action) => { if (action === 'new') setTimeout(() => recipeSheet(null), 50); });
   const catList = () => { d.querySelector('#cat-list').innerHTML = categories().map((c) => `<span class="pill">${esc(c)} <button type="button" class="x tiny" data-rmcat="${esc(c)}" aria-label="Remove category ${esc(c)}">${icon('x', 14)}</button></span>`).join('') || '<span class="small muted">No categories yet.</span>'; };
   const redraw = () => { d.querySelector('#lib-body').innerHTML = draw(); catList(); };
+  d.addEventListener('recipe-filters-changed', redraw);
+  d.addEventListener('close', () => { ui.recipeFiltersOpen = false; if (route() === 'meals') rerender(); });
   d.addEventListener('click', (e) => {
     const t = e.target.closest('[data-lib-kind],[data-lib-cat],[data-open],[data-edit],[data-rmcat],#cat-add'); if (!t) return;
     if(t.dataset.libKind !== undefined){ui.recipeKind=t.dataset.libKind;redraw();}
@@ -3431,6 +3474,7 @@ function librarySheet() {
       for (const m of used) store.upsert('meals', { ...m, category: '' });
       for (const x of store.list('categories').filter((x) => x.name.toLowerCase() === c.toLowerCase())) store.remove('categories', x.id);
       if (ui.recipeCat === c) ui.recipeCat = '';
+      ui.recipeCategories = ui.recipeCategories.filter(v => v !== c);
       redraw();
     } else if (t.id === 'cat-add') { const i = d.querySelector('#cat-new'); if (addCategory(i.value)) { i.value = ''; redraw(); } }
   });
@@ -4533,7 +4577,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-29-calendar-spacing-1';
+const APP_BUILD = '2026-12-29-recipe-refresh-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

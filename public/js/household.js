@@ -1,6 +1,16 @@
 import { addDays, iso, parse } from './util.js';
 export const mapsUrl = address => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(String(address).trim())}`;
 export const recipeMatches = (r, kind, kosherOn) => !kosherOn || !kind || r.kind === kind;
+// Empty selections mean all; selections within a group are OR, groups combine with AND.
+export function recipeFilterMatches(r, categories = [], statuses = [], kosherOn = true) {
+  return (!categories.length || categories.includes(r.category || '__none')) &&
+    (!kosherOn || !statuses.length || statuses.includes(r.kind));
+}
+export function leftoverInWeek(l, week) {
+  if (!l || l.deleted || l.done || !/^\d{4}-\d{2}-\d{2}$/.test(l.made || '') || !/^\d{4}-\d{2}-\d{2}$/.test(l.useBy || '')) return false;
+  // Compare week spans, not individual dates: retain food throughout its expiration week.
+  return l.made <= addDays(week, 6) && l.useBy >= week;
+}
 export function nextTodo(t, today) {
   const freq = t.recur?.freq; if (!t.due || !freq || freq === 'none') return null;
   const origin = parse(t.repeatAnchor || t.due); let d = t.due; let n = 0;
