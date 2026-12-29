@@ -21,14 +21,17 @@ Use the screenshot's exact values in the active original stylesheet's token bloc
 - Replace remaining page-specific color literals where practical, including the privacy page, fallback/error screens, browser theme color and manifest colors. Do not alter image pixels or add new imagery.
 
 ## Typography
-- Load **Nunito Sans** instead of Lora and Nunito.
-- Make both the body and heading font tokens use Nunito Sans, including page titles, cards, dialogs, Brain Dump, Meals and the privacy page.
-- Replace direct Lora/serif and Nunito font references with the shared Nunito Sans tokens or the same Nunito Sans stack. Leave the store wordmark's logo-specific lettering alone.
+Use the coordinated font pairing from the uploaded notes:
+
+- **Nunito Sans — primary:** main page titles and headings, welcome greetings, section headings, card titles, family-oriented content and Brain Dump conversational messages.
+- **DM Sans — supporting:** sidebar and navigation labels, buttons and action controls, dates and times, form fields and input labels, small metadata and secondary interface text.
+- Load Nunito Sans and DM Sans instead of Lora and Nunito. Make the heading/body tokens Nunito Sans and add a shared supporting UI font token for DM Sans.
+- Replace direct Lora/serif and Nunito references with the shared tokens or the matching Nunito Sans / DM Sans stacks, including the privacy page. Leave the store wordmark's logo-specific lettering alone.
 - Preserve existing font sizes, weights, line heights, letter spacing and layout so this remains a font/color change only.
 
 ## Technical approach
 - Edit `public/styles.css`, the active stylesheet for the original app. Do not introduce Tailwind or change the unused Tailwind theme to accomplish this.
-- Update the Google Fonts links in `src/routes/index.tsx` and `src/routes/privacy.tsx` to Nunito Sans, and update the root fallback font and `theme-color` metadata.
+- Update the Google Fonts links in `src/routes/index.tsx` and `src/routes/privacy.tsx` to load Nunito Sans and DM Sans, and update the root fallback font and `theme-color` metadata.
 - Update `public/manifest.webmanifest` to the warm ivory background/theme color.
 - Replace inline color literals in the privacy and fallback screens with the matching palette values or shared CSS variables where practical.
 - Bump the existing stylesheet cache marker only as needed so the new theme loads; no feature code changes.
@@ -36,5 +39,5 @@ Use the screenshot's exact values in the active original stylesheet's token bloc
 ## Verification
 - Run the original Home Base test suite; no behavior or test expectation should change.
 - Check the running app at desktop and phone widths on Home, Meals, Brain Dump, Lists and an open dialog.
-- Confirm computed body and heading fonts are Nunito Sans, and that the main background, cards, navigation, buttons and accents resolve to the screenshot colors.
+- Confirm headings and family content use Nunito Sans, supporting UI uses DM Sans, and the main background, cards, navigation, buttons and accents resolve to the screenshot colors.
 - Compare the screens for unchanged layout and controls, and check text contrast on the new sage and beige surfaces.
