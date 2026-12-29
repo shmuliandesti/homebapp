@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // Plan Your Week (Esti, 2026-11-08 10:14 AM: "a card on the home page called Plan Your Week that assists in
 // planning the week's meals, shabbos menu, activities, chores etc."; 10:18 AM she picked the progress-ring card).
 // Pure functions (no DOM, no store), tested in test/plan.test.mjs.
@@ -23,7 +24,7 @@ export const weekDays = (wk) => Array.from({ length: 7 }, (_, i) => addDaysIso(w
 /** Dinner days: Sunday to Thursday. */
 export const dinnerDays = (wk) => weekDays(wk).slice(0, 5);
 
-export const STEP_NAMES = { meals: 'Meals', shabbos: 'Shabbos menu', activities: 'Activities', chores: 'Chores', review: 'Review' };
+export const STEP_NAMES = { meals: _t('Meals'), shabbos: _t('Shabbos menu'), activities: _t('Activities'), chores: _t('Chores'), review: _t('Review') };
 /** Steps in order: 4, whether or not the kosher toggle is on (Esti, 2026-11-08 10:41 AM: "all meals should be on one
  *  page"; the Shabbos meals fold into the Meals page on Friday and Shabbos). A week saved with the old Shabbos step
  *  (done.shabbos) still loads; that key is simply not counted any more. */
@@ -48,8 +49,8 @@ export function planProgress(wp, content, kosherOn) {
 }
 /** The Home card's lines. */
 export function cardLines(pr) {
-  if (!pr.next) return { title: 'Week planned ✓', sub: `All ${pr.total} steps done`, pill: 'Review' };
-  return { title: `Next: ${STEP_NAMES[pr.next]}`, sub: `${pr.left} ${pr.left === 1 ? 'step' : 'steps'} left`, pill: 'Continue' };
+  if (!pr.next) return { title: _t('Week planned ✓'), sub: _t('All {0} steps done', pr.total), pill: _t('Review') };
+  return { title: _t('Next: {0}', STEP_NAMES[pr.next]), sub: _t('{0} {1} left', pr.left, pr.left === 1 ? _t('step') : _t('steps')), pill: _t('Continue') };
 }
 /** The ring's arc: stroke-dasharray for a circle of circumference c. */
 export const ringDash = (n, total, c) => { const f = total ? Math.max(0, Math.min(1, n / total)) : 0; return `${(f * c).toFixed(2)} ${c.toFixed(2)}`; };
@@ -116,7 +117,7 @@ export function suggestMeals(cells, filled, recipes, used = [], rnd = Math.rando
 
 /** The calendar event an activity puts on its day (all day, the whole family). */
 export function activityEvent(a, eventId) {
-  return { id: eventId, title: a.name, date: a.day, allDay: true, start: '', end: '', who: ['family'], notes: 'From Plan Your Week', recur: { freq: 'none', days: [] }, remind: 0, planWeek: a.week || '' };
+  return { id: eventId, title: a.name, date: a.day, allDay: true, start: '', end: '', who: ['family'], notes: _t('From Plan Your Week'), recur: { freq: 'none', days: [] }, remind: 0, planWeek: a.week || '' };
 }
 /** Add an activity to a week plan → { wp, event }. The event id is stored on the activity so removing it removes the event. */
 export function addActivity(wp, { id, name, day, placeId = '', week = '' }, eventId) {
@@ -148,9 +149,9 @@ export function shabbosSlots(wk, customSlots = []) {
   const fri = addDaysIso(wk, 5); const sat = addDaysIso(wk, 6);
   const third = (customSlots || []).find((c) => /shalosh|shalosh|seuda|seudah|shlishit|third/i.test(c.name || ''));
   return [
-    { key: 'fri', label: 'Friday night', day: fri, slot: 'dinner' },
-    { key: 'lunch', label: 'Shabbos lunch', day: sat, slot: 'lunch' },
-    { key: 'third', label: 'Shalosh seudos', day: sat, slot: third ? third.key : 'snack' },
+    { key: 'fri', label: _t('Friday night'), day: fri, slot: 'dinner' },
+    { key: 'lunch', label: _t('Shabbos lunch'), day: sat, slot: 'lunch' },
+    { key: 'third', label: _t('Shalosh seudos'), day: sat, slot: third ? third.key : 'snack' },
   ];
 }
 

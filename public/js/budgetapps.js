@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // Budget apps for the Money tab (Esti, Nov 8, pick A: a list in Money settings).
 // One app at a time. YNAB keeps its own module (ynab.js); this file adds PocketSmith and Lunch Money
 // (read-only, straight from this browser with a key that stays on this device) and CSV import for
@@ -7,15 +8,15 @@
 import { addDays, today } from './util.js';
 
 export const PROVIDERS = [
-  { k: 'ynab', name: 'YNAB', how: 'api', help: 'Connect with a token' },
-  { k: 'pocketsmith', name: 'PocketSmith', how: 'api', help: 'Connect with a developer key',
-    where: 'In PocketSmith: your avatar → Manage Developer Keys → Create a key.', host: 'api.pocketsmith.com' },
-  { k: 'lunchmoney', name: 'Lunch Money', how: 'api', help: 'Connect with a token',
-    where: 'In Lunch Money: Settings → Developers → Request New Access Token.', host: 'dev.lunchmoney.app' },
-  { k: 'monarch', name: 'Monarch Money', how: 'csv', help: 'Import a CSV file',
-    where: 'In Monarch on a computer: Transactions → the menu at the top right → Export → Download CSV. Then pick that file here.' },
-  { k: 'copilot', name: 'Copilot Money', how: 'csv', help: 'Import a CSV file',
-    where: 'In Copilot: Settings → General → Export transactions → it emails you a CSV. Save it, then pick that file here.' },
+  { k: 'ynab', name: 'YNAB', how: 'api', help: _t('Connect with a token') },
+  { k: 'pocketsmith', name: 'PocketSmith', how: 'api', help: _t('Connect with a developer key'),
+    where: _t('In PocketSmith: your avatar → Manage Developer Keys → Create a key.'), host: 'api.pocketsmith.com' },
+  { k: 'lunchmoney', name: 'Lunch Money', how: 'api', help: _t('Connect with a token'),
+    where: _t('In Lunch Money: Settings → Developers → Request New Access Token.'), host: 'dev.lunchmoney.app' },
+  { k: 'monarch', name: 'Monarch Money', how: 'csv', help: _t('Import a CSV file'),
+    where: _t('In Monarch on a computer: Transactions → the menu at the top right → Export → Download CSV. Then pick that file here.') },
+  { k: 'copilot', name: 'Copilot Money', how: 'csv', help: _t('Import a CSV file'),
+    where: _t('In Copilot: Settings → General → Export transactions → it emails you a CSV. Save it, then pick that file here.') },
 ];
 export const providerOf = (k) => PROVIDERS.find((p) => p.k === k) || null;
 export const MIN_REFRESH_MS = 15 * 60 * 1000;
@@ -35,13 +36,13 @@ export function nextRefreshIn(k) { const c = getCache(k); if (!c || providerOf(k
 const M = (dollars) => Math.round(Number(dollars || 0) * 1000);
 const monthStart = (t) => t.slice(0, 8) + '01';
 function monthEnd(t) { const [y, m] = t.split('-').map(Number); const d = new Date(Date.UTC(y, m, 0)); return d.toISOString().slice(0, 10); }
-export const LABELS_OTHER = { ready: 'Income this month', assigned: 'Budgeted this month', spent: 'Spent this month' };
+export const LABELS_OTHER = { ready: _t('Income this month'), assigned: _t('Budgeted this month'), spent: _t('Spent this month') };
 
 // Shared: build the snapshot from categories {name, group, budgeted, spent} and transactions.
 export function buildSnapshot({ name, month, cats, accounts = [], transactions = [], income = 0, live = true }) {
   const byGroup = new Map();
   for (const c of cats) {
-    const g = c.group || 'Spending';
+    const g = c.group || _t('Spending');
     if (!byGroup.has(g)) byGroup.set(g, []);
     byGroup.get(g).push({ id: g + '/' + c.name, name: c.name, budgeted: M(c.budgeted), activity: -M(c.spent), available: c.budgeted ? M(c.budgeted - (c.spent || 0)) : 0, goal: 0 });
   }
@@ -86,8 +87,8 @@ const num = (v) => { const n = Number(String(v || '').replace(/[$,\s]/g, '').rep
 // income has type "income". Both are read as: spent > 0 means money out.
 export function csvToSnapshot(text, k, t = today()) {
   const rows = parseCSV(text);
-  if (!rows.length) throw new Error('That file looks empty.');
-  if (!('date' in rows[0]) || !('amount' in rows[0])) throw new Error('That doesn’t look like a transactions export (it needs Date and Amount columns).');
+  if (!rows.length) throw new Error(_t('That file looks empty.'));
+  if (!('date' in rows[0]) || !('amount' in rows[0])) throw new Error(_t('That doesn’t look like a transactions export (it needs Date and Amount columns).'));
   const ms = monthStart(t); const since = addDays(t, -30);
   const tx = []; const cats = new Map(); let income = 0;
   for (const r of rows) {
@@ -97,8 +98,8 @@ export function csvToSnapshot(text, k, t = today()) {
     if (k === 'copilot' && ['internal transfer', 'excluded'].includes(type)) continue;
     if (k === 'copilot' && /^true$/i.test(r.excluded || '')) continue;
     const out = k === 'copilot' ? (type === 'income' ? -Math.abs(amt) : amt) : -amt; // dollars out (+) / in (-)
-    const category = pick(r, 'category', 'category name') || 'Uncategorized';
-    const group = pick(r, 'parent category', 'group') || 'Spending';
+    const category = pick(r, 'category', 'category name') || _t('Uncategorized');
+    const group = pick(r, 'parent category', 'group') || _t('Spending');
     const payee = pick(r, 'merchant', 'name', 'payee', 'description', 'original statement') || '—';
     if (date >= since) tx.push({ date, payee, category, amount: M(-out), memo: pick(r, 'notes', 'note'), account: pick(r, 'account') });
     if (date >= ms && date <= t) {
@@ -108,10 +109,10 @@ export function csvToSnapshot(text, k, t = today()) {
       c.spent += out; cats.set(key, c);
     }
   }
-  const name = providerOf(k)?.name || 'Budget';
-  return buildSnapshot({ name: `${name} (imported)`, month: ms, cats: [...cats.values()].filter((c) => Math.abs(c.spent) > 0.004), transactions: tx, income, live: true });
+  const name = providerOf(k)?.name || _t('Budget');
+  return buildSnapshot({ name: _t('{0} (imported)', name), month: ms, cats: [...cats.values()].filter((c) => Math.abs(c.spent) > 0.004), transactions: tx, income, live: true });
 }
-export function importCSV(k, text) { const snap = { ...csvToSnapshot(text, k), importedAt: Date.now(), labels: { ...LABELS_OTHER, assigned: 'Left after spending' } }; snap.budgeted = snap.readyToAssign + snap.activity; putCache(k, snap); setProvider(k); return snap; }
+export function importCSV(k, text) { const snap = { ...csvToSnapshot(text, k), importedAt: Date.now(), labels: { ...LABELS_OTHER, assigned: _t('Left after spending') } }; snap.budgeted = snap.readyToAssign + snap.activity; putCache(k, snap); setProvider(k); return snap; }
 
 // ---------- Lunch Money (https://dev.lunchmoney.app, v1) ----------
 // Amounts are strings; a positive transaction amount is money out.
@@ -124,7 +125,7 @@ export function lmToSnapshot({ budgets = [], transactions = [], assets = [], pla
     if (b.exclude_from_budget) continue;
     const budgeted = num(d.budget_to_base ?? d.budget_amount ?? 0);
     if (!budgeted && !spent) continue;
-    cats.push({ name: b.category_name || 'Uncategorized', group: b.category_group_name || 'Spending', budgeted, spent });
+    cats.push({ name: b.category_name || _t('Uncategorized'), group: b.category_group_name || _t('Spending'), budgeted, spent });
   }
   const tx = transactions.filter((x) => !x.is_group && x.status !== 'delete').map((x) => ({ date: x.date, payee: x.payee || '—', category: x.category_name || '', amount: M(-num(x.to_base ?? x.amount)), memo: x.notes || '', account: x.account_display_name || x.plaid_account_name || x.asset_name || '' }));
   const accounts = [...assets.map((a) => ({ name: a.display_name || a.name, type: a.type_name || '', balance: M(a.to_base ?? a.balance) })),
@@ -138,16 +139,16 @@ export function lmToSnapshot({ budgets = [], transactions = [], assets = [], pla
 export function psToSnapshot({ budget = [], transactions = [], accounts = [] }, t = today()) {
   const ms = monthStart(t); const cats = []; let income = 0;
   for (const b of budget) {
-    const title = b.category?.title || 'Uncategorized';
+    const title = b.category?.title || _t('Uncategorized');
     const per = (side) => { const ps = b[side]?.periods || []; return ps.find((p) => p.start_date <= t && p.end_date >= t) || ps[ps.length - 1] || null; };
     const ex = per('expense'); const inc = per('income');
     if (inc) income += Math.abs(num(inc.actual_amount));
-    if (ex) { const spent = Math.abs(num(ex.actual_amount)); const budgeted = Math.abs(num(ex.forecast_amount)); if (spent || budgeted) cats.push({ name: title, group: b.category?.parent_id ? 'Spending' : 'Spending', budgeted, spent }); }
+    if (ex) { const spent = Math.abs(num(ex.actual_amount)); const budgeted = Math.abs(num(ex.forecast_amount)); if (spent || budgeted) cats.push({ name: title, group: b.category?.parent_id ? _t('Spending') : _t('Spending'), budgeted, spent }); }
   }
   if (!cats.length) { // no budgets set up: spending by category from this month's transactions
     const m = new Map();
-    for (const x of transactions) { const a = num(x.amount); if (x.date >= ms && a < 0) { const n = x.category?.title || 'Uncategorized'; m.set(n, (m.get(n) || 0) - a); } else if (x.date >= ms && a > 0 && !x.is_transfer) income += a; }
-    for (const [name, spent] of m) cats.push({ name, group: 'Spending', budgeted: 0, spent });
+    for (const x of transactions) { const a = num(x.amount); if (x.date >= ms && a < 0) { const n = x.category?.title || _t('Uncategorized'); m.set(n, (m.get(n) || 0) - a); } else if (x.date >= ms && a > 0 && !x.is_transfer) income += a; }
+    for (const [name, spent] of m) cats.push({ name, group: _t('Spending'), budgeted: 0, spent });
   }
   const tx = transactions.map((x) => ({ date: x.date, payee: x.payee || x.original_payee || '—', category: x.category?.title || '', amount: M(x.amount), memo: x.memo || x.note || '', account: x.transaction_account?.name || '' }));
   const acc = accounts.map((a) => ({ name: a.name || a.title, type: a.type || '', balance: M(a.current_balance ?? a.balance) }));
@@ -156,9 +157,9 @@ export function psToSnapshot({ budget = [], transactions = [], accounts = [] }, 
 
 async function get(url, headers, who) {
   const r = await fetch(url, { headers });
-  if (r.status === 401 || r.status === 403) throw new Error(`${who} didn’t accept that key (${r.status}). Check it and try again.`);
-  if (r.status === 429) throw new Error(`${who} says too many requests right now. Try again in a bit.`);
-  if (!r.ok) throw new Error(`${who} answered ${r.status}`);
+  if (r.status === 401 || r.status === 403) throw new Error(_t('{0} didn’t accept that key ({1}). Check it and try again.', who, r.status));
+  if (r.status === 429) throw new Error(_t('{0} says too many requests right now. Try again in a bit.', who));
+  if (!r.ok) throw new Error(_t('{0} answered {1}', who, r.status));
   return r.json();
 }
 export async function fetchSnapshot(k, key = getKey(k)) {
@@ -183,7 +184,7 @@ export async function fetchSnapshot(k, key = getKey(k)) {
     ]);
     return psToSnapshot({ budget: Array.isArray(bud) ? bud : [], transactions: Array.isArray(tx) ? tx : [], accounts: Array.isArray(acc) ? acc : [] }, t);
   }
-  throw new Error('That app connects by file import.');
+  throw new Error(_t('That app connects by file import.'));
 }
 // Save a key only once it works.
 export async function connect(k, key) {
@@ -192,7 +193,7 @@ export async function connect(k, key) {
 }
 export async function refresh(k, { force = false } = {}) {
   const c = getCache(k);
-  if (providerOf(k)?.how === 'csv') { if (!c) throw new Error('Import a file to see your budget.'); return c; }
+  if (providerOf(k)?.how === 'csv') { if (!c) throw new Error(_t('Import a file to see your budget.')); return c; }
   if (c && Date.now() - c.fetchedAt < MIN_REFRESH_MS) return c; // at most every 15 minutes, even when asked
   const snap = await fetchSnapshot(k); putCache(k, snap); return snap;
 }

@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const read = (p) => (p.endsWith('.js') ? plainSource(fs.readFileSync(path.join(root, p), 'utf8')) : fs.readFileSync(path.join(root, p), 'utf8'));
 // The page that was index.html is now two files: the shared page head and the home page itself.
 const page = () => ['__root.tsx', 'index.tsx'].map((f) => fs.readFileSync(path.join(root, '..', 'src', 'routes', f), 'utf8')).join('\n');
 
@@ -21,7 +22,7 @@ test('index has title, viewport and only local assets', () => {
 });
 
 test('every JS import resolves to a file', () => {
-  for (const f of fs.readdirSync(path.join(root, 'js'))) {
+  for (const f of fs.readdirSync(path.join(root, 'js')).filter((x) => x.endsWith('.js'))) {
     const src = read('js/' + f);
     for (const m of src.matchAll(/from '(\.\/[^']+)'/g)) assert.ok(fs.existsSync(path.join(root, 'js', m[1])), `${f} imports missing ${m[1]}`);
   }

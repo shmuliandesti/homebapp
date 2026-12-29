@@ -1,8 +1,9 @@
+import { _t, LANG, clockText, dateText } from './i18n.js';
 // Babysitter page (Esti, Nov 9: pick C, tonight as a timeline, "Anytime tonight" for things with no set time,
 // Call Mom / Emergency on top, and a link she can share for a while that turns itself off).
 // The link carries its own random key after the # (never sent to the server); the page is encrypted with it.
 // Pure module, no page code, so a native app can reuse it.
-export const LENGTHS = [['tonight', 'Tonight'], ['24h', '24 hours'], ['3d', '3 days']];
+export const LENGTHS = [['tonight', _t('Tonight')], ['24h', _t('24 hours')], ['3d', _t('3 days')]];
 const pad = (n) => String(n).padStart(2, '0');
 // "Tonight" ends at 6 AM tomorrow (local time).
 export function expiryFor(choice, nowMs) {
@@ -28,17 +29,18 @@ export function splitSteps(steps) {
 }
 export function fmtUntil(ms) {
   const d = new Date(ms); const h = d.getHours();
+  if (LANG !== 'en') return `${dateText(d, { weekday: 'short' })} ${clockText(h, d.getMinutes())}`;
   const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
   return `${day} ${h % 12 || 12}:${pad(d.getMinutes())} ${h < 12 ? 'AM' : 'PM'}`;
 }
 // What the sitter sees. Only what's on this page goes into the link, nothing else from the family's data.
-export function buildSnapshot({ familyName, kids, steps, info, expiresAt, nowMs }) {
+export function buildSnapshot({ lang, familyName, kids, steps, info, expiresAt, nowMs }) {
   return {
-    v: 1, familyName: familyName || '', createdAt: nowMs, expiresAt,
+    v: 1, ...(lang && lang !== 'en' ? { lang } : {}), familyName: familyName || '', createdAt: nowMs, expiresAt,
     kids: (kids || []).map((k) => ({ name: k.name, color: k.color })),
     steps: (steps || []).map((s) => ({ time: cleanTime(s.time), emoji: s.emoji || '', text: s.text || '' })).filter((s) => s.text),
     info: {
-      contacts: ((info && info.contacts) || []).filter((c) => c && c.phone).map((c) => ({ label: c.label || 'Call', phone: c.phone })),
+      contacts: ((info && info.contacts) || []).filter((c) => c && c.phone).map((c) => ({ label: c.label || _t('Call'), phone: c.phone })),
       emergency: (info && info.emergency) || '911',
       allergies: (info && info.allergies) || '', rules: (info && info.rules) || '', wifi: (info && info.wifi) || '', address: (info && info.address) || '', notes: (info && info.notes) || '',
       hatzalah: info && info.hatzalah != null ? info.hatzalah : HATZALAH_CLEVELAND, poison: info && info.poison != null ? info.poison : POISON_CONTROL,
@@ -61,23 +63,23 @@ export const telHref = (phone) => 'tel:' + String(phone || '').replace(/[^\d+]/g
 // Both are only defaults: the family can change them in the sitter info.
 export const HATZALAH_CLEVELAND = '216-888-1818';
 export const POISON_CONTROL = '1-800-222-1222';
-export const ADDRESS_HINT = 'University Heights, OH 44118';
+export const ADDRESS_HINT = _t('University Heights, OH 44118');
 export const smsHref = (phone) => 'sms:' + String(phone || '').replace(/[^\d+]/g, '');
 // Every number the sitter might need, in the order to call them. Empty numbers are left out.
 export function emergencyList(info) {
   const i = info || {};
   const rows = [
-    { label: 'Hatzalah', phone: i.hatzalah == null ? HATZALAH_CLEVELAND : i.hatzalah, kind: 'sos', sub: 'Medical emergency' },
-    { label: 'Emergency', phone: i.emergency || '911', kind: 'sos', sub: 'Fire · police · ambulance' },
-    { label: 'Poison Control', phone: i.poison == null ? POISON_CONTROL : i.poison, kind: 'help', sub: 'Open 24 hours' },
-    { label: i.pedi ? `Pediatrician · ${i.pedi}` : 'Pediatrician', phone: i.pediPhone || '', kind: 'help', sub: '' },
-    ...((i.contacts || []).map((c) => ({ label: c.label || 'Call', phone: c.phone, kind: 'family', sub: '' }))),
+    { label: _t('Hatzalah'), phone: i.hatzalah == null ? HATZALAH_CLEVELAND : i.hatzalah, kind: 'sos', sub: _t('Medical emergency') },
+    { label: _t('Emergency'), phone: i.emergency || '911', kind: 'sos', sub: _t('Fire · police · ambulance') },
+    { label: _t('Poison Control'), phone: i.poison == null ? POISON_CONTROL : i.poison, kind: 'help', sub: _t('Open 24 hours') },
+    { label: i.pedi ? _t('Pediatrician · {0}', i.pedi) : _t('Pediatrician'), phone: i.pediPhone || '', kind: 'help', sub: '' },
+    ...((i.contacts || []).map((c) => ({ label: c.label || _t('Call'), phone: c.phone, kind: 'family', sub: '' }))),
   ];
   return rows.filter((r) => String(r.phone || '').trim());
 }
 // House info rows for the card and the shared page (only the filled ones).
 export function houseRows(info) {
   const i = info || {};
-  return [['Wi-Fi', i.wifi], ['Door / alarm code', i.doorCode], ['Allergies & health', i.allergies], ['Kosher kitchen', i.kitchen], ['House rules', i.rules], ['Kids notes', i.notes]]
+  return [[_t('Wi-Fi'), i.wifi], [_t('Door / alarm code'), i.doorCode], [_t('Allergies & health'), i.allergies], [_t('Kosher kitchen'), i.kitchen], [_t('House rules'), i.rules], [_t('Kids notes'), i.notes]]
     .filter(([, v]) => String(v || '').trim());
 }

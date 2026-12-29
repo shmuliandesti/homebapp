@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // v1.5 helpers (pure, no DOM; tested in test/v15.test.mjs): reminders, morning summary, "What can I make?",
 // leftovers, usual items, chore repeats + streaks, holiday copy + guest scaling, budgets, birthdays.
 import { parseIng, normName, amountText } from './lists.js';
@@ -9,7 +10,7 @@ const addDaysIso = (iso, n) => { const d = at(iso); d.setDate(d.getDate() + n); 
 const daysBetweenIso = (a, b) => Math.round((at(b) - at(a)) / 864e5);
 
 // ---- calendar reminders. ev.remind = minutes before (10, 30, 60, 1440); 0/absent = none.
-export const REMIND_OPTIONS = [[0, 'No reminder'], [10, '10 minutes before'], [30, '30 minutes before'], [60, '1 hour before'], [120, '2 hours before'], [1440, '1 day before']];
+export const REMIND_OPTIONS = [[0, _t('No reminder')], [10, _t('10 minutes before')], [30, _t('30 minutes before')], [60, _t('1 hour before')], [120, _t('2 hours before')], [1440, _t('1 day before')]];
 export const MAX_REMIND_MINUTES = 20160;
 export function reminderMinutes(ev) {
   const values = Array.isArray(ev.reminders) ? ev.reminders : Number(ev.remind) > 0 ? [ev.remind] : [];
@@ -21,15 +22,15 @@ export function customReminderMinutes(value, unit) {
   return String(value).trim() && Number.isFinite(n) && n > 0 && Number.isInteger(minutes) && minutes <= MAX_REMIND_MINUTES ? minutes : null;
 }
 export function reminderChoiceLabel(m) {
-  if (m === 0) return 'At event time';
+  if (m === 0) return _t('At event time');
   const n = m % 1440 === 0 ? m / 1440 : m % 60 === 0 ? m / 60 : m;
-  const unit = m % 1440 === 0 ? 'day' : m % 60 === 0 ? 'hour' : 'minute';
-  return `${n} ${unit}${n === 1 ? '' : 's'} before`;
+  const unit = m % 1440 === 0 ? _t('day') : m % 60 === 0 ? _t('hour') : _t('minute');
+  return _t('{0} {1}{2} before', n, unit, n === 1 ? '' : 's');
 }
 /** The choices for "Remind me": the standard ones plus whatever this event already uses. */
 export function remindChoices(cur) {
   const m = Number(cur) || 0; const out = REMIND_OPTIONS.filter(([v]) => v > 0);
-  if (m > 0 && !out.some(([v]) => v === m)) out.push([m, m % 1440 === 0 ? `${m / 1440} days before` : m % 60 === 0 ? `${m / 60} hours before` : `${m} minutes before`]);
+  if (m > 0 && !out.some(([v]) => v === m)) out.push([m, m % 1440 === 0 ? _t('{0} days before', m / 1440) : m % 60 === 0 ? _t('{0} hours before', m / 60) : _t('{0} minutes before', m)]);
   return out.sort((x, y) => x[0] - y[0]);
 }
 // occs: [{ id, title, on (date), start ('HH:MM'), allDay, remind }] → reminders due in [from, to] (Date ms).
@@ -45,7 +46,7 @@ export function dueReminders(occs, fromMs, toMs) {
   }
   return out.sort((a, b) => a.fire - b.fire);
 }
-export const remindLabel = (m) => m === 0 ? 'now' : m >= 1440 && m % 1440 === 0 ? `in ${m / 1440} day${m === 1440 ? '' : 's'}` : m >= 60 ? (m % 60 === 0 ? `in ${m / 60} hour${m === 60 ? '' : 's'}` : `in ${m} min`) : `in ${m} min`;
+export const remindLabel = (m) => m === 0 ? _t('now') : m >= 1440 && m % 1440 === 0 ? _t('in {0} day{1}', m / 1440, m === 1440 ? '' : 's') : m >= 60 ? (m % 60 === 0 ? _t('in {0} hour{1}', m / 60, m === 60 ? '' : 's') : _t('in {0} min', m)) : _t('in {0} min', m);
 // Morning summary: is it due now? (time 'HH:MM', lastShown iso date)
 export function morningDue(now, time, lastShown) {
   if (!time) return false;
@@ -74,7 +75,7 @@ export function defaultUseBy(name, made) {
 }
 export function leftoverStatus(l, today) {
   const left = daysBetweenIso(today, l.useBy);
-  return { left, level: left < 0 ? 'expired' : left <= 1 ? 'soon' : 'ok', label: left < 0 ? `use-by passed ${-left} day${left === -1 ? '' : 's'} ago` : left === 0 ? 'use today' : left === 1 ? 'use by tomorrow' : `use within ${left} days` };
+  return { left, level: left < 0 ? 'expired' : left <= 1 ? 'soon' : 'ok', label: left < 0 ? _t('use-by passed {0} day{1} ago', -left, left === -1 ? '' : 's') : left === 0 ? _t('use today') : left === 1 ? _t('use by tomorrow') : _t('use within {0} days', left) };
 }
 
 // ---- usual items: counts of how often each item was added to a list.

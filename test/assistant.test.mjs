@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 // Brain Dump family assistant (Dec 24): the rules the owner asked for, from her own wording.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +8,7 @@ import { mergeDocs, COLLECTIONS } from '../public/js/store.js';
 import { ticksOn, tickChanges, pruneTicks } from '../public/js/choreview.js';
 import { remindChoices, dueReminders } from '../public/js/extras.js';
 
-const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
 const doc = () => ({
   family: { name: 'Shteierman', zip: '11230', token: 'SECRET-FAMILY-TOKEN' },
   ynabToken: 'SECRET-BUDGET-TOKEN',
@@ -176,7 +177,7 @@ test('routine steps ticked on two devices both survive syncing', () => {
 });
 
 test('locking the device forgets the family key kept for reminders and stops its notifications', async () => {
-  const pushSrc = fs.readFileSync(new URL('../public/js/push.js', import.meta.url), 'utf8');
+  const pushSrc = plainSource(fs.readFileSync(new URL('../public/js/push.js', import.meta.url), 'utf8'));
   assert.match(pushSrc, /export async function disable[\s\S]*rememberSession\(null\)[\s\S]*op: 'unsubscribe'[\s\S]*sub\.unsubscribe\(\)/);
   assert.match(app, /setSession\(null\);\n[^\n]*\n  push\.disable\(was, swReg\)\.finally/);
 });

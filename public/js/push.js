@@ -26,6 +26,10 @@ export async function rememberSession(session) {
     db.close();
   } catch { /* private mode: reminders then show a plain "Home Base reminder" */ }
 }
+/** The words the service worker uses when it has no reminder text to show. */
+export async function rememberLang(lang) {
+  try { const db = await idb(); db.transaction('kv', 'readwrite').objectStore('kv').put(lang, 'lang'); db.close(); } catch { /* private mode */ }
+}
 const post = (session, body) => fetch('/api/push', { method: 'POST', headers: { 'content-type': 'application/json', 'x-homebase-vault': session.vaultId }, body: JSON.stringify(body) }).then((r) => r.ok);
 
 /** Turns on notifications for this device. Returns 'on' | 'denied' | 'unsupported' | 'homescreen' | 'failed'. */

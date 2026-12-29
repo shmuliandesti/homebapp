@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // YNAB (https://api.ynab.com/v1) — read-only, straight from this browser.
 // The Personal Access Token lives in this device's localStorage only and is
 // sent to api.ynab.com and nowhere else. Never synced, never sent to Home Base.
@@ -31,12 +32,12 @@ function logRequest() {
 export function requestsLastHour() { try { const h = Date.now() - 3600e3; return (JSON.parse(localStorage.getItem(LOG_KEY)) || []).filter((t) => t > h).length; } catch { return 0; } }
 
 async function call(path, token = getToken()) {
-  if (requestsLastHour() > 180) throw new Error('Paused to stay under YNAB’s 200 requests/hour limit. Try again later.');
+  if (requestsLastHour() > 180) throw new Error(_t('Paused to stay under YNAB’s 200 requests/hour limit. Try again later.'));
   logRequest();
   const r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + token } });
-  if (r.status === 401) throw new Error('YNAB didn’t accept that token (401). Make a new one in YNAB → Account Settings → Developer Settings.');
-  if (r.status === 429) throw new Error('YNAB says too many requests right now (429). It resets within the hour.');
-  if (!r.ok) throw new Error('YNAB answered ' + r.status);
+  if (r.status === 401) throw new Error(_t('YNAB didn’t accept that token (401). Make a new one in YNAB → Account Settings → Developer Settings.'));
+  if (r.status === 429) throw new Error(_t('YNAB says too many requests right now (429). It resets within the hour.'));
+  if (!r.ok) throw new Error(_t('YNAB answered') + ' ' + r.status);
   return (await r.json()).data;
 }
 
@@ -78,7 +79,7 @@ export async function refresh({ force = false } = {}) {
     .filter((g) => g.categories.length);
   const snap = {
     fetchedAt: Date.now(), live: true,
-    budgetName: id === 'last-used' ? 'Your budget' : (localStorage.getItem(BUDGET_KEY + '.name') || 'Your budget'),
+    budgetName: id === 'last-used' ? _t('Your budget') : (localStorage.getItem(BUDGET_KEY + '.name') || _t('Your budget')),
     currency: 'USD',
     month: month.month.month,
     readyToAssign: month.month.to_be_budgeted,
@@ -109,25 +110,25 @@ export function demoSnapshot() {
   const m = (d) => Math.round(d * 1000);
   const cat = (name, budgeted, spent) => ({ id: name, name, budgeted: m(budgeted), activity: m(-spent), available: m(budgeted - spent), goal: 0 });
   const groups = [
-    { name: 'Bills', categories: [cat('Rent / Mortgage', 2100, 2100), cat('Electric & Gas', 220, 164.12), cat('Phones & Internet', 140, 140), cat('Insurance', 310, 310)] },
-    { name: 'Everyday', categories: [cat('Groceries', 1300, 1188.4), cat('Kosher butcher', 300, 212.5), cat('Gas & parking', 180, 96.3), cat('Household', 150, 161.85), cat('Takeout', 120, 104)] },
-    { name: 'Kids', categories: [cat('Daycare / Playgroup', 950, 950), cat('Diapers & wipes', 90, 41.2), cat('Clothes', 100, 23.99), cat('Doctor & pharmacy', 80, 30)] },
-    { name: 'Yom Tov & Shabbos', categories: [cat('Shabbos food', 400, 286.7), cat('Simchas & gifts', 150, 54)] },
-    { name: 'Giving', categories: [cat('Tzedakah / Maaser', 500, 340)] },
-    { name: 'Savings', categories: [cat('Emergency fund', 300, 0), cat('Pesach fund', 200, 0), cat('Tuition', 600, 0)] },
+    { name: _t('Bills'), categories: [cat(_t('Rent / Mortgage'), 2100, 2100), cat(_t('Electric & Gas'), 220, 164.12), cat(_t('Phones & Internet'), 140, 140), cat(_t('Insurance'), 310, 310)] },
+    { name: _t('Everyday'), categories: [cat(_t('Groceries'), 1300, 1188.4), cat(_t('Kosher butcher'), 300, 212.5), cat(_t('Gas & parking'), 180, 96.3), cat(_t('Household'), 150, 161.85), cat(_t('Takeout'), 120, 104)] },
+    { name: _t('Kids'), categories: [cat(_t('Daycare / Playgroup'), 950, 950), cat(_t('Diapers & wipes'), 90, 41.2), cat(_t('Clothes'), 100, 23.99), cat(_t('Doctor & pharmacy'), 80, 30)] },
+    { name: _t('Yom Tov & Shabbos'), categories: [cat(_t('Shabbos food'), 400, 286.7), cat(_t('Simchas & gifts'), 150, 54)] },
+    { name: _t('Giving'), categories: [cat(_t('Tzedakah / Maaser'), 500, 340)] },
+    { name: _t('Savings'), categories: [cat(_t('Emergency fund'), 300, 0), cat(_t('Pesach fund'), 200, 0), cat(_t('Tuition'), 600, 0)] },
   ];
   const tx = [
-    [0, 'Unger’s Kosher Market', 'Groceries', -86.42], [0, 'Heinen’s', 'Groceries', -54.18], [-1, 'Amazon', 'Diapers & wipes', -41.2],
-    [-1, 'Gordon Food Service', 'Shabbos food', -63.75], [-2, 'Dorot Gardens', 'Takeout', -38], [-2, 'Paycheck', 'Ready to Assign', 3240],
-    [-3, 'Dominion Energy', 'Electric & Gas', -88.12], [-4, 'Target', 'Household', -61.85], [-5, 'Tzedakah box', 'Tzedakah / Maaser', -36],
-    [-5, 'Shell', 'Gas & parking', -48.3], [-6, 'Giant Eagle', 'Groceries', -112.7], [-7, 'Pediatrician copay', 'Doctor & pharmacy', -30],
-  ].map(([d, payee, category, amt]) => ({ date: addDays(t, d), payee, category, amount: m(amt), memo: '', account: 'Joint checking' }));
+    [0, 'Unger’s Kosher Market', _t('Groceries'), -86.42], [0, 'Heinen’s', _t('Groceries'), -54.18], [-1, 'Amazon', _t('Diapers & wipes'), -41.2],
+    [-1, 'Gordon Food Service', _t('Shabbos food'), -63.75], [-2, 'Dorot Gardens', _t('Takeout'), -38], [-2, _t('Paycheck'), _t('Ready to Assign'), 3240],
+    [-3, 'Dominion Energy', _t('Electric & Gas'), -88.12], [-4, 'Target', _t('Household'), -61.85], [-5, _t('Tzedakah box'), _t('Tzedakah / Maaser'), -36],
+    [-5, 'Shell', _t('Gas & parking'), -48.3], [-6, 'Giant Eagle', _t('Groceries'), -112.7], [-7, _t('Pediatrician copay'), _t('Doctor & pharmacy'), -30],
+  ].map(([d, payee, category, amt]) => ({ date: addDays(t, d), payee, category, amount: m(amt), memo: '', account: _t('Joint checking') }));
   const all = groups.flatMap((g) => g.categories);
   return {
-    fetchedAt: Date.now(), live: false, budgetName: 'Demo family budget', currency: 'USD', month: t.slice(0, 8) + '01',
+    fetchedAt: Date.now(), live: false, budgetName: _t('Demo family budget'), currency: 'USD', month: t.slice(0, 8) + '01',
     readyToAssign: m(184.5), budgeted: all.reduce((s, c) => s + c.budgeted, 0), activity: all.reduce((s, c) => s + c.activity, 0),
     groups,
-    accounts: [{ name: 'Joint checking', type: 'checking', balance: m(4821.33) }, { name: 'Savings', type: 'savings', balance: m(12650) }, { name: 'Credit card', type: 'creditCard', balance: m(-1342.18) }],
+    accounts: [{ name: _t('Joint checking'), type: 'checking', balance: m(4821.33) }, { name: _t('Savings'), type: 'savings', balance: m(12650) }, { name: _t('Credit card'), type: 'creditCard', balance: m(-1342.18) }],
     transactions: tx,
   };
 }

@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // The snapshot the Android home-screen widgets show. Pure function of the family document
 // (already decrypted on this device) plus the Shabbos times and the budget summary.
 // Only what the widgets need goes in; it never leaves the phone.
@@ -5,7 +6,7 @@ import { addDays, dow, fmtTime, occurrences, today as todayIso } from './util.js
 
 export const WIDGET_DAYS = 7; // a week ahead, so widgets stay right past midnight until the next sync
 
-const SLOT_LABELS = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack', 'shabbos-dinner': 'Shabbos dinner', 'shabbos-lunch': 'Shabbos lunch', 'seudah-shlishit': 'Seudah shlishit', motzei: 'Motzei Shabbos' };
+const SLOT_LABELS = { breakfast: _t('Breakfast'), lunch: _t('Lunch'), dinner: _t('Dinner'), snack: _t('Snack'), 'shabbos-dinner': _t('Shabbos dinner'), 'shabbos-lunch': _t('Shabbos lunch'), 'seudah-shlishit': _t('Seudah shlishit'), motzei: _t('Motzei Shabbos') };
 const SLOT_ORDER = ['breakfast', 'lunch', 'shabbos-dinner', 'dinner', 'shabbos-lunch', 'seudah-shlishit', 'motzei', 'snack'];
 const FAMILY_COLOR = '#526B55';
 
@@ -41,8 +42,8 @@ export function buildWidgetData({ doc, shabbos = null, money = null, day = today
   const events = {};
   for (const d of days) events[d] = [];
   for (const ev of occurrences(live(doc, 'events'), day, last)) {
-    const time = ev.allDay ? 'All day' : fmtTime(ev.start) + (ev.end ? '–' + fmtTime(ev.end) : '');
-    events[ev.on].push({ time, title: ev.title || '(no title)', colors: colorsOf(ev) });
+    const time = ev.allDay ? _t('All day') : fmtTime(ev.start) + (ev.end ? '–' + fmtTime(ev.end) : '');
+    events[ev.on].push({ time, title: ev.title || _t('(no title)'), colors: colorsOf(ev) });
   }
 
   // Meals: each day's planned slots and the recipe names in them.
@@ -100,5 +101,5 @@ export function buildWidgetData({ doc, shabbos = null, money = null, day = today
     parsha: shabbos.parsha || null, holiday: shabbos.holiday || null, location: shabbos.location || null,
   } : null;
 
-  return { v: 1, generatedAt: now, from: day, family: (doc.family && doc.family.name) || 'Our Family', events, meals, grocery, kids, money: moneyOut, shabbos: sh };
+  return { v: 1, generatedAt: now, from: day, family: (doc.family && doc.family.name) || _t('Our Family'), events, meals, grocery, kids, money: moneyOut, shabbos: sh };
 }

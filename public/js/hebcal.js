@@ -1,7 +1,8 @@
+import { LANG, clockText, learnHebrew } from './i18n.js';
 // Shabbos times + Jewish holidays from Hebcal (https://www.hebcal.com, CC BY 4.0).
 // Cached in localStorage; refreshed at most every 12 hours.
 // Times are the location's own wall-clock (the API returns them with the zip's offset).
-function clock(hhmm) { let [h, m] = hhmm.split(':').map(Number); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return `${h}:${String(m).padStart(2, '0')}${ap}`; }
+function clock(hhmm) { let [h, m] = hhmm.split(':').map(Number); if (LANG !== 'en') return clockText(h, m); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return `${h}:${String(m).padStart(2, '0')}${ap}`; }
 const TTL = 12 * 3600 * 1000;
 function cached(key) { try { const c = JSON.parse(localStorage.getItem(key)); if (c && Date.now() - c.at < TTL) return c.data; } catch {} return null; }
 function stash(key, data) { try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), data })); } catch {} }
@@ -17,6 +18,7 @@ export async function shabbos(zip = '44118') {
   const havdalah = items.find((i) => i.category === 'havdalah');
   const parsha = items.find((i) => i.category === 'parashat');
   const holiday = items.find((i) => i.category === 'holiday' && i.yomtov);
+  for (const i of items) learnHebrew(i.title, i.hebrew);
   const t = (i) => (i && i.date.length > 10 ? clock(i.date.slice(11, 16)) : null);
   return {
     candles: t(candles), candlesDate: candles ? candles.date.slice(0, 10) : null, candlesMemo: candles?.memo,
@@ -31,6 +33,7 @@ export async function holidays(start, end, zip = '44118') {
   const e = end;
   const url = `https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&min=on&mod=on&nx=on&mf=on&ss=on&c=on&M=on&geo=zip&zip=${encodeURIComponent(zip)}&start=${s}&end=${e}`;
   const j = await getJSON(url, `hb.cal.${zip}.${s}.${e}`);
+  for (const i of j.items || []) learnHebrew(i.title, i.hebrew);
   return (j.items || []).map((i) => ({
     date: i.date.slice(0, 10),
     time: i.date.length > 10 ? clock(i.date.slice(11, 16)) : null,

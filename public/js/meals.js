@@ -1,15 +1,16 @@
+import { _t } from './i18n.js';
 // Meal slots + the one-time move of the old Shabbos slots. Pure functions (no DOM), so they are tested in node.
 //
 // Every day has Breakfast, Lunch, Dinner, Snack. Settings → Meals adds up to 3 custom meal names
 // (collection `mealSlots`, ids custom-1..custom-3); each is an extra slot shown every day.
 // Holiday meals are mealPlan items whose slot starts with "hol:" (see holidays.js).
 
-export const STD_SLOTS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack']];
+export const STD_SLOTS = [['breakfast', _t('Breakfast')], ['lunch', _t('Lunch')], ['dinner', _t('Dinner')], ['snack', _t('Snack')]];
 export const CUSTOM_IDS = ['custom-1', 'custom-2', 'custom-3'];
 export const MAX_CUSTOM = 3;
 // Old v1.2 slots → where their plans now live (same date).
 export const LEGACY_SLOTS = { 'shabbos-dinner': 'dinner', 'shabbos-lunch': 'lunch', 'seudah-shlishit': 'snack', motzei: 'snack' };
-export const LEGACY_LABELS = { 'shabbos-dinner': 'Shabbos dinner', 'shabbos-lunch': 'Shabbos lunch', 'seudah-shlishit': 'Seudah shlishit', motzei: 'Motzei Shabbos' };
+export const LEGACY_LABELS = { 'shabbos-dinner': _t('Shabbos dinner'), 'shabbos-lunch': _t('Shabbos lunch'), 'seudah-shlishit': _t('Seudah shlishit'), motzei: _t('Motzei Shabbos') };
 export const STD_ORDER = { breakfast: 0, lunch: 1, dinner: 2, snack: 3 };
 
 // [{ key, name }] for the custom slots that have a name, in order.

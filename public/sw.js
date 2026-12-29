@@ -25,9 +25,28 @@ function savedSession() {
     } catch { res(null); }
   });
 }
+// The page leaves the family's language here; these are the only words this file writes itself.
+const WORDS = {
+  en: ['Reminder', 'Home Base reminder', 'Open Home Base to see what’s coming up.'],
+  es: ['Recordatorio', 'Recordatorio de Home Base', 'Abre Home Base para ver lo que viene.'],
+  he: ['תזכורת', 'תזכורת מ-Home Base', 'פתחו את Home Base כדי לראות מה בהמשך.'],
+  yi: ['דערמאנונג', 'א דערמאנונג פון Home Base', 'עפנט Home Base צו זען וואס קומט.'],
+  ru: ['Напоминание', 'Напоминание Home Base', 'Откройте Home Base, чтобы посмотреть, что впереди.'],
+};
+function savedWords() {
+  return new Promise((res) => {
+    const en = () => res(WORDS.en);
+    try {
+      const r = indexedDB.open('homebase-push', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onerror = en;
+      r.onsuccess = () => { try { const g = r.result.transaction('kv').objectStore('kv').get('lang'); g.onsuccess = () => res(WORDS[g.result] || WORDS.en); g.onerror = en; } catch { en(); } };
+    } catch { en(); }
+  });
+}
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 async function showDue() {
-  let shown = 0;
+  let shown = 0; const words = await savedWords();
   try {
     const s = await savedSession();
     if (s && s.vault && s.rawKey) {
@@ -38,12 +57,12 @@ async function showDue() {
         try {
           const p = JSON.parse(rem.payload);
           const text = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(p.iv) }, key, unb64(p.data))));
-          await self.registration.showNotification(String(text.title || 'Reminder'), { body: String(text.body || ''), tag: rem.key, data:{url:text.url || '#/calendar'}, ...ICON });
+          await self.registration.showNotification(String(text.title || words[0]), { body: String(text.body || ''), tag: rem.key, data:{url:text.url || '#/calendar'}, ...ICON });
           shown++;
         } catch { /* a reminder from before a passcode change: skip it */ }
       }
     }
   } catch { /* offline or blocked: fall through to the plain notice */ }
-  if (!shown) await self.registration.showNotification('Home Base reminder', { body: 'Open Home Base to see what’s coming up.', tag: 'homebase-reminder', ...ICON });
+  if (!shown) await self.registration.showNotification(words[1], { body: words[2], tag: 'homebase-reminder', ...ICON });
 }
 self.addEventListener('push', (e) => e.waitUntil(showDue()));

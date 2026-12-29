@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as wm from '../public/js/walmart.js';
@@ -33,7 +34,7 @@ test('store integrations encode item searches and only accept supported stores',
 });
 
 test('Store shopping (Walmart and every other store list) opens a separate tab without navigating Home Base, including on Android', () => {
-  const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   const fn = app.match(/function openStore\(storeId, step\) \{[\s\S]*?\n\}/)[0];
   for (const userAgent of ['Desktop Chrome', 'Android Chrome']) {
     const calls = [];
@@ -52,7 +53,7 @@ for (const [id, expected] of [
 ]) test(`${id}: store lists keep shopping progress and open a separate tab`, () => {
   assert.equal(shops.searchUrl(id, ' milk & eggs '), expected);
   assert.equal(shops.withStore({ id: 'cl-a' }, id).store, id);
-  const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   const fn = app.match(/function openStore\(storeId, step\) \{[\s\S]*?\n\}/)[0];
   const calls = [];
   runInNewContext(fn + `;openStore('${id}', {kind:'search',q:'milk & eggs'});`, { shopstores: shops, window: { open: (...args) => calls.push(args) } });
@@ -117,7 +118,7 @@ test('walmart auto-return: back to the Walmart tab within 2 hours, never interru
   assert.equal(wm.shouldReturn({ ...base, active: { at: 'x' } }), false);
 });
 test('walmart: the run lives in localStorage and Stop clears the active run', async () => {
-  const fs = await import('node:fs'); const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const fs = await import('node:fs'); const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   // Dec 20 2026: one run per store list (storeRunKey); the old Walmart run key is carried over once, then removed.
   assert.match(app, /localStorage\.setItem\(storeRunKey\(list, integration\), JSON\.stringify\(run\)\)/); assert.ok(!/sessionStorage\.setItem\(/.test(app));
   assert.match(app, /localStorage\.removeItem\(storeRunKey\(list, integration\)\); localStorage\.removeItem\(walmart\.RUN_ACTIVE_KEY\)/);

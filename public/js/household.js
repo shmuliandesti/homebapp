@@ -1,3 +1,4 @@
+import { _t, hebDate } from './i18n.js';
 import { addDays, iso, parse } from './util.js';
 export const mapsUrl = address => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(String(address).trim())}`;
 export const recipeMatches = (r, kind, kosherOn) => !kosherOn || !kind || r.kind === kind;
@@ -28,21 +29,21 @@ export function choreReminderRows(doc, from, days, opts = {}) {
   const rows = [];
   for (let i = 0; i < days; i++) {
     const day = addDays(from, i);
-    for (const c of doc.chores || []) if (!c.deleted && c.reminderTime && opts.choreOccurs?.(c, day) && !opts.choreDone?.(c, day)) rows.push({ key: `chore-${c.id}-${day}`, at: new Date(`${day}T${c.reminderTime}`).getTime(), title: c.title, body: 'Chore reminder', url: '#/chores' });
+    for (const c of doc.chores || []) if (!c.deleted && c.reminderTime && opts.choreOccurs?.(c, day) && !opts.choreDone?.(c, day)) rows.push({ key: `chore-${c.id}-${day}`, at: new Date(`${day}T${c.reminderTime}`).getTime(), title: c.title, body: _t('Chore reminder'), url: '#/chores' });
   }
   return rows;
 }
 export function extraReminders(doc, from, days, opts = {}) {
   const rows = []; const now = opts.now ?? Date.now();
   const add = (key, at, title, body, url) => { if (at >= now && at <= parse(addDays(from, days + 1)).getTime()) rows.push({ key, at, title, body, url }); };
-  for (const t of doc.todos || []) if (!t.deleted && !t.done && t.due && t.reminderTime) add('todo-' + t.id, new Date(`${t.due}T${t.reminderTime}`).getTime(), t.title, 'To-do reminder', '#/lists');
-  for (const p of doc.mealPlan || []) if (!p.deleted && p.prep && p.date) add('prep-' + p.id, prepAt(p), 'Prep Ahead', p.prep.text, '#/meals');
+  for (const t of doc.todos || []) if (!t.deleted && !t.done && t.due && t.reminderTime) add('todo-' + t.id, new Date(`${t.due}T${t.reminderTime}`).getTime(), t.title, _t('To-do reminder'), '#/lists');
+  for (const p of doc.mealPlan || []) if (!p.deleted && p.prep && p.date) add('prep-' + p.id, prepAt(p), _t('Prep Ahead'), p.prep.text, '#/meals');
   for (const r of choreReminderRows(doc, from, days, opts)) add(r.key, r.at, r.title, r.body, r.url);
   for (let i=0; i<days; i++) {
     const day = addDays(from,i);
-    if (opts.morning?.on) add('morning-' + day, new Date(`${day}T${opts.morning.time || '07:30'}`).getTime(), 'Good morning ☀️', opts.summary(day), '#/home');
-    if (opts.pantry?.on && parse(day).getDay() === Number(opts.pantry.day)) add('pantry-' + day, new Date(`${day}T${opts.pantry.time || '10:00'}`).getTime(), 'Pantry check', 'Check your staples and add what you need to Groceries.', '#/lists?pantry=1');
+    if (opts.morning?.on) add('morning-' + day, new Date(`${day}T${opts.morning.time || '07:30'}`).getTime(), _t('Good morning ☀️'), opts.summary(day), '#/home');
+    if (opts.pantry?.on && parse(day).getDay() === Number(opts.pantry.day)) add('pantry-' + day, new Date(`${day}T${opts.pantry.time || '10:00'}`).getTime(), _t('Pantry check'), _t('Check your staples and add what you need to Groceries.'), '#/lists?pantry=1');
   }
-  for (const d of doc.dates || []) if (!d.deleted && d.kind === 'yahrtzeit' && d.nextDate && d.reminderTime) add('yahrtzeit-' + d.id + '-' + d.nextDate, new Date(`${addDays(d.nextDate,d.reminderPrevious ? -1 : 0)}T${d.reminderTime}`).getTime(), 'Yahrtzeit · ' + d.label, d.hebLabel || d.nextDate, '#/home');
+  for (const d of doc.dates || []) if (!d.deleted && d.kind === 'yahrtzeit' && d.nextDate && d.reminderTime) add('yahrtzeit-' + d.id + '-' + d.nextDate, new Date(`${addDays(d.nextDate,d.reminderPrevious ? -1 : 0)}T${d.reminderTime}`).getTime(), _t('Yahrtzeit ·') + ' ' + d.label, hebDate(d.hebLabel) || d.nextDate, '#/home');
   return rows;
 }

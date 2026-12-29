@@ -1,10 +1,11 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { quickAddItems, QA_BY_ROUTE } from '../public/js/quickadd.js';
 import * as fun from '../public/js/fun.js';
 
-const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
 
 test('settings: only behind the gear, top right (Esti, Nov 8 11:30)', () => {
   // not in the More menu, not in the Menu Bar sections, not a quick-add bubble

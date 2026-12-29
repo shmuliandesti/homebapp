@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -80,7 +81,7 @@ test('custom lists: the list definitions sync across devices like every collecti
 });
 
 test('custom lists: wired into the app (tabs, picker, quick add, Home tile)', () => {
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   assert.match(app, /from '\.\/customlists\.js'/);
   assert.match(app, /foodLists\(/, 'the add-to picker offers her lists');
   assert.match(app, /listTabs\(/);
@@ -99,6 +100,6 @@ test('retired Walmart list: its items and usuals move to a regular Walmart store
   // a family that already has a Walmart store list keeps it: late items from another device join it
   const again = walmartMove([{ id: 'cl-x', name: 'Big shop', store: 'walmart', order: 1 }], grocery, []);
   assert.equal(again.list, null); assert.equal(again.target, 'cl-x'); assert.ok(again.items.every((g) => g.list === 'cl-x'));
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   assert.ok(!app.includes('function viewWalmart(') && !app.includes(", '', 'walmart')"), 'no built-in Walmart list left in the app');
 });

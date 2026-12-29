@@ -1,9 +1,10 @@
+import { _t } from './i18n.js';
 // Menu Bar rule (pure, no DOM; tested in test/navrule.test.mjs).
 // The Menu Bar holds 2 to 5 sections (plus More), up to 6 icons total. Home and Brain Dump are required; Brain Dump is always last, immediately before More.
 export const NAV_MIN = 2;
 export const NAV_MAX = 5;
 export const NAV_REQUIRED = ['home', 'brain'];
-export const NAV_HINT = 'Home, Brain Dump and More are required. Up to 6 icons total.';
+export const NAV_HINT = _t('Home, Brain Dump and More are required. Up to 6 icons total.');
 
 /** A device's saved Menu Bar → a valid one. Unknown/duplicate keys go; a missing Home is added first and Brain Dump is kept last; a bar
  *  under 2 is filled from the defaults (then the other sections). Nothing the user chose is dropped unless the

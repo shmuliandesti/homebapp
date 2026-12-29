@@ -1,3 +1,4 @@
+import { _t, RTL } from './i18n.js';
 // Swipe-to-delete with Undo (Esti, 2026-11-08 2:52 PM: "a swipe-to-delete with an option to undo").
 // Plain rules first (no DOM), so a native app can mirror them exactly; the DOM wiring is attachSwipe() below.
 
@@ -53,14 +54,14 @@ export function restoreInto(arr, snap, stamp = Date.now()) {
   return it;
 }
 // The Undo bar's words.
-export const undoLabel = (name) => `Deleted “${name}”`;
+export const undoLabel = (name) => _t('Deleted “{0}”', name);
 
 // Wrap a row so swiping it left reveals a red Trash button behind it. The row keeps its own element,
 // class and layout; it only gains the `swipe-front` hook the drag moves. `tag` matches the list it sits in
 // (li inside a ul, div anywhere else).
 const attr = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function swipeRow(id, label, row, tag = 'div', cls = '') {
-  return `<${tag} class="g-swipe ${cls}" data-id="${attr(id)}"><button type="button" class="swipe-back" tabindex="-1" aria-label="Delete ${attr(label)}">Delete</button><div class="swipe-front">${row}</div></${tag}>`;
+  return `<${tag} class="g-swipe ${cls}" data-id="${attr(id)}"><button type="button" class="swipe-back" tabindex="-1" aria-label="${_t('Delete {0}', attr(label))}">${_t('Delete')}</button><div class="swipe-front">${row}</div></${tag}>`;
 }
 
 // ---- DOM wiring (web only). Rows: `rowSel` elements with data-id, each holding a `.swipe-front` that moves
@@ -70,7 +71,7 @@ export function attachSwipe(root, { rowSel, onDelete }) {
   let openRow = null;      // a row left showing its Delete button
   let swallowClick = false;
   const front = (row) => row.querySelector('.swipe-front');
-  const setX = (row, x, anim) => { const f = front(row); if (!f) return; f.style.transition = anim ? 'transform .2s ease' : 'none'; f.style.transform = x ? `translateX(${x}px)` : ''; row.classList.toggle('swiping', x < 0); };
+  const setX = (row, x, anim) => { const f = front(row); if (!f) return; f.style.transition = anim ? 'transform .2s ease' : 'none'; f.style.transform = x ? `translateX(${RTL ? -x : x}px)` : ''; row.classList.toggle('swiping', x < 0); };
   const close = (row) => { if (row) { setX(row, 0, true); row.classList.remove('open'); } if (openRow === row) openRow = null; };
   root.addEventListener('pointerdown', (e) => {
     if (e.button > 0) return;
@@ -81,7 +82,7 @@ export function attachSwipe(root, { rowSel, onDelete }) {
   });
   root.addEventListener('pointermove', (e) => {
     if (!g || e.pointerId !== g.id) return;
-    const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    const dx = (e.clientX - g.x0) * (RTL ? -1 : 1), dy = e.clientY - g.y0;
     if (!g.axis) {
       g.axis = swipeAxis(dx, dy);
       if (g.axis === 'y') { g = null; return; }

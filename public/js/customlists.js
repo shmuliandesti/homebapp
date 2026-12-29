@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // Custom food lists (Esti, 2026-11-08 11:17 AM: "an option for up to 2 more custom lists that people can add
 // food items to and work with the platform"; she picked A, tabs with a +).
 // Plain data, no DOM, so a future native app can reuse it as is:
@@ -8,7 +9,7 @@ import { mergeIngredient, normName } from './lists.js';
 
 // 3 since Dec 20 2026: the built-in Walmart list became a regular store list, so the family keeps the same room.
 export const MAX_CUSTOM_LISTS = 10;
-export const BUILTIN_LISTS = [['grocery', 'Grocery'], ['todos', 'To-dos']];
+export const BUILTIN_LISTS = [['grocery', _t('Grocery')], ['todos', _t('To-dos')]];
 export const NAME_MAX = 24;
 
 const live = (rows) => (rows || []).filter((x) => x && !x.deleted && x.id);
@@ -23,16 +24,16 @@ export const cleanName = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slic
 // Why a name can't be used, or '' when it can. exceptId: the list being renamed.
 export function nameProblem(name, rows, exceptId) {
   const n = cleanName(name);
-  if (!n) return 'Type a name for the list';
+  if (!n) return _t('Type a name for the list');
   const k = n.toLowerCase();
-  if (BUILTIN_LISTS.some(([, l]) => l.toLowerCase() === k) || ['shopping', 'to-do', 'todos', 'to do'].includes(k)) return `“${n}” is already a list`;
-  if (customLists(rows).some((l) => l.id !== exceptId && l.name.toLowerCase() === k)) return `“${n}” is already a list`;
+  if (BUILTIN_LISTS.some(([, l]) => l.toLowerCase() === k) || ['shopping', 'to-do', 'todos', 'to do'].includes(k)) return _t('“{0}” is already a list', n);
+  if (customLists(rows).some((l) => l.id !== exceptId && l.name.toLowerCase() === k)) return _t('“{0}” is already a list', n);
   return '';
 }
 
 // A new list row, or { error } when the name is taken/empty or 2 already exist.
 export function makeList(name, rows, id, now = Date.now()) {
-  if (!canAddList(rows)) return { error: `You can have up to ${MAX_CUSTOM_LISTS} of your own lists` };
+  if (!canAddList(rows)) return { error: _t('You can have up to {0} of your own lists', MAX_CUSTOM_LISTS) };
   const p = nameProblem(name, rows); if (p) return { error: p };
   const cur = customLists(rows);
   return { list: { id: isCustomId(id) ? id : `cl-${id}`, name: cleanName(name), order: cur.length ? Math.max(...cur.map((l) => l.order ?? 0)) + 1 : 1, createdAt: now } };
@@ -58,7 +59,7 @@ export function resolveTab(tab, rows) {
 }
 // Food lists an "Add to list" picker offers: Grocery, then her lists.
 export function foodLists(rows) {
-  return [['grocery', 'Grocery'], ...customLists(rows).map((l) => [l.id, l.name])];
+  return [['grocery', _t('Grocery')], ...customLists(rows).map((l) => [l.id, l.name])];
 }
 export const isFoodList = (k, rows) => foodLists(rows).some(([x]) => x === k);
 export function listName(k, rows) {
@@ -67,9 +68,9 @@ export function listName(k, rows) {
 }
 // The words a toast uses: "grocery list", "Walmart list", "Shabbos list".
 export function listPhrase(k, rows) {
-  if (k === 'grocery') return 'grocery list';
-  const n = listName(k, rows) || 'list';
-  return /\blist$/i.test(n) ? n : `${n} list`;
+  if (k === 'grocery') return _t('grocery list');
+  const n = listName(k, rows) || _t('list');
+  return /\blist$/i.test(n) || n === _t('list') ? n : _t('{0} list', n);
 }
 
 // Add to one list (Grocery, Walmart or hers). names: strings or { name, src }; fromMeal: the recipe name when the

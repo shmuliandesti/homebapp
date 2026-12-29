@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // Compact Home (pure helpers; tested in test/homecompact.test.mjs). Esti, 2026-11-07: "The home page is too long …
 // condense and look nice … still a good idea of what's going on." On for everyone since she approved v4 (10:33 PM).
 export const FLAG_KEY = 'homebase.homeCompact';
@@ -14,7 +15,7 @@ export function nextEvent(evs, nowMin) {
   return { next, more: Math.max(0, list.length - (next ? 1 : 0)), total: list.length, startsIn: next && !next.allDay ? mins(next.start) - nowMin : null };
 }
 /** "in 3 days" style countdown. */
-export const daysAway = (n) => (n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
+export const daysAway = (n) => (n <= 0 ? _t('today') : n === 1 ? _t('tomorrow') : _t('in {0} days', n));
 /** Month spending as a share of the budget: budgets (spent/amount rows) first, else a YNAB snapshot. */
 export function budgetShare(rows, snap) {
   const r = (rows || []).filter((x) => Number(x.b?.amount) > 0);
@@ -32,9 +33,9 @@ export function wxEmoji(code, isDay = true) {
 /** The one-line alert strip: reminders under an hour, budgets over, leftovers due today. Empty → no strip. */
 export function alertsLine({ soon = null, over = [], leftovers = [] } = {}) {
   const parts = [];
-  if (soon && soon.title != null && soon.in != null && soon.in >= 0 && soon.in < 60) parts.push(`⏰ ${soon.title} in ${soon.in} minute${soon.in === 1 ? '' : 's'}`);
-  if (over.length) parts.push(`🔴 ${over.length === 1 ? over[0] : over.length + ' budgets'} over budget`);
-  if (leftovers.length) parts.push(`🥡 Use today: ${leftovers.slice(0, 2).join(', ')}${leftovers.length > 2 ? '…' : ''}`);
+  if (soon && soon.title != null && soon.in != null && soon.in >= 0 && soon.in < 60) parts.push(_t('⏰ {0} in {1} minute{2}', soon.title, soon.in, soon.in === 1 ? '' : 's'));
+  if (over.length) parts.push(_t('🔴 {0} over budget', over.length === 1 ? over[0] : _t('{0} budgets', over.length)));
+  if (leftovers.length) parts.push(_t('🥡 Use today: {0}{1}', leftovers.slice(0, 2).join(', '), leftovers.length > 2 ? '…' : ''));
   return parts.join(' · ');
 }
 

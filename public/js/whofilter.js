@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // Calendar people filter (Esti, Nov 8: one stacked-faces button, pick B).
 // Plain functions over a Set of member ids; an empty Set means Everyone. Portable: no DOM here.
 
@@ -24,9 +25,9 @@ export function eventShown(ev, sel) {
 
 // Button label: "Everyone" or the chosen names in family order, full names, never shortened.
 export function whoLabel(sel, members) {
-  if (!sel.size) return 'Everyone';
+  if (!sel.size) return _t('Everyone');
   const names = members.filter((m) => sel.has(m.id)).map((m) => m.name);
-  return names.length ? names.join(', ') : 'Everyone';
+  return names.length ? names.join(', ') : _t('Everyone');
 }
 
 export const initialOf = (name) => (String(name || '').trim()[0] || '?').toUpperCase();

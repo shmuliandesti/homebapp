@@ -1,9 +1,10 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Store, emptyDoc } from '../public/js/store.js';
 
-const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
 
 test('event editor hyperlinks the saved location address without an Open Google Maps button', () => {
   assert.ok(!app.includes('Open Google Maps'), 'separate Open Google Maps button is removed');

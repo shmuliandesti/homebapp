@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseIng, normName, mergeIngredient, amountText, sourcesText, sourcesOf, addAllState } from '../public/js/lists.js';
@@ -49,7 +50,7 @@ test('"Add all" follows the item checkboxes: all → on, some → off (partial),
   assert.deepEqual(addAllState([]), { checked: false, indeterminate: false });
   // deselect one, then reselect it → back on
   const c = [true, true, true]; c[1] = false; assert.equal(addAllState(c).checked, false); c[1] = true; assert.equal(addAllState(c).checked, true);
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   const sheetFn = app.slice(app.indexOf('function addToListSheet'), app.indexOf('\n}\n', app.indexOf('function addToListSheet')));
   assert.match(sheetFn, /glist\.addAllState\(/);
   assert.ok(!/name === 'ing'\) \{ master\.checked = false/.test(sheetFn));

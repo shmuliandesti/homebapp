@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,7 +31,7 @@ test('calendar people filter: whole-family events always show', () => {
 });
 
 test('calendar people filter: app uses one stacked-faces button, not a row of pills', () => {
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   assert.ok(!app.includes('who-filter'), 'old per-person pill row is gone');
   assert.ok(app.includes("'toggle-member': (el) => { toggleWho(ui.calWho, el.dataset.id, members().map((m) => m.id))"), 'passes every member, so all picked → Everyone');
   assert.ok(app.includes('filter((e) => eventShown(e, ui.calWho))'));

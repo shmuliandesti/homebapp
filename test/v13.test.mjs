@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -125,7 +126,7 @@ test('Jewish day labels: abbreviated Saturday has no added date; full names keep
 
 test('app: wall mode is gone, colors come from CSS variables', async () => {
   const fs = await import('node:fs');
-  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const app = plainSource(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'));
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
   assert.ok(!/renderWall|#\/wall"|wall tablet/i.test(app));
   assert.ok(!/#[0-9a-f]{6}\b/i.test(app), 'no hex colors in app.js');

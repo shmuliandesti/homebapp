@@ -1,3 +1,4 @@
+import { LANG, clockParts } from './i18n.js';
 // Chores page rules (plain module, no page code, so a native app can reuse it).
 // Esti, Nov 8: "only insert the emoji into the line if it was chosen when creating the chore".
 // Before Nov 8 the chore editor saved a star when the emoji box was left empty, so a lone star
@@ -79,6 +80,7 @@ export function cleanTime(v) {
 export function fmtTime(v) {
   const t = cleanTime(v); if (!t) return null;
   const h = Number(t.slice(0, 2));
+  if (LANG !== 'en') return clockParts(h, t.slice(3));
   return { t: `${h % 12 || 12}:${t.slice(3)}`, ap: h < 12 ? 'AM' : 'PM' };
 }
 // rows: [{ c, ... }] -> { timed: sorted by time (then title), anytime: in given order }

@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,7 +6,7 @@ import { missingFor } from '../public/js/meals.js';
 import * as fun from '../public/js/fun.js';
 import * as sit from '../public/js/sitter.js';
 
-const read = (p) => fs.readFileSync(new URL('../public/' + p, import.meta.url), 'utf8');
+const read = (p) => (p.endsWith('.js') ? plainSource(fs.readFileSync(new URL('../public/' + p, import.meta.url), 'utf8')) : fs.readFileSync(new URL('../public/' + p, import.meta.url), 'utf8'));
 const app = read('js/app.js');
 const body = (name) => { const i = app.indexOf(`function ${name}(`); assert.ok(i >= 0, 'missing ' + name); return app.slice(i, app.indexOf('\n}\n', i)); };
 

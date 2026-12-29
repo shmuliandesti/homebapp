@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const read = (p) => (p.endsWith('.js') ? plainSource(fs.readFileSync(path.join(root, p), 'utf8')) : fs.readFileSync(path.join(root, p), 'utf8'));
 const imp = (p) => import(path.join(root, p));
 
 test('time typed in an event title is found and removed', async () => {

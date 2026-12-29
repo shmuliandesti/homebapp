@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -53,7 +54,7 @@ test('undo puts back the exact item in the same place, and wins over the delete 
 });
 
 test('grocery rows can swipe; the item sheet Remove uses the same Undo', () => {
-  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const app = plainSource(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'));
   assert.ok(app.includes('class="g-swipe"') && app.includes('swipe-back') && app.includes('swipe-front'));
   assert.ok(/action === 'del'\) \{ deleteGrocery\(g\.id\)/.test(app), 'sheet Remove shows the Undo bar');
   assert.equal(sw.undoLabel('Eggs'), 'Deleted “Eggs”');

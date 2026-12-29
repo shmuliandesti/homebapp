@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fun from '../public/js/fun.js';
@@ -162,7 +163,7 @@ test('UI icons: one line-icon set, no faded emoji in the Menu Bar', async () => 
   const fs = await import('node:fs');
   const css = fs.readFileSync(new URL('../public/styles.css', import.meta.url), 'utf8');
   assert.ok(!/\.tabbar[^{]*\.ic[^{]*\{[^}]*(grayscale|opacity:\s*\.)/.test(css), 'menu bar icons must not be faded');
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   assert.match(app, /const ROUTES = \[\['home', icon\('home'\)/);
 });
 

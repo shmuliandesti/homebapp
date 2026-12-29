@@ -1,35 +1,36 @@
+import { _t } from './i18n.js';
 // Fun: places to go, for anyone. Pure helpers (no DOM), tested in test/fun.test.mjs.
 // Places come from /api/fun/places (OpenStreetMap). OSM has no prices or age ratings, so both are
 // estimates by the type of place, and the app says so.
 
 // Category ids match FUN_SERVER_CATS in _worker.js.
 export const FUN_CATS = [
-  ['parks', '🛝', "Parks & playgrounds"],
-  ['nature', '🌿', "Nature, trails & gardens"],
-  ['water', '🏖️', "Beaches, lakes & boating"],
-  ['animals', '🦒', "Zoos, aquariums & farms"],
-  ['museums', '🏛️', "Museums & science centers"],
-  ['libraries', '📚', "Libraries & story time"],
-  ['indoor', '🧸', "Indoor play & trampolines"],
-  ['arcade', '🎳', "Bowling, arcades & games"],
-  ['shows', '🎭', "Movies, theater & live music"],
-  ['sports', '⛸️', "Sports, pools & rinks"],
-  ['classes', '💃', "Classes, dance & yoga"],
-  ['arts', '🖌️', "Art studios & pottery"],
-  ['amusement', '🎢', "Amusement & water parks"],
-  ['seasonal', '🎃', "Farms, fairs & seasonal"],
-  ['sights', '📸', "Sights & attractions"],
-  ['riding', '🐴', "Horseback riding"],
-  ['treats', '🍦', "Ice cream, desserts & caf\u00e9s"],
-  ['date', '🍷', "Restaurants & date night"],
-  ['wineries', '🍇', "Wineries & breweries"],
-  ['spa', '💆', "Spas"],
-  ['kosher', '🍽️', "Kosher food"],
+  ['parks', '🛝', _t('Parks & playgrounds')],
+  ['nature', '🌿', _t('Nature, trails & gardens')],
+  ['water', '🏖️', _t('Beaches, lakes & boating')],
+  ['animals', '🦒', _t('Zoos, aquariums & farms')],
+  ['museums', '🏛️', _t('Museums & science centers')],
+  ['libraries', '📚', _t('Libraries & story time')],
+  ['indoor', '🧸', _t('Indoor play & trampolines')],
+  ['arcade', '🎳', _t('Bowling, arcades & games')],
+  ['shows', '🎭', _t('Movies, theater & live music')],
+  ['sports', '⛸️', _t('Sports, pools & rinks')],
+  ['classes', '💃', _t('Classes, dance & yoga')],
+  ['arts', '🖌️', _t('Art studios & pottery')],
+  ['amusement', '🎢', _t('Amusement & water parks')],
+  ['seasonal', '🎃', _t('Farms, fairs & seasonal')],
+  ['sights', '📸', _t('Sights & attractions')],
+  ['riding', '🐴', _t('Horseback riding')],
+  ['treats', '🍦', _t('Ice cream, desserts & cafés')],
+  ['date', '🍷', _t('Restaurants & date night')],
+  ['wineries', '🍇', _t('Wineries & breweries')],
+  ['spa', '💆', _t('Spas')],
+  ['kosher', '🍽️', _t('Kosher food')],
 ];
 // Kosher food shows only with Kosher / Jewish features on.
 export const DISTANCES = [5, 10, 25, 50];
 export const PRICES = ['free', 1, 2, 3, 4, 5];
-export const priceLabel = (p) => (p === 'free' ? 'Free' : typeof p === 'number' ? '$'.repeat(p) : '–');
+export const priceLabel = (p) => (p === 'free' ? _t('Free') : typeof p === 'number' ? '$'.repeat(p) : '–');
 
 // The main OSM tag value of a place ("playground", "museum", "bar", …).
 export function kindOf(tags = {}) {
@@ -85,15 +86,15 @@ export function placeInfo(place) {
 }
 export function priceText(info) {
   if (info.price == null) return '–';
-  return info.price === 'free' ? 'Free' : priceLabel(info.price);
+  return info.price === 'free' ? _t('Free') : priceLabel(info.price);
 }
 export function agesText(ages) {
   if (!ages) return '';
   const [a, b] = ages;
   if (a >= 21) return '21+';
-  if (a <= 0 && b >= 99) return 'All ages';
-  if (b >= 99) return `Ages ${a}+`;
-  return `Ages ${a}–${b}`;
+  if (a <= 0 && b >= 99) return _t('All ages');
+  if (b >= 99) return _t('Ages {0}+', a);
+  return _t('Ages {0}–{1}', a, b);
 }
 
 // A person's age in years (decimal): birthdate (YYYY-MM-DD) wins, else the free-text age
@@ -119,7 +120,7 @@ export function parseAge(s) {
 }
 export function ageLabel(y) {
   if (y == null) return '';
-  if (y < 2) return `${Math.round(y * 12)} mo`;
+  if (y < 2) return _t('{0} mo', Math.round(y * 12));
   return Number.isInteger(y) ? `${y}` : `${Math.floor(y)}½`.replace(/½$/, (y % 1 >= 0.25 && y % 1 < 0.75) ? '½' : '') ;
 }
 
@@ -173,9 +174,9 @@ export function weekendDays(todayIso, kosherOn) {
 // No audience step (kids / date night / ages): results are for anyone. Pure helpers, tested in test/fun.test.mjs.
 export const FUN_BAR_KEYS = ['cat', 'price', 'dist', 'when', 'io'];
 export const FUN_DEFAULT_R = 10;
-const FUN_BAR_NAMES = { cat: 'Category', price: 'Price', dist: 'Distance', when: 'When', io: 'Indoor or outdoor' };
-export const IO_LABELS = { any: 'Indoor and outdoor', indoor: 'Indoor only', outdoor: 'Outdoor only' };
-export const priceName = (p) => (p === 'free' ? 'Free' : priceLabel(p));
+const FUN_BAR_NAMES = { cat: _t('Category'), price: _t('Price'), dist: _t('Distance'), when: _t('When'), io: _t('Indoor or outdoor') };
+export const IO_LABELS = { any: _t('Indoor and outdoor'), indoor: _t('Indoor only'), outdoor: _t('Outdoor only') };
+export const priceName = (p) => (p === 'free' ? _t('Free') : priceLabel(p));
 // Saved filters from older versions: drop the audience fields, keep the rest.
 export function funMigrate(saved = {}) {
   const s = { ...(saved || {}) };
@@ -199,10 +200,10 @@ export function funBar(s, ctx = {}) {
   const io = funIo(s, ctx);
   const day = s.day && s.day !== ctx.today ? s.day : '';
   const out = [];
-  out.push(cats && cats.length ? { key: 'cat', active: true, label: `Category: ${catName(cats[0])}${cats.length > 1 ? ` + ${cats.length - 1} more` : ''}` } : { key: 'cat', active: false, label: 'Category: All' });
-  out.push((s.prices || []).length ? { key: 'price', active: true, label: `Price: ${s.prices.map(priceName).join(', ')}` } : { key: 'price', active: false, label: FUN_BAR_NAMES.price });
-  out.push(s.r !== FUN_DEFAULT_R || s.useLoc ? { key: 'dist', active: true, label: `Distance: ${s.r} miles${s.useLoc ? ' from you' : ''}` } : { key: 'dist', active: false, label: FUN_BAR_NAMES.dist });
-  out.push(day ? { key: 'when', active: true, label: `When: ${ctx.dayLabel ? ctx.dayLabel(day) : day}` } : { key: 'when', active: false, label: FUN_BAR_NAMES.when });
+  out.push(cats && cats.length ? { key: 'cat', active: true, label: _t('Category: {0}{1}', catName(cats[0]), cats.length > 1 ? ' ' + _t('+ {0} more', cats.length - 1) : '') } : { key: 'cat', active: false, label: _t('Category: All') });
+  out.push((s.prices || []).length ? { key: 'price', active: true, label: _t('Price: {0}', s.prices.map(priceName).join(', ')) } : { key: 'price', active: false, label: FUN_BAR_NAMES.price });
+  out.push(s.r !== FUN_DEFAULT_R || s.useLoc ? { key: 'dist', active: true, label: _t('Distance: {0} miles{1}', s.r, s.useLoc ? ' ' + _t('from you') : '') } : { key: 'dist', active: false, label: FUN_BAR_NAMES.dist });
+  out.push(day ? { key: 'when', active: true, label: _t('When: {0}', ctx.dayLabel ? ctx.dayLabel(day) : day) } : { key: 'when', active: false, label: FUN_BAR_NAMES.when });
   out.push(io !== 'any' ? { key: 'io', active: true, label: IO_LABELS[io] } : { key: 'io', active: false, label: FUN_BAR_NAMES.io });
   return out;
 }
@@ -210,9 +211,9 @@ export const funIsSet = (s) => !!((s.cats && s.cats.length) || (s.prices || []).
 export function funOptions(key, s, ctx = {}) {
   const io = funIo(s, ctx);
   const day = s.day || ctx.today;
-  if (key === 'cat') return [{ v: 'all', label: 'All', sel: s.cats == null || !s.cats.length }, ...(ctx.cats || []).map(([k, ic, l]) => ({ v: k, icon: ic, label: l, sel: !!(s.cats && s.cats.length === 1 && s.cats[0] === k) }))];
-  if (key === 'price') return [{ v: 'any', label: 'Any price', sel: !(s.prices || []).length }, ...PRICES.map((p) => ({ v: String(p), label: priceName(p), sel: (s.prices || []).length === 1 && s.prices[0] === p }))];
-  if (key === 'dist') return [...DISTANCES.map((d) => ({ v: String(d), label: `${d} miles`, sel: s.r === d })), { v: 'loc', label: s.useLoc ? 'Use the zip code instead' : 'From my location', sel: false, loc: true }];
+  if (key === 'cat') return [{ v: 'all', label: _t('All'), sel: s.cats == null || !s.cats.length }, ...(ctx.cats || []).map(([k, ic, l]) => ({ v: k, icon: ic, label: l, sel: !!(s.cats && s.cats.length === 1 && s.cats[0] === k) }))];
+  if (key === 'price') return [{ v: 'any', label: _t('Any price'), sel: !(s.prices || []).length }, ...PRICES.map((p) => ({ v: String(p), label: priceName(p), sel: (s.prices || []).length === 1 && s.prices[0] === p }))];
+  if (key === 'dist') return [...DISTANCES.map((d) => ({ v: String(d), label: _t('{0} miles', d), sel: s.r === d })), { v: 'loc', label: s.useLoc ? _t('Use the zip code instead') : _t('From my location'), sel: false, loc: true }];
   if (key === 'when') return (ctx.days || []).map((d) => ({ v: d, label: ctx.dayLabel ? ctx.dayLabel(d) : d, sel: d === day }));
   if (key === 'io') return Object.entries(IO_LABELS).map(([v, label]) => ({ v, label, sel: io === v }));
   return [];
@@ -233,5 +234,5 @@ export const funClear = (s) => ({ ...s, cats: null, prices: [], r: FUN_DEFAULT_R
 // One Filter button (Esti, Dec 19: "Fun should be option 3 but be a single filter button that includes all filter
 // options"): the number on the button = how many filters are set (Saved only counts as one).
 export const funActiveCount = (s, ctx = {}) => funBar(s, ctx).filter((c) => c.active).length + (s && s.view === 'saved' ? 1 : 0);
-export const funFilterLabel = (n) => (n > 0 ? `Filter (${n})` : 'Filter');
-export const FUN_PANEL_NAMES = { dist: 'Distance', cat: 'Categories', price: 'Price', when: 'When', io: 'Indoor or outdoor' };
+export const funFilterLabel = (n) => (n > 0 ? _t('Filter ({0})', n) : _t('Filter'));
+export const FUN_PANEL_NAMES = { dist: _t('Distance'), cat: _t('Categories'), price: _t('Price'), when: _t('When'), io: _t('Indoor or outdoor') };

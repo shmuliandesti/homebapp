@@ -67,6 +67,7 @@ const P = {
 export const ICON_NAMES = Object.keys(P);
 export function icon(name, size = 24, cls = '') {
   const body = P[name]; if (!body) return '';
+  if (name === 'chevron' || name === 'chevron-left') cls = `lic-${name}${cls ? ' ' + cls : ''}`; // turned around in right-to-left languages
   return `<svg class="lic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
 }
 

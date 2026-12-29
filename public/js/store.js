@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // Home Base data layer.
 // One document, many collections. Every item has {id, updatedAt} and deletes
 // are tombstones ({deleted:true}), so two devices can merge cleanly.
@@ -14,7 +15,7 @@ export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().t
 export const now = () => Date.now();
 
 export function emptyDoc() {
-  const d = { version: 1, family: { name: 'Our Family', zip: '44118' }, rev: 0 };
+  const d = { version: 1, family: { name: _t('Our Family'), zip: '44118' }, rev: 0 };
   for (const c of COLLECTIONS) d[c] = [];
   return d;
 }
@@ -88,7 +89,7 @@ export class CloudAdapter {
   }
   async fetchRemote() {
     const r = await fetch('/api/vault/' + this.vaultId, { cache: 'no-store' });
-    if (!r.ok) throw new Error('sync read failed (' + r.status + ')');
+    if (!r.ok) throw new Error(_t('sync read failed ({0})', r.status));
     const j = await r.json();
     if (j.retired) { this.retired = true; throw new PasscodeChangedError(j.retiredAt); }
     if (!j.exists) return { exists: false };
@@ -144,7 +145,7 @@ export class CloudAdapter {
 }
 
 export class PasscodeChangedError extends Error {
-  constructor(at) { super('Passcode was changed — enter the new one'); this.name = 'PasscodeChangedError'; this.retiredAt = at; }
+  constructor(at) { super(_t('Passcode was changed — enter the new one')); this.name = 'PasscodeChangedError'; this.retiredAt = at; }
 }
 
 // Two docs belong to the same family when they share a familyId or any member id (ids are random UUIDs).
@@ -165,60 +166,60 @@ const countItems = (doc) => COLLECTIONS.reduce((n, c) => n + (doc[c] || []).leng
 // If 4–6 fail, the new vault is deleted again and nothing has changed.
 export async function changePasscode({ session, doc, current, next, onStep = () => {} }) {
   const fail = (msg) => { const e = new Error(msg); e.userFacing = true; throw e; };
-  if (!session || session.mode !== 'cloud') fail('This device isn’t using sync, so there is no family passcode to change.');
+  if (!session || session.mode !== 'cloud') fail(_t('This device isn’t using sync, so there is no family passcode to change.'));
   current = String(current || '').trim(); next = String(next || '').trim();
-  if (next.length < 6) fail('The new passcode needs at least 6 characters.');
-  if (next === current) fail('The new passcode is the same as the current one.');
-  onStep('Checking your current passcode…');
+  if (next.length < 6) fail(_t('The new passcode needs at least 6 characters.'));
+  if (next === current) fail(_t('The new passcode is the same as the current one.'));
+  onStep(_t('Checking your current passcode…'));
   const vOld = await deriveVault(current);
-  if (vOld.id !== session.vaultId) fail('That isn’t the current passcode.');
+  if (vOld.id !== session.vaultId) fail(_t('That isn’t the current passcode.'));
   const vNew = await deriveVault(next);
 
   // 2. local backup, before anything touches the server
   localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), doc }));
 
   // 3. latest synced copy under the old passcode
-  onStep('Getting the latest copy…');
+  onStep(_t('Getting the latest copy…'));
   const oldAd = new CloudAdapter(vOld.id, vOld.rawKey);
   let remote;
   try { remote = await oldAd.fetchRemote(); } catch (e) {
-    if (e instanceof PasscodeChangedError) fail('The passcode was already changed on another device. Sign in with the new one.');
-    fail('Couldn’t reach sync. Changing the passcode needs internet. Nothing was changed.');
+    if (e instanceof PasscodeChangedError) fail(_t('The passcode was already changed on another device. Sign in with the new one.'));
+    fail(_t('Couldn’t reach sync. Changing the passcode needs internet. Nothing was changed.'));
   }
   let merged = remote.exists ? mergeDocs(doc, remote.doc) : { ...doc };
   if (!merged.familyId) merged.familyId = uid();
   merged.passcodeChangedAt = now();
 
   // 4. new vault
-  onStep('Re-encrypting with the new passcode…');
+  onStep(_t('Re-encrypting with the new passcode…'));
   const newAd = new CloudAdapter(vNew.id, vNew.rawKey);
   try {
     const there = await newAd.fetchRemote();
     if (there.exists) {
       // Only a leftover of an earlier, interrupted change for this same family may be reused.
-      if (!sameFamily(there.doc, merged)) fail('That passcode can’t be used. Please pick a different one.');
+      if (!sameFamily(there.doc, merged)) fail(_t('That passcode can’t be used. Please pick a different one.'));
       merged = mergeDocs(merged, there.doc);
     }
   } catch (e) {
     if (e.userFacing) throw e;
-    if (e instanceof PasscodeChangedError) fail('That passcode was used before. Please pick a different one.');
-    if (e.name === 'OperationError') fail('That passcode can’t be used. Please pick a different one.');
-    fail('Couldn’t reach sync. Nothing was changed.');
+    if (e instanceof PasscodeChangedError) fail(_t('That passcode was used before. Please pick a different one.'));
+    if (e.name === 'OperationError') fail(_t('That passcode can’t be used. Please pick a different one.'));
+    fail(_t('Couldn’t reach sync. Nothing was changed.'));
   }
   const rollback = async () => { try { if (newAd.rev != null) await newAd.destroy(); } catch { /* best effort */ } };
   let w = await newAd.save(merged, { remoteOnly: true, create: true });
-  if (!w.ok) { await rollback(); fail('Couldn’t save the new copy. Nothing was changed; the old passcode still works.'); }
+  if (!w.ok) { await rollback(); fail(_t('Couldn’t save the new copy. Nothing was changed; the old passcode still works.')); }
   merged = w.doc;
 
   // 5. verify
-  onStep('Checking the new copy…');
+  onStep(_t('Checking the new copy…'));
   try {
     const check = await new CloudAdapter(vNew.id, vNew.rawKey).fetchRemote();
     if (!check.exists || countItems(check.doc) < countItems(merged) || !sameFamily(check.doc, merged)) throw new Error('mismatch');
-  } catch { await rollback(); fail('The new copy didn’t check out. Nothing was changed; the old passcode still works.'); }
+  } catch { await rollback(); fail(_t('The new copy didn’t check out. Nothing was changed; the old passcode still works.')); }
 
   // 6. retire the old vault; if another device saved meanwhile, fold that in first
-  onStep('Retiring the old passcode…');
+  onStep(_t('Retiring the old passcode…'));
   for (let attempt = 0; ; attempt++) {
     let r;
     try { r = await oldAd.retire(); } catch { r = { ok: false }; }
@@ -229,7 +230,7 @@ export async function changePasscode({ session, doc, current, next, onStep = () 
       if (w.ok) { merged = w.doc; continue; }
     }
     await rollback();
-    fail('Couldn’t finish the change. Nothing was changed; the old passcode still works.');
+    fail(_t('Couldn’t finish the change. Nothing was changed; the old passcode still works.'));
   }
   const newSession = { ...session, vaultId: vNew.id, rawKey: vNew.rawKey, passcodeChangedAt: merged.passcodeChangedAt };
   delete newSession.rejoin;

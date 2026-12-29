@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // Holidays: a named holiday over 1+ days, guest counts, up to 4 meals a day, and its own to-do list.
 // Its meals ARE meal-plan items (collection mealPlan), so the planner and the holiday screen edit the
 // same record: id `${date}|hol:${holidayId}:${n}`, slot `hol:${holidayId}:${n}`, with
@@ -64,7 +65,7 @@ export function mealCounts(p) {
 /** "4 adults · 2 kids"; only the parts that are set; '' when both are blank. No abbreviations. */
 export function guestText(c) {
   const { adults, kids } = c || {};
-  return [adults ? `${adults} adult${adults === 1 ? '' : 's'}` : '', kids ? `${kids} kid${kids === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+  return [adults ? _t('{0} adult{1}', adults, adults === 1 ? '' : 's') : '', kids ? _t('{0} kid{1}', kids, kids === 1 ? '' : 's') : ''].filter(Boolean).join(' · ');
 }
 /** The meal with one count changed (key 'adults' | 'kids'); both counts written, `guests` kept as the total for older app versions. */
 export function withCount(p, key, value) {

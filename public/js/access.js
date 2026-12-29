@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // Who can open what (Esti, Dec 22: "Parents should be able to decide which features each child has
 // access to and if it should be simple or complex view").
 //
@@ -8,15 +9,15 @@
 // A child saved before that field existed falls back to KID_DEFAULT.
 
 export const FEATURES = [
-  { key: 'calendar', label: 'Calendar' },
-  { key: 'chores', label: 'Chores & Rewards' },
-  { key: 'lists', label: 'Lists' },
-  { key: 'meals', label: 'Meals' },
-  { key: 'holidays', label: 'Holidays' },
-  { key: 'fun', label: 'Fun' },
-  { key: 'money', label: 'Money' },
-  { key: 'sitter', label: 'Babysitter' },
-  { key: 'brain', label: 'Brain Dump' },
+  { key: 'calendar', label: _t('Calendar') },
+  { key: 'chores', label: _t('Chores & Rewards') },
+  { key: 'lists', label: _t('Lists') },
+  { key: 'meals', label: _t('Meals') },
+  { key: 'holidays', label: _t('Holidays') },
+  { key: 'fun', label: _t('Fun') },
+  { key: 'money', label: _t('Money') },
+  { key: 'sitter', label: _t('Babysitter') },
+  { key: 'brain', label: _t('Brain Dump') },
 ];
 
 // The everyday things a child gets until a parent changes them.

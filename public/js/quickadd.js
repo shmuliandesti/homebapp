@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // Quick add (Esti, 2026-11-08 10:50 AM: "On the plus sign on the home page bottom right corner, give options for
 // adding any of the features, not just Calendar"; she picked "C. Pop-up bubbles", a speed dial).
 // Esti, 11:14 AM: "switch holiday meal to just holiday, get rid of Walmart, to do, and shopping and just have 'list'.
@@ -11,16 +12,16 @@
 
 // One bubble per feature (every section that can sit on the Menu Bar or under More). Home (the + lives there) has none.
 export const QA_BY_ROUTE = {
-  calendar: { k: 'event', label: 'Event', icon: 'calendar', flow: { sheet: 'event' } },
-  meals: { k: 'meal', label: 'Meal', icon: 'utensils', flow: { sheet: 'meal' } },
-  lists: { k: 'list', label: 'List', icon: 'cart', flow: { list: 'grocery', focus: '#g-new' } },
-  chores: { k: 'chore', label: 'Task', icon: 'star', flow: { sheet: 'chore' } },
-  money: { k: 'budget', label: 'Budget', icon: 'wallet', flow: { sheet: 'budget' } },
+  calendar: { k: 'event', label: _t('Event'), icon: 'calendar', flow: { sheet: 'event' } },
+  meals: { k: 'meal', label: _t('Meal'), icon: 'utensils', flow: { sheet: 'meal' } },
+  lists: { k: 'list', label: _t('List'), icon: 'cart', flow: { list: 'grocery', focus: '#g-new' } },
+  chores: { k: 'chore', label: _t('Task'), icon: 'star', flow: { sheet: 'chore' } },
+  money: { k: 'budget', label: _t('Budget'), icon: 'wallet', flow: { sheet: 'budget' } },
   // Same flow as the old "Holiday meal": kosher on and a holiday coming up, or no bubble.
-  holidays: { k: 'holiday', label: 'Holiday', icon: 'party', flow: { sheet: 'holiday-meal' }, needsHoliday: true },
+  holidays: { k: 'holiday', label: _t('Holiday'), icon: 'party', flow: { sheet: 'holiday-meal' }, needsHoliday: true },
   // no add flow: the bubble opens the page
-  fun: { k: 'fun', label: 'Fun', icon: 'ticket', flow: { page: 'fun' } },
-  sitter: { k: 'sitter', label: 'Babysitter', icon: 'heart', flow: { page: 'sitter' } },
+  fun: { k: 'fun', label: _t('Fun'), icon: 'ticket', flow: { page: 'fun' } },
+  sitter: { k: 'sitter', label: _t('Babysitter'), icon: 'heart', flow: { page: 'sitter' } },
 };
 // Every feature, in the app's section order (Home excluded).
 export const QA_FEATURES = ['calendar', 'lists', 'meals', 'chores', 'money', 'holidays', 'fun', 'sitter'];

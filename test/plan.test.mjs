@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as wp from '../public/js/plan.js';
@@ -134,8 +135,8 @@ test('plan: Home card + data are additive (new collection, kept by an older merg
   const older = { family: {}, members: [{ id: 'm', updatedAt: 1 }] }; const newer = { family: {}, members: [], weekPlans: [{ id: '2026-11-08', updatedAt: 5 }] };
   assert.equal(mergeDocs(older, newer).weekPlans.length, 1);
   const fs = await import('node:fs');
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   assert.match(app, /\$\{hcPlanCard\(\)\}\s*<div class="hc-tiles">/, 'the card sits above the tile grid, outside it');
-  const plan = fs.readFileSync(new URL('../public/js/plan.js', import.meta.url), 'utf8');
+  const plan = plainSource(fs.readFileSync(new URL('../public/js/plan.js', import.meta.url), 'utf8'));
   assert.ok(!/…/.test(plan.replace(/\/\/.*$/gm, '')), 'no cut-off text');
 });

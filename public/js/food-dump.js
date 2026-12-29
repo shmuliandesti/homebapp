@@ -1,13 +1,14 @@
+import { _t } from './i18n.js';
 // Food Dump: pure names, review and cleanup rules shared by Meals and Brain Dump.
 // AI proposes these records; the app saves only what the parent reviews and approves.
 import { normName, parseIng } from './lists.js';
 
 export const FOOD_MODES = [
-  { key: 'inventory', name: 'Fridge Peek', icon: 'fridge', hint: 'Add what is in your fridge, freezer or pantry' },
-  { key: 'suggest', name: 'What’s Cooking?', icon: 'sparkles', hint: 'Ideas from your recipes and the web' },
-  { key: 'url', name: 'From the Web', icon: 'link', hint: 'Turn a recipe page into a recipe' },
-  { key: 'photo', name: 'Recipe Card', icon: 'camera', hint: 'Read a recipe you can see' },
-  { key: 'voice', name: 'Tell the Cook', icon: 'mic', hint: 'Speak a recipe and review it' },
+  { key: 'inventory', name: _t('Fridge Peek'), icon: 'fridge', hint: _t('Add what is in your fridge, freezer or pantry') },
+  { key: 'suggest', name: _t('What’s Cooking?'), icon: 'sparkles', hint: _t('Ideas from your recipes and the web') },
+  { key: 'url', name: _t('From the Web'), icon: 'link', hint: _t('Turn a recipe page into a recipe') },
+  { key: 'photo', name: _t('Recipe Card'), icon: 'camera', hint: _t('Read a recipe you can see') },
+  { key: 'voice', name: _t('Tell the Cook'), icon: 'mic', hint: _t('Speak a recipe and review it') },
 ];
 export const foodMode = (key) => FOOD_MODES.find((m) => m.key === key) || null;
 

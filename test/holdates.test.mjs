@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -59,7 +60,7 @@ test('guest counts are display-only: Add to list uses each recipe exactly as wri
     assert.deepEqual(mealListGroups([brisket, kugel]), without);
   }
   assert.deepEqual(mealListGroups([brisket]), [{ title: 'Brisket', items: ['3 lb brisket', '2 onions'] }]);
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   assert.ok(!app.includes('function mealScaled') && !app.includes('for 👥') && !/mealServings|mealScale|scaleFactor|guestServings|KID_PORTION|guestLine/.test(app));
   const toList = app.slice(app.indexOf("'meal-to-grocery'"), app.indexOf("'view-recipe'"));
   assert.ok(!/mealCounts|guests|adults|kids|children/.test(toList));
@@ -93,7 +94,7 @@ test('Hebcal prefill: a holiday name → its run of dates', () => {
 
 test('guest counts live only on holiday meals (not the planner or leftovers)', async () => {
   const fs = await import('node:fs');
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   const slotFn = app.slice(app.indexOf('function mealSlotHtml'), app.indexOf('\n}\n', app.indexOf('function mealSlotHtml')));
   const loFn = app.slice(app.indexOf('function leftoversCard'), app.indexOf('\n}\n', app.indexOf('function leftoversCard')));
   assert.ok(!slotFn.includes('guestStepper') && !loFn.includes('guestStepper'));
@@ -122,7 +123,7 @@ test('holiday meal Adults / Kids: steppers, typing, blank and the compact text',
   assert.equal(hol.guestText({ adults: null, kids: null }), '');
 });
 test('holiday meal Adults / Kids: the steppers stay on holiday meals only', () => {
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   const row = app.slice(app.indexOf('function holidayMealRow'), app.indexOf('\n}\n', app.indexOf('function holidayMealRow')));
   assert.match(row, /'Adults'/); assert.match(row, /'Kids'/);
   const form = app.slice(app.indexOf('function holidaySheet'), app.indexOf('\n}\n', app.indexOf('function holidaySheet')));
@@ -130,7 +131,7 @@ test('holiday meal Adults / Kids: the steppers stay on holiday meals only', () =
 });
 
 test('holiday meal card layout: name + steppers on row 1, food on row 2; stepper taps never open the meal sheet', () => {
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   const row = app.slice(app.indexOf('function holidayMealRow'), app.indexOf('\n}\n', app.indexOf('function holidayMealRow')));
   const top = row.indexOf('class="hm-top"'), counts = row.indexOf('class="hm-counts"'), food = row.indexOf('class="hm-f"');
   assert.ok(top > 0 && counts > top && food > counts, 'steppers sit in the top row, food after it');
@@ -139,7 +140,7 @@ test('holiday meal card layout: name + steppers on row 1, food on row 2; stepper
 });
 
  test('holiday meal empty adults and kids display zero without changing saved counts', () => {
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   const start = app.indexOf('function guestStepper(');
   const fn = app.slice(start, app.indexOf('\n}', start) + 2);
   const render = vm.runInNewContext(`(${fn})`, { hol, esc: String });

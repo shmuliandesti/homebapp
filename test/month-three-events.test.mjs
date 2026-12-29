@@ -1,10 +1,11 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
 const css = fs.readFileSync(new URL('../public/styles.css', import.meta.url), 'utf8');
-const calview = fs.readFileSync(new URL('../public/js/calview.js', import.meta.url), 'utf8');
+const calview = plainSource(fs.readFileSync(new URL('../public/js/calview.js', import.meta.url), 'utf8'));
 
 // The phone Month rules live in the media block that also carries the day-box height.
 const calRule = css.indexOf('.cal-full-grid .cal-month-day { height:');

@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // Walmart list helpers. Walmart has no public consumer cart API. What works (verified in a
 // real browser on 2026-11-06, as a guest with no login): Walmart's affiliate add-to-cart link
 //   https://affil.walmart.com/cart/addToCart?items=ITEMID|QTY,ITEMID|QTY
@@ -54,7 +55,7 @@ export function cartUrl(items) {
 export function shopQueue(open, matchOf, cartUrlOf) {
   const ms = open.filter((g) => matchOf(g.name)); const rest = open.filter((g) => !matchOf(g.name));
   const q = [];
-  if (ms.length) q.push({ kind: 'cart', url: cartUrlOf(ms.map((g) => ({ id: matchOf(g.name).itemId, qty: g.qty || 1 }))), label: `${ms.length} matched item${ms.length > 1 ? 's' : ''} → cart`, ids: ms.map((g) => g.id) });
+  if (ms.length) q.push({ kind: 'cart', url: cartUrlOf(ms.map((g) => ({ id: matchOf(g.name).itemId, qty: g.qty || 1 }))), label: _t('{0} matched item{1} → cart', ms.length, ms.length > 1 ? 's' : ''), ids: ms.map((g) => g.id) });
   for (const g of rest) q.push({ kind: 'search', q: g.name, label: g.qty > 1 ? `${g.name} ×${g.qty}` : g.name, ids: [g.id] });
   return q;
 }

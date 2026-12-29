@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 // Brain dump (Esti, Nov 9: quick button on every page that opens a pop-up chat).
 // Plain rules, no AI: each piece of what you type goes to Grocery, the Calendar or To-dos.
 // Pure module (no page code) so a native app can reuse it.
@@ -99,7 +100,7 @@ const HM_RX = /^([01]\d|2[0-3]):[0-5]\d$/;
 const tidy = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 export const validDate = (s) => ISO_RX.test(String(s)) && iso(fromIso(String(s))) === String(s);
 export const validTime = (s) => HM_RX.test(String(s));
-export const KIND_LABEL = { shopping: 'Shopping', event: 'Calendar', todo: 'To-do' };
+export const KIND_LABEL = { shopping: _t('Shopping'), event: _t('Calendar'), todo: _t('To-do') };
 // An event with a start but no end lasts an hour (never past midnight).
 export function endOf(start) {
   const [h, m] = String(start).split(':').map(Number); const t = h * 60 + m + 60;
@@ -143,8 +144,8 @@ export function cleanPlan(raw, ctx) {
     if (same) same.items = cleanItems([...same.items, ...a.items]); else actions.push(a);
   }
   return {
-    reply: tidy(raw && raw.reply, 240) || (actions.length ? 'Got it! Here’s what I put together.' : 'I couldn’t find anything to add in that.'),
-    closing: tidy(raw && raw.closing, 160) || (actions.length ? 'Does everything look right?' : 'Want to try again?'),
+    reply: tidy(raw && raw.reply, 240) || (actions.length ? _t('Got it! Here’s what I put together.') : _t('I couldn’t find anything to add in that.')),
+    closing: tidy(raw && raw.closing, 160) || (actions.length ? _t('Does everything look right?') : _t('Want to try again?')),
     actions,
   };
 }

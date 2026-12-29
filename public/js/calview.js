@@ -1,3 +1,4 @@
+import { _t } from './i18n.js';
 import { eventShown } from './whofilter.js';
 
 // Calendar Week (tight day rows) and Month (wrapped titles) helpers — plain data, no DOM,
@@ -11,7 +12,7 @@ export function monthSlice(items, max = MONTH_MAX) {
   if (list.length <= max) return { shown: list.slice(), more: 0 };
   return { shown: list.slice(0, max), more: list.length - max };
 }
-export const moreLabel = (n) => (n > 0 ? `+${n} more` : '');
+export const moreLabel = (n) => (n > 0 ? _t('+{0} more', n) : '');
 
 // Month-only labels; leave the stored title and the day-detail title untouched.
 export function monthTitle(entry) {

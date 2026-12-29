@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as hc from '../public/js/homecompact.js';
@@ -7,7 +8,7 @@ test('compact Home: on for everyone (approved), whatever a preview device stored
   assert.equal(hc.compactOn(null, true), true); assert.equal(hc.compactOn('off', true), true); assert.equal(hc.compactOn('on', true), true);
   assert.equal(hc.compactOn(null, false), false);
   const fs = await import('node:fs');
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   assert.match(app, /hc\.compactOn\(localStorage\.getItem\(hc\.FLAG_KEY\), true\)/);
   const v = JSON.parse(fs.readFileSync(new URL('../public/version.json', import.meta.url), 'utf8'));
   assert.ok(app.includes(`const APP_BUILD = '${v.build}'`), 'version.json matches the build in app.js');
@@ -50,7 +51,7 @@ test('compact Home chores: initial, safe color, and order (Esti picked "A")', ()
 });
 test('compact Home chores tile: check circle toggles in place, never the first name', async () => {
   const fs = await import('node:fs');
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   const fn = app.slice(app.indexOf('function hcChoreRow'), app.indexOf('const hcShort'));
   assert.match(fn, /class="hc-check[^"]*" data-act="toggle-chore" data-from="home"/, 'the circle reuses the toggle-chore action');
   assert.match(fn, /aria-label="\$\{esc\(aria\)\}"/); assert.match(fn, /Mark \$\{c\.title\}/);
@@ -63,7 +64,7 @@ test('compact Home chores tile: check circle toggles in place, never the first n
 });
 test('compact Home chores: initial badge on the check circle (Esti picked "3", 2026-11-08)', async () => {
   const fs = await import('node:fs');
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   const fn = app.slice(app.indexOf('function hcChoreRow'), app.indexOf('const hcShort'));
   assert.match(fn, /<span class="hc-ring" aria-hidden="true">\$\{done \? '✓' : ''\}<\/span>/, 'empty circle, white ✓ when done, no letter inside');
   assert.match(fn, /\$\{col && ini \? `<b class="hc-badge" aria-hidden="true">\$\{esc\(ini\)\}<\/b>` : ''\}<\/button>/, 'badge inside the 36px button, in both states, none when unassigned');
@@ -71,7 +72,7 @@ test('compact Home chores: initial badge on the check circle (Esti picked "3", 2
   assert.ok(!/hc-ini/.test(fn), 'no letter inside the ring');
   const css = fs.readFileSync(new URL('../public/styles.css', import.meta.url), 'utf8');
   assert.match(css, /\.hc-check \{ position: relative;/, 'badge anchors to the circle button');
-  assert.match(css, /\.hc-badge \{[^}]*position: absolute; right: 2px; bottom: 2px;[^}]*width: 14px; height: 14px;[^}]*border: 1\.5px solid var\(--card\); background: var\(--who-deep\); color: var\(--on-color\);[^}]*font-weight: 900/, 'small solid badge, white ring, bold white initial on the deeper shade');
+  assert.match(css, /\.hc-badge \{[^}]*position: absolute; inset-inline-end: 2px; bottom: 2px;[^}]*width: 14px; height: 14px;[^}]*border: 1\.5px solid var\(--card\); background: var\(--who-deep\); color: var\(--on-color\);[^}]*font-weight: 900/, 'small solid badge, white ring, bold white initial on the deeper shade');
   assert.match(css, /--who-deep: color-mix\(in srgb, var\(--who\) 35%, var\(--ink\)\)/, 'deeper shade so white text reads even on pale yellow');
   assert.match(css, /\.hc-chore\.done \.hc-ring \{[^}]*background: var\(--who-ink\)/, 'done fills the circle');
   assert.match(css, /\.hc-ring \{[^}]*color: var\(--on-color\)/, 'white ✓ on the fill');

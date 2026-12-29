@@ -1,9 +1,10 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { MORE_GROUPS, groupedMore, simpleWho, eventFor, HOME_SHORTCUTS, taskRows, mealTabForCard } from '../public/js/hearth.js';
 
-const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
 const routes = [...app.slice(app.indexOf('const ROUTES = '), app.indexOf('\n', app.indexOf('const ROUTES = '))).matchAll(/\['([a-z]+)',/g)].map((m) => m[1]);
 
 test('Warm Hearth keeps every feature: each section is on the More screen exactly once', () => {
@@ -57,7 +58,7 @@ test('Home leftover, dinner and planner cards open the weekly menu', () => {
 
 test('final boards: routine steps, setup ZIP, and relocated Home and Money features stay wired', async () => {
   const { readFile } = await import('node:fs/promises');
-  const app = await readFile(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(await readFile(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   // Ticking the last step of a routine earns its stars once (same rule as Kid mode); a finished routine is not re-awarded.
   assert.ok(app.includes("'routine-step': (el) => {") && app.includes('choreDone(id, t, personId)'));
   assert.ok(app.includes("if (choreview.routineDone(c, ds, personId)) { const n = markChoreDone(c, t, personId);"));

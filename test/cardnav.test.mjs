@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -55,7 +56,7 @@ test('Home cards: inner buttons, checkboxes and links keep their own action', ()
   for (const s of ['button', 'input', 'a[href]', 'select', 'textarea', 'label', '[data-act]']) assert.ok(INNER_CONTROLS.includes(s), s);
 });
 test('Home cards: every summary card on Home carries its data-go key', () => {
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   for (const k of Object.keys(HOME_CARDS)) assert.ok(app.includes(`cardAttrs('${k}'`) || app.includes(`hcTile('${k}'`), k);
   assert.ok(app.includes("zmanimSheet(today())"), 'Shabbos card opens the zmanim sheet');
   const css = fs.readFileSync(new URL('../public/styles.css', import.meta.url), 'utf8');
@@ -66,7 +67,7 @@ test('Home cards: every summary card on Home carries its data-go key', () => {
 });
 
 test('Home cards: no top-right "Calendar →" style links now that the whole card opens its page', () => {
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   const home = app.slice(app.indexOf('function viewHome() {'), app.indexOf('\n}\n', app.indexOf('function viewHome() {')));
   assert.ok(!/class="more"/.test(home), 'viewHome has no .more links');
   const lo = app.slice(app.indexOf('function leftoversCard'), app.indexOf('\n}\n', app.indexOf('function leftoversCard')));

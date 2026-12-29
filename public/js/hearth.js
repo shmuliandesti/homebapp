@@ -1,11 +1,12 @@
+import { _t } from './i18n.js';
 // Warm Hearth (Dec 20): pure helpers for the calm Home, the grouped "More" screen and Simple view.
 // No DOM; tested in test/hearth.test.mjs.
 
 /** The More screen: every section except Home, in three calm groups. */
 export const MORE_GROUPS = [
-  ['Plan', ['brain', 'calendar', 'meals', 'lists']],
-  ['Home', ['chores', 'money']],
-  ['Family', ['holidays', 'fun', 'sitter']],
+  [_t('Plan'), ['brain', 'calendar', 'meals', 'lists']],
+  [_t('Home'), ['chores', 'money']],
+  [_t('Family'), ['holidays', 'fun', 'sitter']],
 ];
 
 /** Groups for the More screen from the app's sections. Nothing is ever hidden: a section that is in no
@@ -15,7 +16,7 @@ export function groupedMore(routes, groups = MORE_GROUPS) {
   const out = groups.map(([name, keys]) => [name, keys.filter((k) => known.includes(k))]).filter(([, keys]) => keys.length);
   const used = new Set(out.flatMap(([, keys]) => keys));
   const rest = known.filter((k) => !used.has(k));
-  if (rest.length) out.push(['More', rest]);
+  if (rest.length) out.push([_t('More'), rest]);
   return out;
 }
 
@@ -36,12 +37,12 @@ export function eventFor(ev, personId) {
 
 /** Daily shortcuts link to existing sections, never duplicate their records. */
 export const HOME_SHORTCUTS = [
-  ['calendar', 'Calendar', 'calendar', 'calendar'],
-  ['chores', 'Chores', 'broom', 'chores'],
-  ['grocery', 'Groceries', 'basket', 'lists'],
-  ['meals', 'Meals', 'utensils', 'meals'],
-  ['lists', 'Lists', 'clipboard', 'lists'],
-  ['rewards', 'Rewards', 'star', 'chores'],
+  ['calendar', _t('Calendar'), 'calendar', 'calendar'],
+  ['chores', _t('Chores'), 'broom', 'chores'],
+  ['grocery', _t('Groceries'), 'basket', 'lists'],
+  ['meals', _t('Meals'), 'utensils', 'meals'],
+  ['lists', _t('Lists'), 'clipboard', 'lists'],
+  ['rewards', _t('Rewards'), 'star', 'chores'],
 ];
 
 /** Routines are tasks with steps; the full Tasks view keeps both kinds. */

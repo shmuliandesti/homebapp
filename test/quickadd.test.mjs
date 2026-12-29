@@ -1,3 +1,4 @@
+import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -35,7 +36,7 @@ test('quick add: the add flow each bubble opens', () => {
   assert.deepEqual(flow.list, { list: 'grocery', focus: '#g-new' }); assert.deepEqual(flow.chore, { sheet: 'chore' });
   assert.deepEqual(flow.holiday, { sheet: 'holiday-meal' }); assert.deepEqual(flow.budget, { sheet: 'budget' });
   for (const x of Object.values(QA_BY_ROUTE)) assert.ok(!/\./.test(x.label), 'no abbreviations');
-  const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
   for (const s of ["f.sheet === 'event') return eventSheet(null, today())", "f.sheet === 'meal') return mealPickSheet(today(), 'dinner')", "f.sheet === 'chore') return actions['new-chore']()", "f.sheet === 'budget') return actions['new-budget']()", "actions['hol-add-meal']"]) assert.ok(app.includes(s), s);
   assert.ok(app.includes('id="g-new"'));
   assert.ok(app.includes("quickAddItems({ features: ROUTES.map(([r]) => r).filter((r) => r !== 'home')"), 'every feature, not just the Menu Bar');
