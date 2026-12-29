@@ -123,3 +123,7 @@
 # Chore filter menu (Dec 29)
 - [x] Remove Done and move Show completed into a filter-icon menu in Day and Week.
 - [x] Verify chores, routines, completion and undo on phone and desktop.
+
+# Calendar day containment (Dec 29)
+- [ ] Keep all visible entries and +N more inside each day block, including Month.
+- [ ] Verify crowded days and full-day access on phone, tablet and desktop across calendar views.
