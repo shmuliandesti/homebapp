@@ -2932,8 +2932,15 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .btn.to-backlog { align-self: flex-start; }
 .sub-toggle .lic { transform: rotate(90deg); transition: transform .15s; }
 .sub-toggle.open .lic { transform: rotate(-90deg); }
-.sub-chores { margin: 0 0 6px 34px; padding-left: 12px; border-left: 2px solid var(--brand-soft); }
-.sub-chores .sub-chore { min-height: 46px; border-bottom: 0; }
+.sub-chores { margin: 0 0 12px 34px; padding: 4px 12px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--surface-2); }
+.sub-chores .sub-chore { min-height: 52px; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--hairline); }
+.sub-chores .sub-chore:last-child { border-bottom: 0; }
+.routine-step .x-check { width: 28px; height: 28px; border-radius: 6px; border-color: var(--brand-deep); }
+.routine-step .x-check[aria-pressed="true"] { background: var(--brand-deep); border-color: var(--brand-deep); }
+.routine-step .x-check:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.sub-chores .x-main { min-width: 0; }
+.sub-chores .x-t { overflow-wrap: anywhere; }
+@media (max-width: 420px) { .sub-chores { margin-left: 18px; padding: 4px 10px; } }
 
 /* Brain Dump pictures and saved coupons (Dec 27) */
 .bd-photo-preview { display: block; width: 100%; max-height: 220px; object-fit: contain; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--hairline); }
