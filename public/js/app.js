@@ -4754,7 +4754,7 @@ function zmanimSheet(day) {
     if (Number.isFinite(nextAt)) highlightTimer = setTimeout(renderRows, Math.min(nextAt - now + 1, 2147483647));
     };
     renderRows();
-    d.querySelector('#zm-loc').textContent = z.location ? `${z.location} · from Hebcal` : 'From Hebcal';
+    d.querySelector('#zm-loc').textContent = z.location || '';
   };
   d.querySelectorAll('[data-zm]').forEach((b) => b.addEventListener('click', () => { cur = zm.shiftDay(cur, Number(b.dataset.zm)); draw(); }));
   draw();
@@ -4763,7 +4763,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-29-definition-1';
+const APP_BUILD = '2026-12-29-zmanim-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
