@@ -137,3 +137,7 @@
 - [x] Add Food Dump capabilities to Brain Dump without changing its existing review behavior.
 - [x] Test sync, review rules, AI request validation and phone/desktop Meals flows.
 
+
+# Color definition refinement (Dec 29)
+- [x] Separate shared surface, border, text, category and status colors without changing fonts, layout or behavior.
+- [x] Verify all main pages, Calendar views, Meals tabs and a dialog on desktop and phone; all 301 original tests pass.

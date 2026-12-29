@@ -1,33 +1,36 @@
 :root {
-  /* Warm Hearth palette (Dec 29): the six colors from the owner's reference. */
+  /* Warm Hearth base palette with supporting colors for clear visual hierarchy. */
   --warm-ivory: #F8F6EF; --pale-sage: #E8EEE4; --soft-sage: #A8B99A;
   --deep-sage: #526B55; --clean-white: #FFFFFF; --natural-beige: #D9C7A6;
-  --bg: var(--warm-ivory); --card: var(--clean-white); --ink: #293D36; --muted: var(--deep-sage); --line: var(--pale-sage);
-  --brand: var(--deep-sage); --brand-ink: var(--clean-white); --brand-soft: var(--pale-sage); --brand-deep: var(--deep-sage); --focus: var(--soft-sage);
+  --warm-stone: #DED6C5; --soft-linen: #EAE4D7; --muted-sand: #EDE8DC; --soft-cream: #FBF9F4;
+  --record-accent: #BF694E; --record-soft: #F7E7DD; --record-ink: #8A4229;
+  --bg: var(--warm-ivory); --card: var(--clean-white); --ink: #293D36; --muted: #5E6B62; --line: var(--warm-stone);
+  --brand: var(--deep-sage); --brand-ink: var(--clean-white); --brand-soft: var(--pale-sage); --brand-deep: var(--deep-sage); --focus: var(--record-accent);
   --warn: #B4652A; --warn-soft: #FCEBDD; --warn-ink: #8A5A05;
   --bad: #B0413A; --bad-soft: #FBE2E0; --bad-ink: #8C2E3A;
-  --good: var(--deep-sage); --good-soft: var(--pale-sage); --good-ink: var(--deep-sage); --match-ink: var(--deep-sage);
-  --gold: var(--natural-beige); --gold-soft: var(--warm-ivory); --gold-ink: var(--ink); --gold-done-ink: var(--ink); --highlight: var(--soft-sage);
-  --shabbos: var(--deep-sage); --shabbos-2: var(--soft-sage); --shabbos-soft: var(--pale-sage); --shabbos-day: var(--warm-ivory); --shabbos-line: var(--natural-beige);
-  --shabbos-card-a: var(--pale-sage); --shabbos-card-b: var(--warm-ivory); --shabbos-card-ink: var(--ink); --shabbos-muted: var(--deep-sage);
+  --good: #357858; --good-soft: #DEF0E6; --good-ink: #2E6648; --match-ink: #2E6648;
+  --gold: #E4B647; --gold-soft: #FCF3D6; --gold-ink: #78580A; --gold-done-ink: #70644D; --highlight: #F2D783;
+  --shabbos: #68589E; --shabbos-2: #8C7DB6; --shabbos-soft: #ECE8F6; --shabbos-day: #F5F2FB; --shabbos-line: #D4CBEB;
+  --shabbos-card-a: var(--shabbos-soft); --shabbos-card-b: var(--shabbos-day); --shabbos-card-ink: #3E3558; --shabbos-muted: #655B7D;
   --family: var(--soft-sage);                       /* "Everyone" */
   --on-color: var(--clean-white);                     /* text on brand / dark fills */
   --on-person: #2D2933; --strip-ink: #2D2933; /* text on the pastel person colors */
-  --surface-2: var(--warm-ivory); --surface-3: var(--pale-sage); --chip-bg: var(--pale-sage); --seg-bg: var(--pale-sage); --input-bg: var(--clean-white); --track: var(--pale-sage);
-  --tick-line: var(--natural-beige); --switch-off: var(--natural-beige);
-  --meat-soft: var(--warm-ivory); --meat-ink: var(--deep-sage); --dairy-soft: var(--pale-sage); --dairy-ink: var(--deep-sage); --pareve-soft: var(--pale-sage); --pareve-ink: var(--deep-sage);
-  --note-bg: var(--warm-ivory); --note-ink: var(--ink); --toast-bg: var(--deep-sage);
-  --time-hit-bg: var(--pale-sage); --time-hit-ink: var(--ink);
+  --surface-2: var(--soft-cream); --surface-3: var(--soft-linen); --chip-bg: var(--muted-sand); --seg-bg: var(--muted-sand); --input-bg: var(--clean-white); --track: var(--muted-sand);
+  --tick-line: #82917A; --switch-off: #82917A;
+  --meat-soft: #F9E4E4; --meat-ink: #8C3643; --dairy-soft: #E3EEF7; --dairy-ink: #2E5A82; --pareve-soft: #E1F0E6; --pareve-ink: #2E6648;
+  --note-bg: var(--soft-cream); --note-ink: var(--ink); --toast-bg: #2B3A32;
+  --time-hit-bg: var(--gold-soft); --time-hit-ink: var(--gold-ink);
   --fab-shadow: rgba(82,107,85,.30); --multi-shadow: none;
   --wm-yellow: #FFC220; --wm-blue: #0071DC; --wm-blue-soft: #E8F1FC; --wm-blue-ink: #0B4F9C;
   --r: 20px; --r-sm: 14px; --shadow: 0 1px 3px rgba(82,107,85,.08);
   /* Clean UI (HubSpot crisp + Modern Bento, Esti picked 2026-12-19): hairline cards, dark slate hero cards. */
-  --hairline: var(--pale-sage); --row-line: var(--pale-sage); --tile-on: var(--pale-sage); --seg-shadow: rgba(82,107,85,.10);
-  --hero: var(--deep-sage); --hero-ink: var(--clean-white); --hero-muted: var(--pale-sage); --hero-line: var(--soft-sage); --hero-pink: var(--natural-beige); --hero-mint: var(--pale-sage);
-  --lav: var(--warm-ivory); --lav-line: var(--natural-beige); --lav-ink: var(--deep-sage); --amber-ink: #B45309; --good-strong: var(--deep-sage);
+  --hairline: var(--warm-stone); --row-line: var(--soft-linen); --tile-on: var(--pale-sage); --seg-shadow: rgba(82,107,85,.10);
+  --hero: #384E3E; --hero-ink: var(--clean-white); --hero-muted: var(--pale-sage); --hero-line: var(--soft-sage); --hero-pink: var(--natural-beige); --hero-mint: var(--pale-sage);
+  --lav: var(--shabbos-day); --lav-line: var(--shabbos-line); --lav-ink: var(--shabbos); --amber-ink: #B45309; --good-strong: #2E6648;
   /* Warm Hearth: warm ivory, sage, clean white and natural beige. */
-  --terra: var(--natural-beige); --terra-soft: var(--warm-ivory); --terra-ink: var(--ink);
-  --shadow-card: 0 3px 18px -7px rgba(82,107,85,.13); --shadow-float: 0 14px 34px -12px rgba(82,107,85,.24);
+  /* Legacy accent consumers include primary actions: keep them sage. */
+  --terra: var(--deep-sage); --terra-soft: var(--pale-sage); --terra-ink: #384E3E;
+  --shadow-card: inset 0 0 0 1px var(--hairline), 0 3px 18px -7px rgba(56,78,62,.18); --shadow-float: 0 14px 34px -12px rgba(82,107,85,.24);
   --font-head: "Lora", Georgia, "Times New Roman", serif;
   --font: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --store-red: #CC0000; --store-blue: #003B71;
@@ -2561,7 +2564,7 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .bd-center { margin: auto; width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 18px 4px 10px; }
 .bd-center h3 { margin: 14px 0 0; font-family: var(--font-serif, Lora, Georgia, serif); font-size: 1.3rem; font-weight: 600; color: var(--ink); }
 .bd-center p { margin: 0; color: var(--muted); max-width: 34ch; }
-.bd-center p.bd-err, .bd-err { color: var(--terra); font-weight: 600; }
+.bd-center p.bd-err, .bd-err { color: var(--bad-ink); font-weight: 600; }
 .bd-orb { --lvl: 0; position: relative; width: 128px; height: 128px; border: 0; padding: 0; border-radius: 50%; background: transparent; cursor: pointer; display: grid; place-items: center; touch-action: manipulation; }
 .bd-orb-core { position: relative; width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; background: var(--terra); box-shadow: var(--shadow-float); transition: transform .15s ease; }
 .bd-orb-core .lic { color: var(--on-color); stroke: var(--on-color); }
@@ -2811,12 +2814,12 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .bd-sendbtn, .bd-mic { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; background: var(--brand-soft); color: var(--brand-deep); }
 .bd-sendbtn { background: transparent; }
 .bd-mic { touch-action: none; user-select: none; -webkit-touch-callout: none; }
-.bd-mic.live { background: var(--terra); color: var(--on-color); transform: scale(1.12); box-shadow: 0 0 0 8px color-mix(in srgb, var(--terra) 18%, transparent); }
+.bd-mic.live { background: var(--record-accent); color: var(--on-color); transform: scale(1.12); box-shadow: 0 0 0 8px color-mix(in srgb, var(--record-accent) 18%, transparent); }
 .bd-mic.live .lic { color: var(--on-color); stroke: var(--on-color); }
 .bd-mic:disabled, .bd-sendbtn:disabled { opacity: .45; }
 .bd-mic:focus-visible, .bd-sendbtn:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 .bd-recbar { align-items: center; padding-left: 16px; user-select: none; }
-.bd-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--terra); animation: bd-blink 1.2s ease-in-out infinite; }
+.bd-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--record-accent); animation: bd-blink 1.2s ease-in-out infinite; }
 .bd-count { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); }
 .bd-slide { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; color: var(--muted); font-weight: 600; }
 .bd-recbar .bd-link { flex: 1; text-align: center; }
@@ -2886,7 +2889,7 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .cal-month-day:nth-child(7n) { border-right: 0; }
 .cal-month-day.other { background: var(--surface-2); }
 .cal-month-day.other .cal-date { color: var(--muted); }
-.cal-month-day.shab { background: color-mix(in srgb,var(--lav) 38%,var(--surface-2)); }
+.cal-month-day.shab { background: var(--shabbos-day); }
 .cal-date { flex: none; align-self: flex-start; display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0; margin-bottom: 4px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
 .cal-month-day.today .cal-date { background: var(--brand); color: var(--brand-ink); }
 .cal-day-content { flex: none; min-width: 0; }
