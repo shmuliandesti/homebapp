@@ -2981,3 +2981,68 @@ dialog.sheet.bd-photo-popup { width: calc(100% - 32px); max-width: 440px; height
 .weekly-leftover-open { border: 0; background: none; color: var(--ink); font: inherit; text-align: left; padding: 0; cursor: pointer; }
 .leftover-warning { color: var(--bad-ink); }
 @media (max-width: 600px) { .meal-week-extras { grid-template-columns: minmax(0,1fr); } }
+
+/* Meals: Food Dump, Inventory and the compact week tools. */
+.meal-topline { display: flex; align-items: flex-start; gap: 8px; position: relative; }
+.meal-topline > .x-seg { flex: 1; min-width: 0; }
+.food-dump-wrap, .meal-filter-wrap { position: relative; flex: none; }
+.food-dump-wrap { padding-top: 4px; }
+.food-dump-btn { width: 44px; height: 44px; background: var(--brand-soft); color: var(--brand-deep); border: 1px solid var(--line); }
+.food-dump-btn[aria-expanded="true"] { background: var(--brand); color: var(--brand-ink); }
+.food-dump-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 25; width: min(250px, calc(100vw - 32px)); padding: 6px; border: 1px solid var(--hairline); border-radius: 16px; background: var(--card); box-shadow: var(--shadow-float); }
+.food-dump-option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.food-dump-option:hover, .food-dump-option:focus-visible { background: var(--brand-soft); }
+.food-dump-option svg { color: var(--brand-deep); flex: none; }
+.meal-week-nav { grid-template-columns: 44px minmax(0, 1fr) 44px auto; gap: 4px; }
+.meal-week-tools { display: flex; align-items: center; justify-content: flex-end; gap: 5px; min-width: 0; }
+.meal-week-nav .week-add { gap: 4px; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--brand-soft); color: var(--brand-deep); white-space: nowrap; font-size: .8rem; }
+.meal-week-nav .week-add:hover { background: var(--brand); color: var(--brand-ink); }
+.meal-week-tools .icon-btn { width: 40px; height: 40px; border-radius: 10px; background: var(--card); }
+.meal-week-tools .icon-btn.is-active { color: var(--brand-deep); background: var(--brand-soft); }
+.meal-filter-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 25; width: min(230px, calc(100vw - 32px)); padding: 12px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--card); box-shadow: var(--shadow-float); }
+.meal-filter-menu > b { display: block; margin-bottom: 6px; }
+.meal-filter-menu label { display: flex; align-items: center; gap: 9px; min-height: 38px; font-size: .88rem; }
+.meal-filter-menu input { width: 19px; height: 19px; accent-color: var(--brand); }
+.meal-filter-menu .btn { margin-top: 8px; margin-right: 4px; }
+.inventory-shell { display: grid; gap: 14px; max-width: 760px; margin: 0 auto; }
+.inventory-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.inventory-toolbar .btn { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.inventory-list { display: grid; gap: 8px; }
+.inventory-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--card); text-align: left; cursor: pointer; }
+.inventory-row:hover { border-color: var(--brand); }
+.inventory-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--brand-soft); color: var(--brand-deep); flex: none; }
+.inventory-copy { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.inventory-copy b { overflow-wrap: anywhere; }
+.inventory-copy small { color: var(--muted); overflow-wrap: anywhere; }
+.inventory-row > svg { color: var(--muted); flex: none; }
+.inventory-shell .meal-primary { min-height: 48px; margin: 0; justify-content: center; background: var(--brand); font-size: .9rem; }
+.food-record { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.food-status { color: var(--terra-ink); min-height: 1.3em; }
+.food-review-list { display: grid; gap: 8px; max-height: 48vh; overflow-y: auto; margin: 12px 0; }
+.food-review-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--surface-2); cursor: pointer; }
+.food-review-row input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--brand); flex: none; }
+.food-review-row > span { display: grid; gap: 3px; min-width: 0; }
+.food-review-row small { color: var(--muted); overflow-wrap: anywhere; }
+.food-review-row.is-duplicate { opacity: .7; }
+.food-suggest-section { display: grid; gap: 8px; margin: 14px 0; }
+.food-suggest-section h3 { margin: 0; font-family: var(--font-head); font-size: 1.05rem; }
+.food-suggest-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 12px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--surface-2); text-align: left; cursor: pointer; }
+.food-suggest-row > span { display: grid; gap: 3px; min-width: 0; }
+.food-suggest-row small { color: var(--muted); }
+.food-suggest-row strong { color: var(--brand-deep); flex: none; }
+.food-online-row { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--hairline); }
+.food-online-row a { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.food-online-row small { color: var(--muted); }
+.bd-suggestions { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--surface-2); }
+.bd-suggestions a { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.bd-suggestions small { color: var(--muted); }
+@media (max-width: 600px) {
+  .meal-topline { gap: 5px; }
+  .meal-topline > .x-seg button { padding: 0 8px; font-size: .78rem; }
+  .food-dump-btn { width: 40px; height: 42px; }
+  .meal-week-nav { grid-template-columns: 38px minmax(0, 1fr) 38px; }
+  .meal-week-tools { grid-column: 1 / -1; justify-content: flex-end; }
+  .meal-week-nav .week-add { min-height: 38px; }
+  .inventory-toolbar { align-items: flex-start; }
+  .inventory-toolbar .small { max-width: 55%; }
+}

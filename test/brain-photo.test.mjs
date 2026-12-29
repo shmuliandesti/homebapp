@@ -7,8 +7,8 @@ import { COLLECTIONS, mergeDocs, emptyDoc } from '../public/js/store.js';
 const blank = { target_id: '', title: '', items: [], list_id: '', date: '', start: '', end: '', who: [], reminder_minutes: 0, stars: 0, days: [], steps: [], slot: '', done: false, notes: '', location: '', repeat: '', prep_date: '', prep_time: '' };
 const ctx = { today: '2026-12-27', memberIds: ['mom', 'avi'], kidIds: ['avi'], listIds: [], slotKeys: ['dinner'], find: () => null, viewer: { id: 'mom', role: 'parent' } };
 
-test('a picture can be for school events, a meal plan, a new recipe or a coupon', () => {
-  assert.deepEqual(p.PURPOSES.map((x) => x.key), ['events', 'meals', 'recipe', 'coupon']);
+test('a picture can be for school events, a meal plan, a new recipe, inventory or a coupon', () => {
+  assert.deepEqual(p.PURPOSES.map((x) => x.key), ['events', 'meals', 'recipe', 'inventory', 'coupon']);
   assert.equal(p.askText('events', ''), 'Add the dated events in this picture to the calendar.');
   assert.equal(p.askText('events', ' For Avi, remind me an hour before '), 'For Avi, remind me an hour before');
   assert.equal(p.purposeOf('budget'), null);

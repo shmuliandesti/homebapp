@@ -20,12 +20,13 @@ test('Meals missing items: only what is not on a list, one row per ingredient, w
   assert.deepEqual(missingFor([{ name: 'A', ingredients: ['', '  '] }], () => false), []);
 });
 
-test('Meals page: tabs, folded tonight details, missing-items send and ingredients under every dish', () => {
+test('Meals page: three sections, Food Dump, compact week tools and ingredients under every dish', () => {
   const v = body('viewMealsBento');
-  for (const s of ["'This Week'", "'Recipes'", 'Tonight’s Dinner', 'Missing Items', 'data-act="meal-miss-send"', 'Send to ${', 'meal-miss-open']) assert.ok(v.includes(s), s);
+  for (const s of ["'This Week'", "'Recipes'", "'Inventory'", 'foodDumpMenu()', 'mealWeekNav(s)', 'inventoryView()']) assert.ok(v.includes(s), s);
+  for (const s of ['data-act="food-dump"', 'data-act="food-mode"', 'data-act="meal-filter-open"', 'data-act="week-to-grocery"']) assert.ok(app.includes(s), s);
+  for (const s of ['Tonight’s Dinner', 'Missing Items', 'data-act="meal-miss-send"', 'meal-miss-open']) assert.ok(!v.includes(s), 'removed: ' + s);
   assert.ok(body('xDish').includes('xIngs(ings, has)'), 'each dish lists its ingredients');
-  const send = app.slice(app.indexOf("'meal-miss-send':"), app.indexOf("'recipe-to-grocery':"));
-  assert.ok(send.includes('missingFor(dishes, has)') && send.includes('const to = shopList()') && send.includes(", '', to);"), 'send goes to the family store list (Walmart first), else Groceries');
+  assert.ok(app.includes("'week-to-grocery':"), 'the week list chooser remains available');
 });
 
 test('Fun: one Filter button holds every filter; the count shows on the button', () => {

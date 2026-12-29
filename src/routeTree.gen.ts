@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as ApiBrainRouteImport } from './routes/api/brain'
+import { Route as ApiFoodDumpRouteImport } from './routes/api/food-dump'
 import { Route as ApiOrganizeRouteImport } from './routes/api/organize'
 import { Route as ApiPushRouteImport } from './routes/api/push'
 import { Route as ApiPublicJobsSendRemindersRouteImport } from './routes/api/public/jobs/send-reminders'
@@ -37,6 +38,11 @@ const ApiBrainRoute = ApiBrainRouteImport.update({
   path: '/api/brain',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFoodDumpRoute = ApiFoodDumpRouteImport.update({
+  id: '/api/food-dump',
+  path: '/api/food-dump',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOrganizeRoute = ApiOrganizeRouteImport.update({
   id: '/api/organize',
   path: '/api/organize',
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/api/$': typeof ApiSplatRoute
   '/api/brain': typeof ApiBrainRoute
+  '/api/food-dump': typeof ApiFoodDumpRoute
   '/api/organize': typeof ApiOrganizeRoute
   '/api/push': typeof ApiPushRoute
   '/api/public/jobs/send-reminders': typeof ApiPublicJobsSendRemindersRoute
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/api/$': typeof ApiSplatRoute
   '/api/brain': typeof ApiBrainRoute
+  '/api/food-dump': typeof ApiFoodDumpRoute
   '/api/organize': typeof ApiOrganizeRoute
   '/api/push': typeof ApiPushRoute
   '/api/public/jobs/send-reminders': typeof ApiPublicJobsSendRemindersRoute
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/api/$': typeof ApiSplatRoute
   '/api/brain': typeof ApiBrainRoute
+  '/api/food-dump': typeof ApiFoodDumpRoute
   '/api/organize': typeof ApiOrganizeRoute
   '/api/push': typeof ApiPushRoute
   '/api/public/jobs/send-reminders': typeof ApiPublicJobsSendRemindersRoute
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/api/$'
     | '/api/brain'
+    | '/api/food-dump'
     | '/api/organize'
     | '/api/push'
     | '/api/public/jobs/send-reminders'
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/api/$'
     | '/api/brain'
+    | '/api/food-dump'
     | '/api/organize'
     | '/api/push'
     | '/api/public/jobs/send-reminders'
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/api/$'
     | '/api/brain'
+    | '/api/food-dump'
     | '/api/organize'
     | '/api/push'
     | '/api/public/jobs/send-reminders'
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ApiBrainRoute: typeof ApiBrainRoute
+  ApiFoodDumpRoute: typeof ApiFoodDumpRoute
   ApiOrganizeRoute: typeof ApiOrganizeRoute
   ApiPushRoute: typeof ApiPushRoute
   ApiPublicJobsSendRemindersRoute: typeof ApiPublicJobsSendRemindersRoute
@@ -152,6 +165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBrainRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/food-dump': {
+      id: '/api/food-dump'
+      path: '/api/food-dump'
+      fullPath: '/api/food-dump'
+      preLoaderRoute: typeof ApiFoodDumpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/organize': {
       id: '/api/organize'
       path: '/api/organize'
@@ -181,6 +201,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ApiSplatRoute: ApiSplatRoute,
   ApiBrainRoute: ApiBrainRoute,
+  ApiFoodDumpRoute: ApiFoodDumpRoute,
   ApiOrganizeRoute: ApiOrganizeRoute,
   ApiPushRoute: ApiPushRoute,
   ApiPublicJobsSendRemindersRoute: ApiPublicJobsSendRemindersRoute,

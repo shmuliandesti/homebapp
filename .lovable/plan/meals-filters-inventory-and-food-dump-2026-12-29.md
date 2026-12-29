@@ -18,7 +18,7 @@ This Week | Recipes | Inventory | [Food Dump wand]
 
 Approving this plan approves these five names. The link, camera and microphone meanings are carried by icons rather than by the words link, picture or voice.
 
-1. **Fridge Peek** — camera/video icons. Recognize food in a fridge, freezer or pantry and propose Inventory items.
+1. **Fridge Peek** — Fridge/Freezer icon. Recognize food in a fridge, freezer or pantry and propose Inventory items.
 2. **What's Cooking?** — utensils/sparkles icon. Suggest meals from Inventory, using the family's recipes first and online ideas second.
 3. **From the Web** — link icon. Turn a recipe URL into a reviewable recipe.
 4. **Recipe Card** — camera icon. Turn a photograph of a recipe into a reviewable recipe.
@@ -43,6 +43,7 @@ Use one wand menu for all five. Each option opens a small Food Dump sheet with i
 - **Tell the Cook:** record or choose an audio note, transcribe it, and extract the recipe into the same editable review before saving.
 - Every review has Cancel and an explicit Approve/Save action. Closing or cancelling writes nothing. Recipe review shows all ingredients and directions that will be saved, not merely a summary.
 - Preserve the parent's existing permission rules: children cannot use these AI import or inventory-changing actions.
+- Apply anything that can be done for food dump, to work in brain dump, without adding anything aside from its newfound capabilities
 
 ## Technical details
 

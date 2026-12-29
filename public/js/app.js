@@ -27,6 +27,8 @@ import * as tpl from './templates.js';
 import * as hh from './household.js';
 import * as backlog from './backlog.js';
 import * as bphoto from './brain-photo.js';
+import * as food from './food-dump.js';
+import * as foodMedia from './food-media.js';
 import * as yahr from './yahrtzeit.js';
 import * as nprefs from './notification-prefs.js';
 import * as exports from './list-export.js';
@@ -1725,37 +1727,52 @@ function xMealDay(day, has, label) {
   return `<div class="x-day-block"><div class="x-day-h ${day === today() ? 'today' : ''}"><span class="x-dl">${esc(label || `${DOW_LONG[dow(day)]} · ${fmtDate(day, { month: 'short', day: 'numeric' })}`)}</span>${empty ? `<button type="button" class="x-link small" data-act="pick-meal" data-day="${day}" data-slot="${esc(empty[0])}" aria-label="Plan ${esc(empty[1].toLowerCase())} for ${esc(DOW_LONG[dow(day)])}">${empty[0] === 'dinner' ? '+ Plan dinner' : '+ Add'}</button>` : ''}</div>
     ${filled.join('') || '<p class="x-empty" style="padding:2px 0 6px">Nothing planned.</p>'}</div>`;
 }
-function viewMealsBento() {
-  const tab = ui.mealTab === 'recipes' ? 'recipes' : 'week'; const t = today(); const s = ui.mealWeek;
-  const has = mealOnLists();
-  const seg = xSeg('meal-tab', tab, [['week', 'This Week'], ['recipes', 'Recipes']], 'Meals view');
-  const days = [...Array(7)].map((_, i) => addDays(s, i));
-  // Tonight's dinner hero
-  const ms0 = plannedOn(t); const dn = ms0.find((m) => /dinner|supper/i.test(m.label)) || ms0[ms0.length - 1];
-  const dMeals = dn ? mealsOf(dn.p) : []; const dk = dMeals.length ? mealKind(dMeals) : '';
-  const dMiss = missingFor(dMeals.map((m) => ({ name: m.name, ingredients: ingOf([m]) })), has);
-  const hero = xHero({ eyebrow: 'Tonight’s Dinner', tag: dk && kosher() ? dk : '', title: dn ? esc(planName(dn.p)) : 'Nothing planned for tonight yet',
-    attrs: dn ? '' : `data-act="pick-meal" data-day="${t}" data-slot="dinner" role="button" tabindex="0"`, cls: dn ? '' : 'tap',
-    foot: dn ? `${dn.p.time ? `<span>${esc(fmtTime(dn.p.time))}</span>` : ''}${dn.p.note ? `<span>${esc(dn.p.note)}</span>` : ''}${dn.p.prep ? '<span>Prep Ahead · '+esc(dn.p.prep.text)+'</span>' : ''}<span>${dMeals.length} dish${dMeals.length === 1 ? '' : 'es'}</span>${dMiss.length ? `<button type="button" class="x-link" data-act="meal-miss-send" data-scope="tonight">+ Add to List</button>` : '<span>All ingredients on your lists ✓</span>'}<button type="button" class="x-link plain" data-act="pick-meal" data-day="${t}" data-slot="${esc(dn.slot || 'dinner')}">Edit</button>`
-      : '<span>Tap to pick tonight’s dinner</span>' });
-  const weekMiss = missingFor(weekDishes(s), has);
-  const open = !!ui.missOpen;
-  const miss = xCard('Missing Items', `<div class="x-row x-miss"><span class="x-main"><b>${weekMiss.length ? `${weekMiss.length} item${weekMiss.length === 1 ? '' : 's'} missing` : 'Nothing missing'}</b><span class="x-s">${weekMiss.length ? 'Needed for this week’s meals, not on any of your lists yet' : 'Every ingredient for this week’s planned meals is on a list'}</span></span>${weekMiss.length ? `<button type="button" class="x-btn" data-act="meal-miss-send" data-scope="week">${icon('cart', 16)} Send to ${esc(listName(clists.listName(shopList(), store.list('lists'))))}</button>` : ''}</div>
-    ${weekMiss.length ? `<button type="button" class="x-link x-more" data-act="meal-miss-open" aria-expanded="${open}">${open ? 'Hide the list ▴' : `Show what’s missing ▾`}</button>${open ? `<div class="x-rows">${weekMiss.map((m) => `<div class="x-row"><span class="x-main"><span class="x-t">${esc(m.item)}</span><span class="x-s">for: ${esc(m.for.join(', '))}</span></span></div>`).join('')}</div>` : ''}` : ''}`,
-    { right: xBadge(String(weekMiss.length), weekMiss.length ? 'rose' : 'good') });
-  const legend = '<div class="x-legend"><span><span class="x-ing have">✓ on a list</span></span><span><span class="x-ing miss">missing</span></span></div>';
-  let body = '';
-  if (tab === 'recipes') {
-    const rs = filteredRecipes();
-    body = `${recipeFilterMenu()}<div class="recipe-shelf">${rs.map((m) => sw.swipeRow(m.id, m.name, `<button type="button" class="recipe-shelf-row" data-act="view-recipe" data-id="${esc(m.id)}"><span class="recipe-symbol">${icon('utensils', 26)}</span><span><b>${esc(m.name)}</b>${recipeMetadata(m)}</span>${icon('chevron', 18)}</button>`, 'div', 'rc-swipe')).join('') || recipeEmpty()}</div><button type="button" class="meal-primary" data-act="meal-library">${icon('book', 24)}<span>Recipe library<small>Add recipes and manage categories</small></span></button>`;
-  } else {
-    // Approved preview: one row per day (tonight first in colour); a row opens that day's full plan right under it.
-    const openDay = ui.mealDay || null;
-    body = `${mealShabbosCards(t)}<div class="meal-week">${days.map((d) => { const ms = plannedOn(d); const dn = ms.find((m) => /dinner|supper/i.test(m.label)) || ms[ms.length - 1]; const on = openDay === d;
-      return `<section class="meal-day ${d === t ? 'tonight' : ''}"><button type="button" class="meal-day-row" data-act="meal-day" data-day="${d}" aria-expanded="${on}"><b>${d === t ? 'Tonight' : esc(fmtDate(d, { weekday: 'short' }))}</b><span>${dn ? esc(planName(dn.p)) : '<i>Nothing planned</i>'}${ms.length > 1 ? ` <small>+${ms.length - 1} more</small>` : ''}</span>${icon('chevron', 18)}</button>${on ? `<div class="meal-day-body">${legend}${xMealDay(d, has)}</div>` : ''}</section>`; }).join('')}</div>`;
-  }
-  return { top: seg, body, details: tab === 'week' ? `<details class="meal-details"><summary>Tonight & missing ingredients</summary>${hero}${miss}</details>` : '' };
+function foodDumpMenu() {
+  return `<div class="food-dump-wrap"><button class="icon-btn food-dump-btn" data-act="food-dump" aria-label="Food Dump" aria-expanded="${!!ui.foodDumpOpen}" aria-controls="food-dump-menu">${icon('wand', 20)}</button>
+    ${ui.foodDumpOpen ? `<div class="food-dump-menu" id="food-dump-menu" role="menu" aria-label="Food Dump options">${Object.values(food.FOOD_MODES).map((m) => `<button type="button" class="food-dump-option" data-act="food-mode" data-mode="${m.key}" role="menuitem">${icon(m.icon, 20)}<span>${esc(m.name)}</span></button>`).join('')}</div>` : ''}</div>`;
 }
+function mealFilterMenu() {
+  const hidden = hiddenSlots(); const slots = [...allSlots(), ['holidays', 'Holiday meals']];
+  return `<div class="meal-filter-wrap"><button class="icon-btn ${hidden.size ? 'is-active' : ''}" data-act="meal-filter-open" aria-label="Meal filters" aria-expanded="${!!ui.mealFiltersOpen}" aria-controls="meal-filter-menu">${icon('filter', 20)}</button>
+    ${ui.mealFiltersOpen ? `<div class="meal-filter-menu" id="meal-filter-menu"><b>Show meals</b>${slots.map(([k, label]) => `<label><input type="checkbox" data-meal-visible="${k}" ${hidden.has(k) ? '' : 'checked'}> ${esc(label)}</label>`).join('')}<button class="btn small" type="button" data-act="meal-filter-all">Show all</button><button class="btn small ghost" type="button" data-act="meal-filter-close">Done</button></div>` : ''}</div>`;
+}
+function mealWeekNav(s) {
+  return `<div class="meal-week-nav" role="group" aria-label="Week">
+    <button class="btn small" data-act="meal-move" data-v="-7" aria-label="Previous week">${icon('chevron-left', 18)}</button>
+    <button class="btn small week-label" data-act="meal-this">${s === today() ? 'This week' : fmtDate(s)}</button>
+    <button class="btn small" data-act="meal-move" data-v="7" aria-label="Next week">${icon('chevron', 18)}</button>
+    <div class="meal-week-tools"><button class="btn small week-add" data-act="week-to-grocery" aria-label="Add week to list">${icon('plus', 15)}<span>Add week to list</span></button>${mealFilterMenu()}</div>
+  </div>`;
+}
+function inventoryView() {
+  const rows = store.list('inventory').slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  const child = bdViewer().role === 'child';
+  return `<div class="inventory-shell"><div class="inventory-toolbar"><span class="small muted">${rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'} on hand` : 'Keep track of what is in the kitchen.'}</span>${child ? '' : `<button class="btn small" data-act="food-mode" data-mode="inventory">${icon('fridge', 16)} Fridge Peek</button>`}</div>
+    <div class="inventory-list">${rows.length ? rows.map((i) => `<button class="inventory-row" data-act="inventory-edit" data-id="${esc(i.id)}"><span class="inventory-icon">${icon('fridge', 18)}</span><span class="inventory-copy"><b>${esc(i.name)}</b>${i.quantity || i.note ? `<small>${esc([i.quantity, i.note].filter(Boolean).join(' · '))}</small>` : ''}</span>${child ? '' : icon('pencil', 16)}</button>`).join('') : `<div class="empty-state"><span class="empty-icon">${icon('fridge', 28)}</span><p>No inventory yet.</p><p class="small">Add an item yourself or let Fridge Peek look at a picture.</p></div>`}</div>
+    ${child ? '' : `<button class="meal-primary" data-act="inventory-edit">${icon('plus', 16)} Add item</button>`}</div>`;
+}
+function mealWeekBoard(s) {
+  const t = today(), has = mealOnLists(), openDay = ui.mealDay || null;
+  const legend = '<div class="x-legend"><span><span class="x-ing have">✓ on a list</span></span><span><span class="x-ing miss">missing</span></span></div>';
+  const days = [...Array(7)].map((_, i) => addDays(s, i));
+  return `${mealShabbosCards(t)}<div class="meal-week">${days.map((d) => { const ms = plannedOn(d); const dn = ms.find((m) => /dinner|supper/i.test(m.label)) || ms[ms.length - 1]; const on = openDay === d;
+    return `<section class="meal-day ${d === t ? 'tonight' : ''}"><button type="button" class="meal-day-row" data-act="meal-day" data-day="${d}" aria-expanded="${on}"><b>${d === t ? 'Tonight' : esc(fmtDate(d, { weekday: 'short' }))}</b><span>${dn ? esc(planName(dn.p)) : '<i>Nothing planned</i>'}${ms.length > 1 ? ` <small>+${ms.length - 1} more</small>` : ''}</span>${icon('chevron', 18)}</button>${on ? `<div class="meal-day-body">${legend}${xMealDay(d, has)}</div>` : ''}</section>`; }).join('')}</div>`;
+}
+function recipeLibrary() {
+  const rs = filteredRecipes();
+  return `${recipeFilterMenu()}<div class="recipe-shelf">${rs.map((m) => sw.swipeRow(m.id, m.name, `<button type="button" class="recipe-shelf-row" data-act="view-recipe" data-id="${esc(m.id)}"><span class="recipe-symbol">${icon('utensils', 26)}</span><span><b>${esc(m.name)}</b>${recipeMetadata(m)}</span>${icon('chevron', 18)}</button>`, 'div', 'rc-swipe')).join('') || recipeEmpty()}</div><button type="button" class="meal-primary" data-act="meal-library">${icon('book', 24)}<span>Recipe library<small>Add recipes and manage categories</small></span></button>`;
+}
+function viewMealsBento() {
+  const tab = ['recipes', 'inventory'].includes(ui.mealTab) ? ui.mealTab : 'week';
+  const t = today(), s = ui.mealWeek;
+  const seg = `<div class="meal-topline">${xSeg('meal-tab', tab, [['week', 'This Week'], ['recipes', 'Recipes'], ['inventory', 'Inventory']], 'Meals section')}${bdViewer().role === 'child' ? '' : foodDumpMenu()}</div>`;
+  if (tab === 'recipes') return { top: seg, body: recipeLibrary('meal'), details: '' };
+  if (tab === 'inventory') return { top: seg, body: inventoryView(), details: '' };
+  const extras = `${unscheduledMealsCard()}${weeklyLeftoversCard(s)}`;
+  const body = `<div class="meal-week-wrap">${mealWeekNav(s)}${mealWeekBoard(s)}<div class="meal-week-extras">${extras}</div></div>`;
+  return { top: seg, body, details: '' };
+}
+
 function mealShabbosCards(day) {
   const sh = ui.shabbos;
   if (!hh.showMealShabbosCards(day, kosher()) || !sh || sh.error) return '';
@@ -1828,13 +1845,8 @@ function mealIdeaSheet(id) {
     });
 }
 function viewMeals() {
-  const s = ui.mealWeek; const hidden = hiddenSlots();
-  const hiddenNames = [...hidden].map((k) => k === 'holidays' ? 'Holiday meals' : slotLabel(k)).filter(Boolean);
-  const xb = viewMealsBento(); const planning = ui.mealTab !== 'recipes';
-  return `${xb.top}${planning ? `<div class="meal-week-nav" role="group" aria-label="Week"><button type="button" data-act="meal-move" data-v="-7" aria-label="Previous week">${icon('chevron-left', 18)}</button><button type="button" data-act="meal-this" aria-label="Go to this week">${esc(fmtDate(s, { month: 'short', day: 'numeric' }))} – ${esc(fmtDate(addDays(s, 6), { month: 'short', day: 'numeric' }))}</button><button type="button" data-act="meal-move" data-v="7" aria-label="Next week">${icon('chevron', 18)}</button></div>` : ''}
-    ${hiddenNames.length ? `<p class="small muted">Hidden on this device: ${hiddenNames.map(esc).join(', ')} · <button class="linkish" data-act="meal-view">change</button></p>` : ''}
-    ${xb.body}${planning ? `<div class="meal-week-extras">${unscheduledMealsCard()}${weeklyLeftoversCard(s)}</div>` : ''}
-    ${planning ? `<div class="meal-board-actions"><button type="button" class="meal-primary" data-act="week-to-grocery">${icon('plus', 28)}<span>Add week to list<small>Get everything you need</small></span></button><button type="button" class="meal-tool" data-act="meal-view">${icon('utensils', 24)}<span>Show meals<small>Choose which meals to show</small></span></button><button type="button" class="meal-tool" data-act="can-make">${icon('search', 24)}<span>What can I make?<small>Browse ideas</small></span></button></div>` : ''}${xb.details}`;
+  const xb = viewMealsBento();
+  return `${xb.top}${xb.body}`;
 }
 // The previous 7-column planner grid. Not rendered since the Clean UI (xb.body replaced it); kept with mealSlotHtml for the native port.
 function mealGridLegacy(days, hidden) {
@@ -2097,6 +2109,176 @@ function canMakeSheet() {
   d.querySelector('.have-chips').addEventListener('click', (e) => { const b = e.target.closest('[data-have]'); if (!b) return; const h = cur(); const k = glist.normName(b.dataset.have); const i = h.findIndex((x) => glist.normName(x) === k); if (i >= 0) h.splice(i, 1); else h.push(b.dataset.have); inp.value = h.join(', '); draw(); });
   d.querySelector('#can-list').addEventListener('click', (e) => { const b = e.target.closest('[data-can]'); if (!b) return; const m = store.get('meals', b.dataset.can); if (m) recipeViewSheet(m); });
   draw();
+}
+
+function inventorySheet(id) {
+  const current = id ? store.get('inventory', id) : null;
+  if (id && !current) return;
+  sheet(`<h2>${current ? 'Edit inventory item' : 'Add inventory item'}</h2>
+    <label class="field">Name <input name="name" required maxlength="80" value="${esc(current?.name || '')}" placeholder="e.g. eggs"></label>
+    <label class="field">Quantity <input name="quantity" maxlength="60" value="${esc(current?.quantity || '')}" placeholder="e.g. 1 dozen"></label>
+    <label class="field">Note <input name="note" maxlength="160" value="${esc(current?.note || '')}" placeholder="e.g. in the freezer"></label>
+    <div class="sheet-actions">${current ? '<button class="btn ghost" value="delete" formnovalidate>Remove</button>' : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">${current ? 'Save' : 'Add item'}</button></div>`,
+    (f, action) => {
+      if (action === 'delete') { store.remove('inventory', id); toast('Removed from Inventory'); return; }
+      if (action === 'cancel') return;
+      const item = food.cleanInventoryItem({ name: String(f.get('name') || ''), quantity: String(f.get('quantity') || ''), note: String(f.get('note') || '') });
+      if (!item) return false;
+      store.upsert('inventory', { ...(current || {}), ...item }); toast(current ? 'Inventory updated' : 'Added to Inventory');
+    });
+}
+function foodContext() {
+  return {
+    viewer: { role: bdViewer().role }, kosher: kosher(), categories: categories(),
+    inventory: store.list('inventory').slice(0, 200).map((i) => ({ name: i.name || '', quantity: i.quantity || '', note: i.note || '' })),
+    recipes: store.list('meals').slice(0, 120).map((m) => ({ name: m.name || '', ingredients: (m.ingredients || []).slice(0, 80) })),
+  };
+}
+function foodError(error) {
+  const messages = { sync: 'Turn on family sync before using Food Dump.', credits: 'The kitchen helper is out of credits. Please try again later.', busy: 'The kitchen helper is busy. Please try again in a moment.', unclear: 'I could not understand that. Try a clearer picture, recording or recipe.', 'too long': 'That recording is too long. Please choose a shorter one.', ai: 'The kitchen helper could not answer. Please try again.', server: 'Something went wrong. Please try again.', 'bad request': 'That Food Dump request could not be used.' };
+  return messages[error] || (typeof error === 'string' && !['bad request', 'server'].includes(error) ? error : 'Food Dump could not finish. Please try again.');
+}
+async function foodCall(mode, fill) {
+  if (session?.mode !== 'cloud' || !session.vaultId) throw new Error(foodError('sync'));
+  const body = new FormData(); body.set('mode', mode); body.set('context', JSON.stringify(foodContext()));
+  if (fill) await fill(body);
+  const res = await fetch('/api/food-dump', { method: 'POST', headers: { 'x-homebase-vault': session.vaultId }, body });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.ok) throw new Error(foodError(data?.error));
+  return data.result;
+}
+function foodDumpSheet(mode, preset = '') {
+  const def = food.foodMode(mode);
+  if (!def || bdViewer().role === 'child') return;
+  if (mode === 'suggest') return foodSuggestSheet();
+  const inventory = mode === 'inventory', voice = mode === 'voice';
+  if (voice) FOOD_REC.blob = null;
+  const d = sheet(`<h2>${icon(def.icon, 21)} ${esc(def.name)}</h2>
+    <p class="small muted">${inventory ? 'Take a picture or short video of the fridge, freezer or pantry. You will review every item before it is saved.' : voice ? 'Record or choose a recipe spoken aloud. You will review the recipe before it is saved.' : mode === 'url' ? 'Paste a recipe page address. You will review the recipe before it is saved.' : 'Take or choose a picture of a recipe. You will review it before it is saved.'}</p>
+    ${inventory ? '<label class="field">Fridge, freezer or pantry <input type="file" name="media" accept="image/*,video/*" required></label>' : mode === 'photo' ? '<label class="field">Recipe picture <input type="file" name="image" accept="image/*" required></label>' : voice ? '<label class="field">Recording <input type="file" name="audio" accept="audio/*"></label><div class="food-record"><button class="btn small" type="button" data-food-record>Start recording</button><span class="small muted" data-food-record-status></span></div>' : '<label class="field">Recipe web address <input type="url" name="url" required placeholder="https://…" value="' + esc(preset) + '"></label>'}
+    <p class="small food-status" data-food-status aria-live="polite"></p>
+    <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">${inventory ? 'Look for food' : voice ? 'Create recipe' : 'Read recipe'}</button></div>`,
+    (f, action, form) => { if (action === 'cancel') return; foodSubmit(d, form, mode); return false; });
+  if (voice) {
+    d.addEventListener('click', (e) => { if (e.target.closest('[data-food-record]')) foodRecordToggle(d); });
+    d.addEventListener('close', () => foodRecordStop(), { once: true });
+  }
+  return d;
+}
+async function foodSubmit(d, form, mode) {
+  const save = form.querySelector('button[value="save"]'); const status = d.querySelector('[data-food-status]');
+  if (save) save.disabled = true; if (status) status.textContent = mode === 'suggest' ? 'Finding ideas…' : 'Reading…';
+  try {
+    const result = await foodCall(mode, async (body) => {
+      if (mode === 'inventory') {
+        const file = form.querySelector('[name="media"]')?.files?.[0];
+        if (!file) throw new Error('Choose a picture or video first.');
+        const frames = await foodMedia.prepareFoodMedia(file);
+        frames.forEach((frame, i) => body.append('images', frame, `kitchen-${i + 1}.jpg`));
+      } else if (mode === 'photo') {
+        const file = form.querySelector('[name="image"]')?.files?.[0];
+        if (!file) throw new Error('Choose a recipe picture first.');
+        body.append('image', await foodMedia.prepareFoodMedia(file).then((x) => x[0]), 'recipe.jpg');
+      } else if (mode === 'voice') {
+        const file = form.querySelector('[name="audio"]')?.files?.[0];
+        const audio = FOOD_REC.blob || file;
+        if (!audio) throw new Error('Choose a recording or record one first.');
+        if (audio.size < 1024) throw new Error('That recording is too short. Try again.');
+        body.append('audio', audio, 'recipe.webm');
+      } else if (mode === 'url') body.set('url', String(form.querySelector('[name="url"]')?.value || '').trim());
+    });
+    d.close();
+    if (mode === 'voice') FOOD_REC.blob = null;
+    if (mode === 'inventory') foodInventoryReview(result);
+    else foodRecipeReview(result);
+  } catch (error) {
+    if (status) status.textContent = error.message || foodError('server');
+    if (save) save.disabled = false;
+  }
+}
+function foodInventoryReview(result) {
+  const rows = food.inventoryReview(result?.items, store.list('inventory'));
+  if (!rows.length) { toast('I could not recognize any food. Try a clearer picture.'); return; }
+  const d = sheet(`<h2>Review Inventory</h2><p class="small muted">Only checked items are saved. Matching items already on hand are marked.</p>
+    <div class="food-review-list">${rows.map((r, i) => `<label class="food-review-row ${r.already ? 'is-duplicate' : ''}"><input type="checkbox" data-food-item="${i}" ${r.on ? 'checked' : ''} ${r.already ? 'disabled' : ''}><span><b>${esc(r.name)}</b><small>${esc([r.quantity, r.note, r.already ? 'Already in Inventory' : r.update ? 'Updates the matching item' : ''].filter(Boolean).join(' · '))}</small></span></label>`).join('')}</div>
+    <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save" data-food-save>Approve & save</button></div>`,
+    (f, action, form) => {
+      if (action === 'cancel') return;
+      const picked = rows.filter((r, i) => form.querySelector(`[data-food-item="${i}"]`)?.checked);
+      picked.forEach((r) => { const old = r.existingId ? store.get('inventory', r.existingId) || {} : {}; store.upsert('inventory', { ...old, id: r.existingId || undefined, name: r.name, quantity: r.quantity || old.quantity || '', note: r.note || old.note || '' }); });
+      toast(picked.length ? `Saved ${picked.length} inventory item${picked.length === 1 ? '' : 's'}` : 'Nothing saved');
+    });
+  const update = () => { const n = d.querySelectorAll('[data-food-item]:checked:not(:disabled)').length; const b = d.querySelector('[data-food-save]'); if (b) { b.disabled = !n; b.textContent = n ? `Approve & save (${n})` : 'Nothing selected'; } };
+  d.addEventListener('change', update); update();
+}
+function foodRecipeReview(result) {
+  const original = food.cleanRecipe(result, result?.source || '');
+  if (!original) { toast('I could not read a recipe. Try a clearer picture, recording or page.'); return; }
+  sheet(`<h2>Review recipe</h2><p class="small muted">Nothing is saved until you approve this recipe.</p>
+    <label class="field">Recipe name <input name="name" required maxlength="120" value="${esc(original.name)}"></label>
+    <label class="field">Ingredients <textarea name="ingredients" rows="7">${esc(original.ingredients.join('\n'))}</textarea></label>
+    <label class="field">Directions <textarea name="directions" rows="7">${esc(original.directions)}</textarea></label>
+    <div class="form-row"><label class="field">Servings <input name="serves" maxlength="40" value="${esc(original.serves)}"></label><label class="field">Category <input name="category" maxlength="40" value="${esc(original.category)}" list="food-categories"></label></div>
+    <datalist id="food-categories">${categories().map((c) => `<option value="${esc(c)}"></option>`).join('')}</datalist>
+    <label class="field">Type <select name="kind"><option value="">Not specified</option>${['meat', 'dairy', 'pareve'].map((k) => `<option value="${k}" ${original.kind === k ? 'selected' : ''}>${k === 'pareve' ? 'Parve' : k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></label>
+    ${original.source ? `<p class="small"><a href="${esc(original.source)}" target="_blank" rel="noopener">Open recipe source</a></p>` : ''}
+    ${result?.heard ? `<details class="small"><summary>What I heard</summary><p>${esc(result.heard)}</p></details>` : ''}
+    <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="save">Approve & save</button></div>`,
+    (f, action) => {
+      if (action === 'cancel') return;
+      const recipe = food.cleanRecipe({ name: String(f.get('name') || ''), ingredients: String(f.get('ingredients') || '').split('\n'), directions: String(f.get('directions') || ''), serves: String(f.get('serves') || ''), category: String(f.get('category') || ''), kind: String(f.get('kind') || ''), source: original.source });
+      if (!recipe) return false;
+      ui.mealTab = 'recipes';
+      store.upsert('meals', { name: recipe.name, ingredients: recipe.ingredients, directions: recipe.directions, serves: recipe.serves, category: recipe.category, kind: recipe.kind, source: recipe.source });
+      rerender(); toast('Recipe saved');
+    });
+}
+function foodSuggestSheet() {
+  const have = store.list('inventory').map((i) => i.name).filter(Boolean);
+  const ranked = have.length ? x15.rankRecipes(store.list('meals'), have) : [];
+  const d = sheet(`<h2>${icon('sparkles', 21)} What’s Cooking?</h2><p class="small muted">Your recipes are ranked against Inventory first. Online ideas are optional and always show their source.</p>
+    <div class="food-suggest-section"><h3>From your recipes</h3>${!have.length ? '<p class="empty">Add a few items to Inventory first.</p>' : ranked.length ? ranked.slice(0, 12).map((x) => `<button class="food-suggest-row" type="button" data-food-local="${esc(x.recipe.id)}"><span><b>${esc(x.recipe.name)}</b><small>${x.missing.length ? `${x.missing.length} missing` : 'You have everything'}</small></span><strong>${x.have}/${x.total}</strong></button>`).join('') : '<p class="empty">No close recipe matches yet.</p>'}</div>
+    <div class="food-suggest-section"><h3>Online ideas</h3><button class="btn small" type="button" data-food-online ${have.length ? '' : 'disabled'}>${icon('search', 15)} Find online ideas</button><div id="food-online-results" aria-live="polite"></div></div>
+    <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>Done</button></div>`, () => {});
+  d.addEventListener('click', async (e) => {
+    const local = e.target.closest('[data-food-local]');
+    if (local) { const m = store.get('meals', local.dataset.foodLocal); d.close(); if (m) recipeViewSheet(m); return; }
+    const imported = e.target.closest('[data-food-import]');
+    if (imported) { const url = imported.dataset.foodImport; d.close(); foodDumpSheet('url', url); return; }
+    const button = e.target.closest('[data-food-online]');
+    if (!button) return;
+    button.disabled = true; button.textContent = 'Finding ideas…';
+    try {
+      const result = await foodCall('suggest');
+      const ideas = food.cleanSuggestions(result?.suggestions);
+      d.querySelector('#food-online-results').innerHTML = ideas.length ? ideas.map((x) => `<div class="food-online-row"><a href="${esc(x.url)}" target="_blank" rel="noopener"><b>${esc(x.name)}</b>${x.reason ? `<small>${esc(x.reason)}</small>` : ''}</a><button class="btn small" type="button" data-food-import="${esc(x.url)}">Review for Recipes</button></div>`).join('') : '<p class="empty">No online ideas found.</p>';
+      button.textContent = 'Find more ideas'; button.disabled = false;
+    } catch (error) { d.querySelector('#food-online-results').innerHTML = `<p class="food-status">${esc(error.message)}</p>`; button.textContent = 'Try again'; button.disabled = false; }
+  });
+}
+const FOOD_REC = { rec: null, stream: null, chunks: [], blob: null, timer: null };
+async function foodRecordToggle(d) {
+  const button = d.querySelector('[data-food-record]'); const status = d.querySelector('[data-food-record-status]');
+  if (FOOD_REC.rec?.state === 'recording') { FOOD_REC.rec.stop(); return; }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { if (status) status.textContent = 'Recording is not available here. Choose a recording instead.'; return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const rec = new MediaRecorder(stream); FOOD_REC.rec = rec; FOOD_REC.stream = stream; FOOD_REC.chunks = []; FOOD_REC.blob = null;
+    rec.ondataavailable = (e) => { if (e.data.size) FOOD_REC.chunks.push(e.data); };
+    rec.onstop = () => {
+      FOOD_REC.blob = new Blob(FOOD_REC.chunks, { type: rec.mimeType || 'audio/webm' });
+      stream.getTracks().forEach((t) => t.stop()); FOOD_REC.stream = null; FOOD_REC.rec = null;
+      if (FOOD_REC.timer) clearTimeout(FOOD_REC.timer);
+      if (button) button.textContent = 'Record again'; if (status) status.textContent = 'Recording ready to review.';
+    };
+    rec.start(); if (button) button.textContent = 'Stop recording'; if (status) status.textContent = 'Recording…';
+    FOOD_REC.timer = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, 300000);
+  } catch { if (status) status.textContent = 'Microphone access was not available. Choose a recording instead.'; }
+}
+function foodRecordStop() {
+  if (FOOD_REC.rec?.state === 'recording') FOOD_REC.rec.stop();
+  FOOD_REC.stream?.getTracks().forEach((t) => t.stop()); FOOD_REC.stream = null;
+  if (FOOD_REC.timer) clearTimeout(FOOD_REC.timer);
 }
 
 // "Copy from last year": the holiday's meals, foods, to-dos (unticked) and guests on new dates.
@@ -3866,7 +4048,7 @@ async function renderSitterView() {
 // the server's AI answers from the family's information and proposes changes. Every proposal gets a
 // checkbox, and nothing is saved until "Save N selected". Speech is never shown as a transcript.
 // The conversation stays on this device. Rules live in assistant.js; this is the screen.
-const BD_IC = { recipe: 'book', coupon: 'ticket', template:'clipboard', shopping: 'basket', event: 'calendar', todo: 'check', meal: 'utensils', chore: 'broom', routine: 'list', reward: 'gift', stars: 'star', leftover: 'leaf', place: 'pin', person: 'user', sitter_step: 'heart', sitter_guide: 'heart' };
+const BD_IC = { recipe: 'book', coupon: 'ticket', template:'clipboard', shopping: 'basket', event: 'calendar', todo: 'check', meal: 'utensils', chore: 'broom', routine: 'list', reward: 'gift', stars: 'star', leftover: 'leaf', inventory: 'fridge', place: 'pin', person: 'user', sitter_step: 'heart', sitter_guide: 'heart' };
 const BD_CHAT_KEY = 'homebase.brain.chat.v1';
 const BD_CONSENT_KEY = 'homebase.brain.consent.v1';
 const BD_DRAFT_KEY = 'homebase.brain.draft.v1';
@@ -3922,7 +4104,7 @@ function bdLines(a) {
     if (p.date) bits.push(`Move to ${bdDay(p.date)}`);
     if (p.start) bits.push(`at ${bdTime(p)}`);
     if (p.slot) bits.push(`to ${slotLabel(p.slot)}`);
-    if(p.location)bits.push(p.location);if(p.notes)bits.push(p.notes);if(p.prep)bits.push('Prep Ahead '+p.prep.date+' '+p.prep.time);
+    if(p.location)bits.push(p.location);if(p.notes)bits.push(p.notes);if(p.quantity)bits.push(p.quantity);if(p.prep)bits.push('Prep Ahead '+p.prep.date+' '+p.prep.time);
     if (p.remind) bits.push(`Remind ${bdRemind(p.remind)}`);
     if (p.stars) bits.push(`${p.stars} star${p.stars === 1 ? '' : 's'}`);
     if (p.who) bits.push(`For ${bdWho([].concat(p.who))}`);
@@ -3934,6 +4116,7 @@ function bdLines(a) {
   if (a.kind === 'event') return [a.title, `${bdDay(a.date)} · ${bdTime(a)}${a.who.length ? ' · ' + bdWho(a.who) : ''}${a.location ? ' · '+a.location:''}${a.remind ? ' · Reminder ' + bdRemind(a.remind) : ''}`];
   if (a.kind === 'todo') return [a.title, `${a.due ? 'Chore · ' + bdDay(a.due) : 'Backlog · no date'}${a.who ? ' · ' + bdWho([a.who]) : ''}`];
   if (a.kind === 'meal') return [a.title, `${slotLabel(a.slot)} · ${a.date ? bdDay(a.date) : 'Unscheduled meals · No day chosen'}${a.prep?' · Prep Ahead '+a.prep.date+' '+a.prep.time:''}`];
+  if (a.kind === 'inventory') return [a.title, `Inventory${a.quantity ? ' · ' + a.quantity : ''}${a.note ? ' · ' + a.note : ''}`];
   if (a.kind === 'recipe') return [a.title, `New recipe · ${a.ingredients.length} ingredient${a.ingredients.length === 1 ? '' : 's'}${a.directions ? ' · with directions' : ''}`];
   if (a.kind === 'coupon') return [a.title, `Coupon${a.store ? ' · ' + a.store : ''}${a.expires ? ' · expires ' + bdDay(a.expires) : ''}${a.code ? ' · ' + a.code : ''}`];
   if (a.kind === 'chore' || a.kind === 'routine') return [a.title, `${kidName(a.kid)} · ${a.days.length ? a.days.map((d) => DOW[d]).join(', ') : 'Every day'} · ${a.stars} star${a.stars === 1 ? '' : 's'}${a.steps.length ? ` · ${a.steps.length} steps` : ''}`];
@@ -3970,6 +4153,7 @@ function bdApply(a) {
       else if (fin.due && !fin.done) moveToChores('todos', fin, backlog.schedOfTodo(fin), true);
       else store.upsert('todos', fin);
     } else if (a.kind === 'shopping') store.upsert('grocery', { ...r, ...(p.title ? { name: p.title } : {}), ...(p.done ? { done: true } : {}) });
+    else if (a.kind === 'inventory') store.upsert('inventory', { ...r, ...(p.title ? { name: p.title } : {}), ...(p.quantity ? { quantity: p.quantity } : {}), ...(p.notes ? { note: p.notes } : {}) });
     else if (a.kind === 'meal') {
       const day = p.date || r.date; const slot = p.slot || r.slot;
       const incoming = { ...r, slot, ...(p.prep ? {prep:hh.prepFromInput(day,p.prep.text,`${p.prep.date}T${p.prep.time}`)}:{}), ...(p.title ? { foods: p.title, text: '', mealIds: [], mealId: '' } : {}) };
@@ -4009,7 +4193,8 @@ function bdApply(a) {
     if (hit) savePlan(a.date, a.slot, [...planIds(cur), hit.id],prep?{prep}:{}); else savePlan(a.date, a.slot, planIds(cur), { foods: [...foodsOf(cur), a.title].join('\n'),...(prep?{prep}:{}) });
     return cur ? [] : [['mealPlan', `${a.date}|${a.slot}`]];
   }
-  if (a.kind === 'recipe') { const m = store.upsert('meals', { name: a.title, kind: a.meal || '', ingredients: a.ingredients, directions: a.directions || '', category: '' }); return [['meals', m.id]]; }
+  if (a.kind === 'inventory') { const i = store.upsert('inventory', { name: a.title, quantity: a.quantity || '', note: a.note || '' }); return [['inventory', i.id]]; }
+  if (a.kind === 'recipe') { const m = store.upsert('meals', { name: a.title, kind: a.meal || '', ingredients: a.ingredients, directions: a.directions || '', category: a.category || '', serves: a.serves || '', source: a.source || '' }); return [['meals', m.id]]; }
   if (a.kind === 'coupon') { const c = store.upsert('coupons', { title: a.title, store: a.store || '', expires: a.expires || '', code: a.code || '', notes: a.notes || '', addedOn: t }); return [['coupons', c.id]]; }
   if (a.kind === 'chore' || a.kind === 'routine') { const c = store.upsert('chores', { createdOn: t, title: a.title, emoji: '', time: '', steps: a.steps.map((s) => ({ emoji: '', title: s })), stars: a.stars, kidId: a.kid, freq: a.days.length ? 'weekly' : 'daily', days: a.days, monthDay: null }); return [['chores', c.id]]; }
   if (a.kind === 'reward') { const r = store.upsert('rewards', { title: a.title, emoji: '🎁', cost: a.stars, kids: [] }); return [['rewards', r.id]]; }
@@ -4048,6 +4233,7 @@ function viewBrain() {
     ? `<div class="bd-turn me"><p>${x.voice ? `${icon('mic', 16)} Voice message` : `${x.photo ? icon('camera', 16) + ' ' : ''}${esc(x.text)}`}</p></div>`
     : `<div class="bd-turn"><span class="bd-avatar" aria-hidden="true">${icon('home', 18)}</span><div class="bd-bubble"><p>${esc(x.text)}</p>${x.question ? `<p class="bd-q">${esc(x.question)}</p>` : ''}
         ${x.skipped && x.skipped.length ? `<div class="bd-skipped"><b>Not added</b><ul>${x.skipped.map((s) => `<li><b>${esc(s.name)}</b> ${esc(s.reason)}</li>`).join('')}</ul></div>` : ''}
+        ${x.suggestions && x.suggestions.length ? `<div class="bd-suggestions"><b>Online ideas</b>${x.suggestions.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener"><b>${esc(s.name)}</b>${s.reason ? `<small>${esc(s.reason)}</small>` : ''}</a>`).join('')}</div>` : ''}
         ${x.saved && x.saved.length ? `<ul class="bd-added${x.undone ? ' undone' : ''}">${x.saved.map((s) => `<li><span aria-hidden="true">${icon(BD_IC[s.kind] || 'check', 16)}</span>${esc(s.text)}</li>`).join('')}</ul>${x.undo && x.undo.length && !x.undone ? `<button type="button" class="bd-link" data-bd="undo" data-i="${i}">Undo what was added</button>` : x.undone ? '<small class="muted">Undone.</small>' : ''}` : ''}
         ${x.closing && BD.review && i === BD.turns.length - 1 ? `<p class="bd-closing">${esc(x.closing)}</p>` : ''}</div></div>`).join('');
   const empty = `<div class="bd-empty"><span class="bd-empty-ic" aria-hidden="true">${icon('mic', 30)}</span><h2>${child ? 'Ask about your chores and stars' : 'Tell me what’s on your mind'}</h2><p>${child ? 'Hold the microphone and talk, or type below.' : 'Groceries, appointments, dinners, chores, things to do. Say it all at once, or ask a question. Nothing is saved until you review it.'}</p></div>`;
@@ -4084,7 +4270,7 @@ async function bdAsk(body) {
   const plan = asst.cleanPlan(data.plan, bdCleanCtx());
   if (body.purpose === 'events') plan.actions.forEach((a) => { if (a.kind === 'event' && a.op === 'add') a.printedEndOnly = true; });
   turn.text = String(data.heard || body.text || '').slice(0, 3000);
-  BD.turns.push({ role: 'assistant', text: plan.reply, question: plan.question, closing: plan.closing, skipped: plan.skipped });
+  BD.turns.push({ role: 'assistant', text: plan.reply, question: plan.question, closing: plan.closing, skipped: plan.skipped, suggestions: plan.suggestions });
   BD.review = plan.actions.length ? { actions: plan.actions } : (plan.question ? BD.review : null);
   BD.phase = 'idle'; bdSaveTurns(); bdPaint();
 }
@@ -4193,6 +4379,8 @@ function bdPhotoSheet(file) {
   d?.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
 }
 document.addEventListener('change', (e) => {
+  const mealSlot = e.target.dataset?.mealVisible;
+  if (mealSlot) { const hidden = hiddenSlots(); if (e.target.checked) hidden.delete(mealSlot); else hidden.add(mealSlot); setHiddenSlots(hidden); rerender(); return; }
   if (e.target.id === 'bd-photo' || e.target.id === 'bd-camera') { const file = e.target.files?.[0]; e.target.value = ''; if (file && bdViewer().role !== 'child') { e.target.closest('dialog')?.close(); bdPhotoSheet(file); } return; }
   const i = e.target.dataset?.bdTick; if (i === undefined || !BD.review) return;
   const a = BD.review.actions[Number(i)]; if (!a) return; a.on = e.target.checked;
@@ -4438,22 +4626,13 @@ const actions = {
   'pick-meal': (el) => mealPickSheet(el.dataset.day, el.dataset.slot),
   'meal-idea': (el) => mealIdeaSheet(el.dataset.id),
   'meal-library': () => librarySheet(),
-  'meal-tab': (el) => { ui.mealTab = el.dataset.v; rerender(); },
-  'meal-miss-open': () => { ui.missOpen = !ui.missOpen; rerender(); },
-  'meal-miss-send': (el) => {
-    const has = mealOnLists(); let dishes;
-    if (el.dataset.scope === 'tonight') { const ms0 = plannedOn(today()); const dn = ms0.find((m) => /dinner|supper/i.test(m.label)) || ms0[ms0.length - 1]; dishes = dn ? mealsOf(dn.p).map((m) => ({ name: m.name, ingredients: ingOf([m]) })) : []; }
-    else dishes = weekDishes(ui.mealWeek);
-    const miss = missingFor(dishes, has);
-    if (!miss.length) { toast('Nothing missing'); return; }
-    if (el.dataset.scope === 'tonight') {
-      addToListSheet('Tonight’s Dinner', hh.missingMealListGroups(miss));
-      return;
-    }
-    const to = shopList(); const phrase = clists.listPhrase(to, store.list('lists'));
-    const k = addGrocery(miss.map((m) => ({ name: m.item, src: m.for.join(', ') })), '', to);
-    toast(k ? `🛒 Sent ${k} item${k > 1 ? 's' : ''} to the ${phrase}` : `Already on the ${phrase}`);
-  },
+  'meal-tab': (el) => { ui.mealTab = el.dataset.v; ui.foodDumpOpen = false; ui.mealFiltersOpen = false; rerender(); },
+  'food-dump': () => { ui.foodDumpOpen = !ui.foodDumpOpen; ui.mealFiltersOpen = false; rerender(); },
+  'food-mode': (el) => { if (bdViewer().role === 'child') return; ui.foodDumpOpen = false; rerender(); foodDumpSheet(el.dataset.mode); },
+  'inventory-edit': (el) => { if (bdViewer().role === 'child') return; inventorySheet(el.dataset.id); },
+  'meal-filter-open': () => { ui.mealFiltersOpen = !ui.mealFiltersOpen; ui.foodDumpOpen = false; rerender(); },
+  'meal-filter-close': () => { ui.mealFiltersOpen = false; rerender(); },
+  'meal-filter-all': () => { setHiddenSlots(new Set()); ui.mealFiltersOpen = true; rerender(); },
   'recipe-to-grocery': (el) => { const m = store.get('meals', el.dataset.meal); if (m) addToListSheet(m.name, [{ title: m.name, items: ingOf([m]) }]); },
   'meal-to-grocery': (el) => {
     const { day, slot } = el.dataset; const p = planFor(day, slot); const ms = mealsOf(p); if (!ms.length) return;
@@ -4530,6 +4709,8 @@ document.addEventListener('click', (e) => {
   if (ui.funPanel && !e.target.closest('.fun-top') && !e.target.closest('dialog')) { ui.funPanel = false; rerender(); }   // the one Filter panel too
   if (ui.calWhoOpen && !e.target.closest('.who-wrap')) { ui.calWhoOpen = false; rerender(); }   // Calendar people popover: a tap outside closes it
   if (ui.mealMore && (!e.target.closest('.mt-more') || e.target.closest('.mt-menu [data-act]'))) { ui.mealMore = false; if (!e.target.closest('[data-act="meal-more"]')) rerender(); }   // Meals ⋯ menu: a tap outside, or on an item, closes it
+  if (ui.foodDumpOpen && !e.target.closest('.food-dump-wrap')) { ui.foodDumpOpen = false; rerender(); }
+  if (ui.mealFiltersOpen && !e.target.closest('.meal-filter-wrap')) { ui.mealFiltersOpen = false; rerender(); }
   const el = e.target.closest('[data-act]');
   if (!el || el.closest('dialog')) return;
   const a = el.dataset.act;
@@ -4582,7 +4763,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-29-tonight-list-1';
+const APP_BUILD = '2026-12-29-food-dump-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

@@ -4,6 +4,7 @@
 //   review rules  one checkbox per row, "Save N selected", own confirmation for risky changes
 // Tested in test/assistant.test.mjs.
 import { iso, pad } from './util.js';
+import { cleanRecipe, cleanInventoryItem, cleanSuggestions } from './food-dump.js';
 
 const fromIso = (s) => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
 const ISO_RX = /^\d{4}-\d{2}-\d{2}$/;
@@ -21,8 +22,8 @@ export function counter(sec, max = MAX_RECORD_SEC) {
   return `${f(Math.min(Math.max(0, sec), max))} of ${f(max)}`;
 }
 export const saveLabel = (n) => (n ? `Save ${n} selected` : 'Nothing selected');
-export const KIND_LABEL = { recipe: 'Recipes', coupon: 'Coupons', template: 'Template copy', shopping: 'Shopping', event: 'Calendar', todo: 'To-do', meal: 'Meal plan', chore: 'Chore', routine: 'Routine', reward: 'Reward', stars: 'Stars', leftover: 'Leftover', place: 'Saved place', person: 'Person', sitter_step: 'Babysitter guide', sitter_guide: 'Babysitter guide' };
-export const KIND_COLLECTION = { recipe: 'meals', coupon: 'coupons', shopping: 'grocery', event: 'events', todo: 'todos', meal: 'mealPlan', chore: 'chores', routine: 'chores', reward: 'rewards', leftover: 'leftovers', place: 'funSaved', person: 'members', sitter_step: 'sitter' };
+export const KIND_LABEL = { recipe: 'Recipes', coupon: 'Coupons', template: 'Template copy', shopping: 'Shopping', event: 'Calendar', todo: 'To-do', meal: 'Meal plan', chore: 'Chore', routine: 'Routine', reward: 'Reward', stars: 'Stars', leftover: 'Leftover', inventory: 'Inventory', place: 'Saved place', person: 'Person', sitter_step: 'Babysitter guide', sitter_guide: 'Babysitter guide' };
+export const KIND_COLLECTION = { recipe: 'meals', coupon: 'coupons', shopping: 'grocery', event: 'events', todo: 'todos', meal: 'mealPlan', chore: 'chores', routine: 'chores', reward: 'rewards', leftover: 'leftovers', inventory: 'inventory', place: 'funSaved', person: 'members', sitter_step: 'sitter' };
 /** Changes that each need their own "are you sure", naming the item. */
 export const needsConfirm = (a) => a.op === 'delete' || a.op === 'redeem' || a.op === 'share';
 /** What a child's device may do: tick their own chores and routines, spend their own stars. */
@@ -76,7 +77,8 @@ export function buildContext(doc, opts) {
       stars: [...kidIds].map((id) => ({ child: id, stars: opts.stars ? opts.stars(id) : 0 })),
       rewards: rewards.slice(0, 40).map((r) => pick(r, ['id', 'title', 'cost'])),
       meal_plan: live(doc, 'mealPlan').filter((p) => !p.date || soon(p.date)).sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).slice(0, 80).map((p) => ({ id: p.id, date: p.date || '', slot: p.slot, food: opts.planName ? opts.planName(p) : '', unscheduled: !p.date, prep:p.prep })).filter((p) => p.food),
-      recipes: live(doc, 'meals').slice(0, 120).map((m) => pick(m, ['id', 'name'])),
+      recipes: live(doc, 'meals').slice(0, 120).map((m) => ({ ...pick(m, ['id', 'name', 'kind', 'category', 'serves']), ingredients: Array.isArray(m.ingredients) ? m.ingredients.slice(0, 80) : [] })),
+      inventory: live(doc, 'inventory').slice(0, 200).map((i) => pick(i, ['id', 'name', 'quantity', 'note'])),
       leftovers: live(doc, 'leftovers').filter((l) => !l.done).map((l) => pick(l, ['id', 'name', 'made', 'useBy'])),
       holidays: live(doc, 'holidays').slice(0, 30).map((h) => pick(h, ['id', 'name', 'date', 'start', 'end', 'adults', 'kids'])),
       important_dates: live(doc, 'dates').slice(0, 60).map((d) => pick(d, ['label', 'date', 'kind'])),
@@ -106,6 +108,7 @@ export function buildContext(doc, opts) {
  */
 export function cleanPlan(raw, ctx) {
   const actions = []; const skipped = [];
+  const suggestions = ctx.viewer?.role === 'child' ? [] : cleanSuggestions(raw && raw.suggestions);
   const skip = (name, reason) => { const n = tidy(name, 80); if (n) skipped.push({ name: cap(n), reason: tidy(reason, 160) || 'I couldn’t add this.' }); };
   for (const s of raw && Array.isArray(raw.skipped) ? raw.skipped.slice(0, 20) : []) skip(s && s.name, s && s.reason);
   const members = new Set(ctx.memberIds || []); const kids = new Set(ctx.kidIds || []);
@@ -142,12 +145,14 @@ export function cleanPlan(raw, ctx) {
         const days = [...new Set((Array.isArray(r.days) ? r.days : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))].sort();
         if (!kid) skip(title, kids.size ? 'I couldn’t tell which child this is for.' : 'Add a child in Settings first; chores belong to a child.');
         else out.push({ op, kind: steps.length ? 'routine' : 'chore', title, kid, stars: stars || 1, days, steps });
+      } else if (kind === 'inventory') {
+        const item = cleanInventoryItem({ name: title, quantity: r.quantity, note: r.notes });
+        if (item) out.push({ op, kind, title: item.name, quantity: item.quantity, note: item.note });
       } else if (kind === 'recipe') {
-        // Read from a picture: saved only with what was actually legible; nothing readable means nothing saved.
-        const ingredients = (Array.isArray(r.items) ? r.items : []).map((x) => tidy(x, 80)).filter(Boolean).slice(0, 60);
-        const directions = String(r.notes || '').replace(/[ \t]+/g, ' ').trim().slice(0, 4000);
-        if (!ingredients.length && !directions) skip(title, 'I couldn’t read a recipe there.');
-        else out.push({ op, kind, title, ingredients, directions, meal: ['meat', 'dairy', 'pareve'].includes(r.slot) ? r.slot : '' });
+        // Pictures, recordings and recipe pages all use the same review shape; unreadable details stay empty.
+        const recipe = cleanRecipe({ name: title, ingredients: r.items, directions: r.notes, kind: r.slot, serves: r.serves, category: r.category, source: r.source });
+        if (!recipe) skip(title, 'I couldn’t read a recipe there.');
+        else out.push({ op, kind, title: recipe.name, ingredients: recipe.ingredients, directions: recipe.directions, meal: recipe.kind, serves: recipe.serves, category: recipe.category, source: recipe.source });
       } else if (kind === 'coupon') out.push({ op, kind, title, store: tidy(r.location, 60), expires: date, code: tidy((Array.isArray(r.items) ? r.items : [])[0], 60), notes: tidy(r.notes, 200) });
       else if (kind === 'reward') out.push({ op, kind, title, stars: stars || 1 });
       else if (kind === 'stars') { if (!kid || !stars) skip(title, 'I need a child and a number of stars.'); else out.push({ op, kind, title, kid, stars: Math.min(stars, 50) }); }
@@ -171,6 +176,7 @@ export function cleanPlan(raw, ctx) {
       } else {
         const patch = {};
         if(r.location && kind==='event')patch.location=tidy(r.location,300);
+        if(kind==='inventory'){if(r.quantity)patch.quantity=tidy(r.quantity,60);if(r.notes)patch.notes=tidy(r.notes,160);}
         if(r.notes && (kind==='event'||kind==='todo'))patch.notes=tidy(r.notes,1000);
         if(kind==='meal' && validDate(r.prep_date) && validTime(r.prep_time) && r.notes)patch.prep={text:tidy(r.notes,300),date:r.prep_date,time:r.prep_time};
         if(kind==='todo'){if(['daily','weekly','monthly','yearly'].includes(r.repeat))patch.recur={freq:r.repeat};if(start && remind)patch.reminderTime=start;}
@@ -199,7 +205,7 @@ export function cleanPlan(raw, ctx) {
     reply: tidy(raw && raw.reply, 600) || (actions.length ? 'Got it! Here’s what I put together.' : skipped.length ? 'I couldn’t add that.' : 'I’m not sure what to do with that.'),
     closing: tidy(raw && raw.closing, 160),
     question: tidy(raw && raw.question, 300),
-    actions, skipped,
+    actions, skipped, suggestions,
   };
 }
 /** Rows that will really be saved: ticked, and not already on the list. */

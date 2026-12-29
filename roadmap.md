@@ -130,3 +130,10 @@
 # Calendar day containment (Dec 29)
 - [x] Keep all visible entries and +N more inside each day block, including Month.
 - [x] Verify crowded days and full-day access on phone, tablet and desktop across calendar views.
+
+# Meals, Inventory and Food Dump (approved Dec 29)
+- [x] Replace Meals bottom actions with the week-date Add week to list button and meal filter icon; remove Tonight & missing ingredients.
+- [x] Add synced Inventory and the five approved Food Dump options with approval before saving.
+- [x] Add Food Dump capabilities to Brain Dump without changing its existing review behavior.
+- [x] Test sync, review rules, AI request validation and phone/desktop Meals flows.
+

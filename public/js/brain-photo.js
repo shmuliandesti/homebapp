@@ -5,6 +5,7 @@ export const PURPOSES = [
   { key: 'events', label: 'School or events', hint: 'Add dated events from a notice or school calendar', ask: 'Add the dated events in this picture to the calendar.' },
   { key: 'meals', label: 'Meal plan', hint: 'Plan the dishes in this picture', ask: 'Plan meals from this picture.' },
   { key: 'recipe', label: 'New recipe', hint: 'Save the recipe in this picture', ask: 'Save the recipe in this picture.' },
+  { key: 'inventory', label: 'Fridge or pantry', hint: 'Add the visible food to Inventory', ask: 'Add the visible food in this picture to Inventory.' },
   { key: 'coupon', label: 'Coupon', hint: 'Add this coupon to Coupons', ask: 'Add the coupon in this picture.' },
 ];
 export const purposeOf = (key) => PURPOSES.find((p) => p.key === key) || null;

@@ -63,6 +63,18 @@ export const Route = createFileRoute("/api/brain")({
           return fail(text ? "too long" : "unclear", text ? 413 : 422);
         }
 
+        let page: { url: string; text: string } | undefined;
+        const urlMatch = !(image instanceof Blob) && !(audio instanceof Blob) ? /https?:\/\/[^\s<>"']+/i.exec(text) : null;
+        if (urlMatch && /recipe|cook|ingredient|from this|import|save|add/i.test(text)) {
+          const food = await import("@/lib/food-dump-ai.server");
+          try { page = await food.fetchPublicRecipePage(urlMatch[0]); }
+          catch (error) {
+            if (error instanceof food.FoodInputError) return fail(error.message, 422);
+            throw error;
+          }
+        }
+        const wantsWeb = /online|what can i make|what.*make|recipe ideas|suggest.*recipe|ideas.*recipe/i.test(text);
+
         try {
           const result = await ai.understand({
             ...(image instanceof Blob && purpose.success
@@ -71,6 +83,8 @@ export const Route = createFileRoute("/api/brain")({
                 ? { audio }
                 : { text }),
             context: context.data,
+            ...(page ? { page } : {}),
+            web: wantsWeb,
           });
           if (!result.ok) return fail(result.error, 422);
           return Response.json(
