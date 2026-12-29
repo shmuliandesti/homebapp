@@ -1,37 +1,38 @@
 :root {
-  /* Theme: Pastel (picked by Esti, 2026-11-06). Every color in the app comes from this block,
-     so another theme is a drop-in replacement of these variables. */
-  --bg: #FAF7F2; --card: #FFFFFF; --ink: #293D36; --muted: #5F6B62; --line: #E7E0D2;
-  --brand: #768A72; --brand-ink: #FFFFFF; --brand-soft: #E8EEE7; --brand-deep: #4D6653; --focus: #B5623F;
+  /* Warm Hearth palette (Dec 29): the six colors from the owner's reference. */
+  --warm-ivory: #F8F6EF; --pale-sage: #E8EEE4; --soft-sage: #A8B99A;
+  --deep-sage: #526B55; --clean-white: #FFFFFF; --natural-beige: #D9C7A6;
+  --bg: var(--warm-ivory); --card: var(--clean-white); --ink: #293D36; --muted: var(--deep-sage); --line: var(--pale-sage);
+  --brand: var(--deep-sage); --brand-ink: var(--clean-white); --brand-soft: var(--pale-sage); --brand-deep: var(--deep-sage); --focus: var(--soft-sage);
   --warn: #B4652A; --warn-soft: #FCEBDD; --warn-ink: #8A5A05;
   --bad: #B0413A; --bad-soft: #FBE2E0; --bad-ink: #8C2E3A;
-  --good: #2F7D5C; --good-soft: #DDF3E9; --good-ink: #245E3A; --match-ink: #245E3A;
-  --gold: #E6B93E; --gold-soft: #FDF3D3; --gold-ink: #7C5B07; --gold-done-ink: #776C5A; --highlight: #FFE08A;
-  --shabbos: #6B5BA8; --shabbos-2: #8A7CC4; --shabbos-soft: #EEE9FA; --shabbos-day: #F6F3FD; --shabbos-line: #DCD3F3;
-  --shabbos-card-a: #E7DDFB; --shabbos-card-b: #D8ECF7; --shabbos-card-ink: #2D2933; --shabbos-muted: #5A5370;
-  --family: #B9E3E8;                       /* "Everyone" */
-  --on-color: #FFFFFF;                     /* text on brand / dark fills */
+  --good: var(--deep-sage); --good-soft: var(--pale-sage); --good-ink: var(--deep-sage); --match-ink: var(--deep-sage);
+  --gold: var(--natural-beige); --gold-soft: var(--warm-ivory); --gold-ink: var(--ink); --gold-done-ink: var(--ink); --highlight: var(--soft-sage);
+  --shabbos: var(--deep-sage); --shabbos-2: var(--soft-sage); --shabbos-soft: var(--pale-sage); --shabbos-day: var(--warm-ivory); --shabbos-line: var(--natural-beige);
+  --shabbos-card-a: var(--pale-sage); --shabbos-card-b: var(--warm-ivory); --shabbos-card-ink: var(--ink); --shabbos-muted: var(--deep-sage);
+  --family: var(--soft-sage);                       /* "Everyone" */
+  --on-color: var(--clean-white);                     /* text on brand / dark fills */
   --on-person: #2D2933; --strip-ink: #2D2933; /* text on the pastel person colors */
-  --surface-2: #FFFCF7; --surface-3: #ECEDE4; --chip-bg: #F2ECDF; --seg-bg: #EEE7D9; --input-bg: #FFFFFF; --track: #EEE7D9;
-  --tick-line: #CFC6B4; --switch-off: #CFC6B4;
-  --meat-soft: #FBE1E6; --meat-ink: #8C2E45; --dairy-soft: #DFEEFB; --dairy-ink: #2A5786; --pareve-soft: #DDF3E9; --pareve-ink: #2B6A4D;
-  --note-bg: #FBF8F1; --note-ink: #3F4A42; --toast-bg: #2C3A33;
-  --time-hit-bg: #FFF6D6; --time-hit-ink: #6B5310;
-  --fab-shadow: rgba(92,122,99,.30); --multi-shadow: none;
+  --surface-2: var(--warm-ivory); --surface-3: var(--pale-sage); --chip-bg: var(--pale-sage); --seg-bg: var(--pale-sage); --input-bg: var(--clean-white); --track: var(--pale-sage);
+  --tick-line: var(--natural-beige); --switch-off: var(--natural-beige);
+  --meat-soft: var(--warm-ivory); --meat-ink: var(--deep-sage); --dairy-soft: var(--pale-sage); --dairy-ink: var(--deep-sage); --pareve-soft: var(--pale-sage); --pareve-ink: var(--deep-sage);
+  --note-bg: var(--warm-ivory); --note-ink: var(--ink); --toast-bg: var(--deep-sage);
+  --time-hit-bg: var(--pale-sage); --time-hit-ink: var(--ink);
+  --fab-shadow: rgba(82,107,85,.30); --multi-shadow: none;
   --wm-yellow: #FFC220; --wm-blue: #0071DC; --wm-blue-soft: #E8F1FC; --wm-blue-ink: #0B4F9C;
-  --r: 20px; --r-sm: 14px; --shadow: 0 1px 3px rgba(60,50,30,.05);
+  --r: 20px; --r-sm: 14px; --shadow: 0 1px 3px rgba(82,107,85,.08);
   /* Clean UI (HubSpot crisp + Modern Bento, Esti picked 2026-12-19): hairline cards, dark slate hero cards. */
-  --hairline: #EEE7DD; --row-line: #EEEAE1; --tile-on: #F2F6EF; --seg-shadow: rgba(16,24,40,.10);
-  --hero: #3C5744; --hero-ink: #FFFFFF; --hero-muted: #C3D0C2; --hero-line: #56705C; --hero-pink: #F4C7AE; --hero-mint: #C9E8CF;
-  --lav: #F5F3FF; --lav-line: #DDD6FE; --lav-ink: #6D28D9; --amber-ink: #B45309; --good-strong: #047857;
-  /* Warm Hearth (Dec 20): warm ivory, sage, a touch of terracotta, serif headings. */
-  --terra: #C26D53; --terra-soft: #F7E6DA; --terra-ink: #8E4628;
-  --shadow-card: 0 3px 18px -7px rgba(76, 58, 36, .13); --shadow-float: 0 14px 34px -12px rgba(60,50,30,.32);
+  --hairline: var(--pale-sage); --row-line: var(--pale-sage); --tile-on: var(--pale-sage); --seg-shadow: rgba(82,107,85,.10);
+  --hero: var(--deep-sage); --hero-ink: var(--clean-white); --hero-muted: var(--pale-sage); --hero-line: var(--soft-sage); --hero-pink: var(--natural-beige); --hero-mint: var(--pale-sage);
+  --lav: var(--warm-ivory); --lav-line: var(--natural-beige); --lav-ink: var(--deep-sage); --amber-ink: #B45309; --good-strong: var(--deep-sage);
+  /* Warm Hearth: warm ivory, sage, clean white and natural beige. */
+  --terra: var(--natural-beige); --terra-soft: var(--warm-ivory); --terra-ink: var(--ink);
+  --shadow-card: 0 3px 18px -7px rgba(82,107,85,.13); --shadow-float: 0 14px 34px -12px rgba(82,107,85,.24);
   --font-head: "Lora", Georgia, "Times New Roman", serif;
   --font: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --store-red: #CC0000; --store-blue: #003B71;
   --swipe-trash: #C44B3F;                  /* the red behind a row you swipe to delete */
-  --nav-shadow: 0 -4px 20px -12px rgba(76,58,36,.18);
+  --nav-shadow: 0 -4px 20px -12px rgba(82,107,85,.18);
   --tab-h: 68px;
   color-scheme: light;
 }

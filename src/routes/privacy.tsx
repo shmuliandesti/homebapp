@@ -5,7 +5,7 @@ import type { CSSProperties } from "react";
 // belongs to the home page only.
 const page: CSSProperties = {
   minHeight: "100vh",
-  background: "#FAF7F2",
+  background: "#F8F6EF",
   color: "#293D36",
   fontFamily: "Nunito, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
   lineHeight: 1.6,
@@ -14,7 +14,7 @@ const page: CSSProperties = {
 const wrap: CSSProperties = { maxWidth: 720, margin: "0 auto" };
 const h1: CSSProperties = { fontFamily: "Lora, Georgia, serif", fontSize: 32, margin: "0 0 4px" };
 const h2: CSSProperties = { fontFamily: "Lora, Georgia, serif", fontSize: 21, margin: "32px 0 8px" };
-const link: CSSProperties = { color: "#4D6653", fontWeight: 700 };
+const link: CSSProperties = { color: "#526B55", fontWeight: 700 };
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
@@ -52,7 +52,7 @@ function Privacy() {
           </a>
         </p>
         <h1 style={{ ...h1, marginTop: 16 }}>Privacy policy</h1>
-        <p style={{ margin: 0, color: "#5F6B62" }}>Last updated December 24, 2026</p>
+        <p style={{ margin: 0, color: "#526B55" }}>Last updated December 24, 2026</p>
 
         <h2 style={h2}>Your family's information</h2>
         <p>

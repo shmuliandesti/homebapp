@@ -7,7 +7,7 @@ export const WIDGET_DAYS = 7; // a week ahead, so widgets stay right past midnig
 
 const SLOT_LABELS = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack', 'shabbos-dinner': 'Shabbos dinner', 'shabbos-lunch': 'Shabbos lunch', 'seudah-shlishit': 'Seudah shlishit', motzei: 'Motzei Shabbos' };
 const SLOT_ORDER = ['breakfast', 'lunch', 'shabbos-dinner', 'dinner', 'shabbos-lunch', 'seudah-shlishit', 'motzei', 'snack'];
-const FAMILY_COLOR = '#5E8C7A';
+const FAMILY_COLOR = '#526B55';
 
 const live = (doc, c) => (doc[c] || []).filter((x) => x && !x.deleted);
 

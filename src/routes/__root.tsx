@@ -21,15 +21,15 @@ const screen: CSSProperties = {
   padding: 16,
   textAlign: "center",
   fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
-  background: "#FBF7F8",
-  color: "#2B2530",
+  background: "#F8F6EF",
+  color: "#293D36",
 };
 const button: CSSProperties = {
   display: "inline-block",
   marginTop: 20,
   padding: "10px 18px",
   borderRadius: 12,
-  border: "1px solid #D9CCD3",
+  border: "1px solid #E8EEE4",
   background: "#FFFFFF",
   color: "inherit",
   font: "inherit",
@@ -88,7 +88,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         name: "description",
         content: "Family calendar, chores, meals, groceries and budget in one calm place.",
       },
-      { name: "theme-color", content: "#F6F1E7" },
+      { name: "theme-color", content: "#F8F6EF" },
       { property: "og:title", content: "Home Base" },
       {
         property: "og:description",
