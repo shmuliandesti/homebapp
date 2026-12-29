@@ -1736,7 +1736,7 @@ function viewMealsBento() {
   const dMiss = missingFor(dMeals.map((m) => ({ name: m.name, ingredients: ingOf([m]) })), has);
   const hero = xHero({ eyebrow: 'Tonight’s Dinner', tag: dk && kosher() ? dk : '', title: dn ? esc(planName(dn.p)) : 'Nothing planned for tonight yet',
     attrs: dn ? '' : `data-act="pick-meal" data-day="${t}" data-slot="dinner" role="button" tabindex="0"`, cls: dn ? '' : 'tap',
-    foot: dn ? `${dn.p.time ? `<span>${esc(fmtTime(dn.p.time))}</span>` : ''}${dn.p.note ? `<span>${esc(dn.p.note)}</span>` : ''}${dn.p.prep ? '<span>Prep Ahead · '+esc(dn.p.prep.text)+'</span>' : ''}<span>${dMeals.length} dish${dMeals.length === 1 ? '' : 'es'}</span>${dMiss.length ? `<button type="button" class="x-link" data-act="meal-miss-send" data-scope="tonight">+ ${esc(listName(clists.listName(shopList(), store.list('lists'))))} (${dMiss.length})</button>` : '<span>All ingredients on your lists ✓</span>'}<button type="button" class="x-link plain" data-act="pick-meal" data-day="${t}" data-slot="${esc(dn.slot || 'dinner')}">Edit</button>`
+    foot: dn ? `${dn.p.time ? `<span>${esc(fmtTime(dn.p.time))}</span>` : ''}${dn.p.note ? `<span>${esc(dn.p.note)}</span>` : ''}${dn.p.prep ? '<span>Prep Ahead · '+esc(dn.p.prep.text)+'</span>' : ''}<span>${dMeals.length} dish${dMeals.length === 1 ? '' : 'es'}</span>${dMiss.length ? `<button type="button" class="x-link" data-act="meal-miss-send" data-scope="tonight">+ Add to List</button>` : '<span>All ingredients on your lists ✓</span>'}<button type="button" class="x-link plain" data-act="pick-meal" data-day="${t}" data-slot="${esc(dn.slot || 'dinner')}">Edit</button>`
       : '<span>Tap to pick tonight’s dinner</span>' });
   const weekMiss = missingFor(weekDishes(s), has);
   const open = !!ui.missOpen;
@@ -4446,6 +4446,10 @@ const actions = {
     else dishes = weekDishes(ui.mealWeek);
     const miss = missingFor(dishes, has);
     if (!miss.length) { toast('Nothing missing'); return; }
+    if (el.dataset.scope === 'tonight') {
+      addToListSheet('Tonight’s Dinner', hh.missingMealListGroups(miss));
+      return;
+    }
     const to = shopList(); const phrase = clists.listPhrase(to, store.list('lists'));
     const k = addGrocery(miss.map((m) => ({ name: m.item, src: m.for.join(', ') })), '', to);
     toast(k ? `🛒 Sent ${k} item${k > 1 ? 's' : ''} to the ${phrase}` : `Already on the ${phrase}`);
@@ -4578,7 +4582,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-29-meal-tabs-1';
+const APP_BUILD = '2026-12-29-tonight-list-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

@@ -2,6 +2,7 @@ import { addDays, iso, parse } from './util.js';
 export const mapsUrl = address => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(String(address).trim())}`;
 export const recipeMatches = (r, kind, kosherOn) => !kosherOn || !kind || r.kind === kind;
 export const showMealShabbosCards = (day, kosherOn) => kosherOn && [5, 6].includes(parse(day).getDay());
+export const missingMealListGroups = missing => missing.map(m => ({ title: m.for.join(', '), items: [m.item] }));
 // Empty selections mean all; selections within a group are OR, groups combine with AND.
 export function recipeFilterMatches(r, categories = [], statuses = [], kosherOn = true) {
   return (!categories.length || categories.includes(r.category || '__none')) &&

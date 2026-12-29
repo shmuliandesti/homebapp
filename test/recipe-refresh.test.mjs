@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recipeFilterMatches, leftoverInWeek, showMealShabbosCards } from '../public/js/household.js';
+import { recipeFilterMatches, leftoverInWeek, showMealShabbosCards, missingMealListGroups } from '../public/js/household.js';
+
+test('Tonight’s Dinner passes missing ingredients and their dish names to the list chooser', () => {
+  assert.deepEqual(missingMealListGroups([{item:'Carrots',for:['Soup','Salad']},{item:'Onion',for:['Soup']}]), [
+    {title:'Soup, Salad',items:['Carrots']}, {title:'Soup',items:['Onion']}
+  ]);
+  assert.deepEqual(missingMealListGroups([]), []);
+});
 
 test('meal Shabbos cards show only on the current Friday or Saturday for kosher users', () => {
   for (const day of ['2026-12-27','2026-12-28','2026-12-29','2026-12-30','2026-12-31']) assert.equal(showMealShabbosCards(day,true),false);
