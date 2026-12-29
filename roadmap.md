@@ -115,3 +115,7 @@
 # Chore person icons (Dec 28)
 - [x] Replace written assignee names with person icons beside the arrows on chores and routines, including shared chores.
 - [x] Verify Day/Week, routines, shared icons and phone/desktop layout.
+
+# Completed chores (Dec 29)
+- [ ] Hide completed chores and routines by default; add Show completed for Day and Week while retaining Done.
+- [ ] Test filtering and verify completion, showing, hiding and undo in the running app.

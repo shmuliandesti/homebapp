@@ -9,6 +9,11 @@ export function choreEmoji(c) {
   return e;
 }
 // Filter: '' = Everyone; a kid id that no longer exists falls back to Everyone.
+// Completed items are opt-in in the working views; Done always shows only completions.
+export function visibleChoreRows(rows, section, showCompleted = false) {
+  return rows.filter((r) => section === 'done' ? r.done :
+    (showCompleted || !r.done) && (section !== 'routines' || stepsOf(r.c).length > 0));
+}
 export function pickKid(sel, kidIds) {
   return sel && kidIds.includes(sel) ? sel : '';
 }

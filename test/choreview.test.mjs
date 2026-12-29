@@ -36,3 +36,22 @@ test('rewards: ring fill', () => {
   assert.equal(ringPct(-3, 10), 0);
   assert.equal(ringPct(0, 0), 100);
 });
+
+import { visibleChoreRows } from '../public/js/choreview.js';
+test('completed chores and routines are hidden unless Show completed is selected', () => {
+  const rows = [
+    { c: { id: 'open' }, done: false }, { c: { id: 'done' }, done: true },
+    { c: { id: 'routine-open', steps: [{ title: 'Brush teeth' }] }, done: false },
+    { c: { id: 'routine-done', steps: [{ title: 'Brush teeth' }] }, done: true },
+  ];
+  const ids = (section, show) => visibleChoreRows(rows, section, show).map((r) => r.c.id);
+  assert.deepEqual(ids('tasks'), ['open', 'routine-open']);
+  assert.deepEqual(ids('routines'), ['routine-open']);
+  assert.deepEqual(ids('tasks', true), ['open', 'done', 'routine-open', 'routine-done']);
+  assert.deepEqual(ids('routines', true), ['routine-open', 'routine-done']);
+});
+test('Done shows only completed items regardless of the Show completed choice', () => {
+  const rows = [{c: {}, done: false}, {c: {}, done: true}];
+  assert.deepEqual(visibleChoreRows(rows, 'done'), [rows[1]]);
+  assert.deepEqual(visibleChoreRows(rows, 'done', true), [rows[1]]);
+});
