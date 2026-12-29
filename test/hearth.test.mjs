@@ -50,8 +50,8 @@ test('Routines show only tasks with steps; Tasks and Done retain both kinds', ()
   assert.deepEqual(taskRows(rows, 'done', hasSteps), rows);
 });
 
-test('Home leftover cards open Leftovers; dinner and planner cards open the weekly menu', () => {
-  assert.equal(mealTabForCard('leftovers'), 'leftovers');
+test('Home leftover, dinner and planner cards open the weekly menu', () => {
+  assert.equal(mealTabForCard('leftovers'), 'week');
   assert.equal(mealTabForCard('meals'), 'week');
 });
 

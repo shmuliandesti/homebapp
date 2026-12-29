@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recipeFilterMatches, leftoverInWeek } from '../public/js/household.js';
+import { recipeFilterMatches, leftoverInWeek, showMealShabbosCards } from '../public/js/household.js';
+
+test('meal Shabbos cards show only on the current Friday or Saturday for kosher users', () => {
+  for (const day of ['2026-12-27','2026-12-28','2026-12-29','2026-12-30','2026-12-31']) assert.equal(showMealShabbosCards(day,true),false);
+  for (const day of ['2027-01-01','2027-01-02']) {
+    assert.equal(showMealShabbosCards(day,true),true);
+    assert.equal(showMealShabbosCards(day,false),false);
+  }
+});
 
 test('recipes start unfiltered, including missing categories and statuses', () => {
   assert.equal(recipeFilterMatches({}), true);

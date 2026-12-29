@@ -1726,9 +1726,9 @@ function xMealDay(day, has, label) {
     ${filled.join('') || '<p class="x-empty" style="padding:2px 0 6px">Nothing planned.</p>'}</div>`;
 }
 function viewMealsBento() {
-  const tab = ui.mealTab || 'week'; const t = today(); const s = ui.mealWeek;
+  const tab = ui.mealTab === 'recipes' ? 'recipes' : 'week'; const t = today(); const s = ui.mealWeek;
   const has = mealOnLists();
-  const seg = xSeg('meal-tab', tab, [['week', 'This Week'], ['recipes', 'Recipes'], ['leftovers', 'Leftovers'], ['shabbos', 'Shabbos']], 'Meals view');
+  const seg = xSeg('meal-tab', tab, [['week', 'This Week'], ['recipes', 'Recipes']], 'Meals view');
   const days = [...Array(7)].map((_, i) => addDays(s, i));
   // Tonight's dinner hero
   const ms0 = plannedOn(t); const dn = ms0.find((m) => /dinner|supper/i.test(m.label)) || ms0[ms0.length - 1];
@@ -1745,20 +1745,21 @@ function viewMealsBento() {
     { right: xBadge(String(weekMiss.length), weekMiss.length ? 'rose' : 'good') });
   const legend = '<div class="x-legend"><span><span class="x-ing have">✓ on a list</span></span><span><span class="x-ing miss">missing</span></span></div>';
   let body = '';
-  if (tab === 'leftovers') { body = leftoversCard(); } else if (tab === 'recipes') {
+  if (tab === 'recipes') {
     const rs = filteredRecipes();
     body = `${recipeFilterMenu()}<div class="recipe-shelf">${rs.map((m) => sw.swipeRow(m.id, m.name, `<button type="button" class="recipe-shelf-row" data-act="view-recipe" data-id="${esc(m.id)}"><span class="recipe-symbol">${icon('utensils', 26)}</span><span><b>${esc(m.name)}</b>${recipeMetadata(m)}</span>${icon('chevron', 18)}</button>`, 'div', 'rc-swipe')).join('') || recipeEmpty()}</div><button type="button" class="meal-primary" data-act="meal-library">${icon('book', 24)}<span>Recipe library<small>Add recipes and manage categories</small></span></button>`;
-  } else if (tab === 'shabbos') {
-    const fri = days.find((d) => dow(d) === 5) || addDays(s, 5); const sat = addDays(fri, 1); const sh = ui.shabbos;
-    const shHero = kosher() && sh && !sh.error ? `<div class="x-tiles">${xTile({ label: 'Candle Lighting', value: esc(sh.candles || '—'), sub: sh.candlesDate ? esc(fmtDate(sh.candlesDate, { weekday: 'long', month: 'short', day: 'numeric' })) : '', tag: 'div', cls: 'lav' })}${xTile({ label: 'Havdalah', value: esc(sh.havdalah || '—'), sub: sh.parsha ? esc(sh.parsha.replace(/^Parashat\s+/, 'Parshas ')) : '', tag: 'div' })}</div>` : '';
-    body = shHero + xCard('Shabbos Menu', legend + xMealDay(fri, has, `Erev Shabbos · ${fmtDate(fri, { weekday: 'short', month: 'short', day: 'numeric' })}`) + xMealDay(sat, has, `Shabbos · ${fmtDate(sat, { weekday: 'short', month: 'short', day: 'numeric' })}`));
   } else {
     // Approved preview: one row per day (tonight first in colour); a row opens that day's full plan right under it.
     const openDay = ui.mealDay || null;
-    body = `<div class="meal-week">${days.map((d) => { const ms = plannedOn(d); const dn = ms.find((m) => /dinner|supper/i.test(m.label)) || ms[ms.length - 1]; const on = openDay === d;
+    body = `${mealShabbosCards(t)}<div class="meal-week">${days.map((d) => { const ms = plannedOn(d); const dn = ms.find((m) => /dinner|supper/i.test(m.label)) || ms[ms.length - 1]; const on = openDay === d;
       return `<section class="meal-day ${d === t ? 'tonight' : ''}"><button type="button" class="meal-day-row" data-act="meal-day" data-day="${d}" aria-expanded="${on}"><b>${d === t ? 'Tonight' : esc(fmtDate(d, { weekday: 'short' }))}</b><span>${dn ? esc(planName(dn.p)) : '<i>Nothing planned</i>'}${ms.length > 1 ? ` <small>+${ms.length - 1} more</small>` : ''}</span>${icon('chevron', 18)}</button>${on ? `<div class="meal-day-body">${legend}${xMealDay(d, has)}</div>` : ''}</section>`; }).join('')}</div>`;
   }
   return { top: seg, body, details: tab === 'week' ? `<details class="meal-details"><summary>Tonight & missing ingredients</summary>${hero}${miss}</details>` : '' };
+}
+function mealShabbosCards(day) {
+  const sh = ui.shabbos;
+  if (!hh.showMealShabbosCards(day, kosher()) || !sh || sh.error) return '';
+  return `<div class="x-tiles meal-shabbos-cards" role="group" aria-label="Shabbos times">${xTile({ label: 'Candle Lighting', value: esc(sh.candles || '—'), sub: sh.candlesDate ? esc(fmtDate(sh.candlesDate, { weekday: 'long', month: 'short', day: 'numeric' })) : '', tag: 'div', cls: 'lav' })}${xTile({ label: 'Havdalah', value: esc(sh.havdalah || '—'), sub: sh.parsha ? esc(sh.parsha.replace(/^Parashat\s+/, 'Parshas ')) : '', tag: 'div' })}</div>`;
 }
 const recipeStatusLabel = k => ({ meat: 'Meat', dairy: 'Dairy', pareve: 'Parve' }[k] || k);
 const filteredRecipes = () => store.list('meals').filter(m => hh.recipeFilterMatches(m, ui.recipeCategories, ui.recipeStatuses, kosher())).sort((a,b) => a.name.localeCompare(b.name));
@@ -1829,7 +1830,7 @@ function mealIdeaSheet(id) {
 function viewMeals() {
   const s = ui.mealWeek; const hidden = hiddenSlots();
   const hiddenNames = [...hidden].map((k) => k === 'holidays' ? 'Holiday meals' : slotLabel(k)).filter(Boolean);
-  const xb = viewMealsBento(); const planning = !['recipes', 'leftovers'].includes(ui.mealTab);
+  const xb = viewMealsBento(); const planning = ui.mealTab !== 'recipes';
   return `${xb.top}${planning ? `<div class="meal-week-nav" role="group" aria-label="Week"><button type="button" data-act="meal-move" data-v="-7" aria-label="Previous week">${icon('chevron-left', 18)}</button><button type="button" data-act="meal-this" aria-label="Go to this week">${esc(fmtDate(s, { month: 'short', day: 'numeric' }))} – ${esc(fmtDate(addDays(s, 6), { month: 'short', day: 'numeric' }))}</button><button type="button" data-act="meal-move" data-v="7" aria-label="Next week">${icon('chevron', 18)}</button></div>` : ''}
     ${hiddenNames.length ? `<p class="small muted">Hidden on this device: ${hiddenNames.map(esc).join(', ')} · <button class="linkish" data-act="meal-view">change</button></p>` : ''}
     ${xb.body}${planning ? `<div class="meal-week-extras">${unscheduledMealsCard()}${weeklyLeftoversCard(s)}</div>` : ''}
@@ -4577,7 +4578,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-29-recipe-refresh-1';
+const APP_BUILD = '2026-12-29-meal-tabs-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

@@ -50,4 +50,4 @@ export function taskRows(rows, section, hasSteps) {
 }
 
 /** Home summaries always open their named Meals view, independent of the last selected tab. */
-export const mealTabForCard = (key) => key === 'leftovers' ? 'leftovers' : 'week';
+export const mealTabForCard = () => 'week';
