@@ -2440,8 +2440,14 @@ div.t-row { cursor: default; }
 .task-sort { display: flex; justify-content: flex-end; margin: -2px 0 6px; }
 .task-sort button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; border: 0; background: none; color: var(--muted); font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
 .task-sort .lic { transform: rotate(90deg); }
-.task-sort label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); font-size: .9rem; cursor: pointer; }
-.task-sort label input { width: 20px; height: 20px; accent-color: var(--brand); }
+.chore-view-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.chore-view-toolbar > .x-seg { flex: 1; min-width: 0; margin: 0; }
+.chore-filter-wrap { position: relative; flex: none; }
+.chore-filter-button { width: 44px; height: 44px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--card); color: var(--brand-deep); }
+.chore-filter-button.active, .chore-filter-button[aria-expanded=true] { background: var(--surface-2); border-color: var(--brand); }
+.chore-filter-options { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; width: max-content; padding: 8px 14px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--card); box-shadow: var(--shadow-card); }
+.chore-filter-options label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); font-size: .9rem; cursor: pointer; }
+.chore-filter-options input { width: 20px; height: 20px; accent-color: var(--brand); }
 .task-list { padding: 4px 18px; }
 .task-list .x-row { min-height: 62px; }
 .chore-period { display: grid; gap: 8px; margin: 0 0 16px; }

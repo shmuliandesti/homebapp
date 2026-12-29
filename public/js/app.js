@@ -51,6 +51,7 @@ const ui = {
   calWho: new Set(),    // empty = Everyone
   chorePeriod: 'day',
   choreShowCompleted: false,
+  choreFiltersOpen: false,
   choreDay: today(),
   choreWeek: startOfWeek(today()),
   recipeCat: '',
@@ -1116,16 +1117,16 @@ function routineCard({ c, k, done, personId = '' }, t, many) {
     <button type="button" class="routine-all" data-act="toggle-chore" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${t}">${done ? 'Undo routine' : 'Mark whole routine done'}</button></section>`;
 }
 
-function choreCompletedControl(sec) {
-  return sec === 'done' ? '' : `<div class="task-sort"><label><input type="checkbox" data-act="chore-show-completed" ${ui.choreShowCompleted ? 'checked' : ''}> Show completed</label></div>`;
+function choreCompletedControl() {
+  return `<div class="chore-filter-wrap"><button type="button" class="icon-btn chore-filter-button${ui.choreShowCompleted ? ' active' : ''}" data-act="chore-filter-open" aria-label="Chore filters" aria-expanded="${ui.choreFiltersOpen}" aria-controls="chore-filter-options">${icon('filter', 20)}</button>${ui.choreFiltersOpen ? `<div id="chore-filter-options" class="chore-filter-options" role="group" aria-label="Chore filter options"><label><input type="checkbox" data-act="chore-show-completed" ${ui.choreShowCompleted ? 'checked' : ''}> Show completed</label></div>` : ''}</div>`;
 }
 function tasksBento(ks, shown, all, sel, t) {
   const nDone = all.filter((r) => r.done).length; const pct = all.length ? Math.round((nDone / all.length) * 100) : 0;
   const pills = whoRow('Whose chores', 'chore-kid', 'v', [{ id: '', name: 'Everyone' }, ...ks], (m) => sel === m.id);
   const dayLabel = t === today() ? 'Today' : fmtDate(t, { weekday: 'long', month: 'short', day: 'numeric' });
   const hero = `<section class="today-progress"><span class="tp-ic" aria-hidden="true">${icon('leaf', 28)}</span><div><h2>${esc(dayLabel)}</h2><p>${nDone} of ${all.length} done</p>${xBar(pct)}</div></section>`;
-  const sec = ['routines', 'done'].includes(ui.taskSection) ? ui.taskSection : 'tasks';
-  const seg = xSeg('task-section', sec, [['tasks', 'Chores'], ['routines', 'Routines'], ['done', 'Done']], 'Chores view');
+  const sec = ui.taskSection === 'routines' ? 'routines' : 'tasks';
+  const seg = xSeg('task-section', sec, [['tasks', 'Chores'], ['routines', 'Routines']], 'Chores view');
   const byTime = (rows) => { const { timed, anytime } = choreview.splitDay(rows); return [...timed, ...anytime]; };
   const many = !sel && shown.length > 1;
   const view = ui.taskView === 'schedule' ? 'schedule' : 'person';
@@ -1140,16 +1141,13 @@ function tasksBento(ks, shown, all, sel, t) {
     const rows = order(choreview.visibleChoreRows(all, sec, ui.choreShowCompleted));
     list = rows.map((r) => routineCard(r, t, many)).join('')
       || '<section class="x-card task-list"><p class="x-empty">No routines today. A routine is a chore with sub-chores.</p></section>';
-  } else {
-    const rows = byTime(all.filter((r) => r.done));
-    list = `<section class="x-card task-list">${rows.map((r) => xTaskRow(r, t, many)).join('') || '<p class="x-empty">Nothing checked off yet today.</p>'}</section>`;
   }
-  return `${pills}${chorePeriodBar(t)}${hero}${seg}${choreCompletedControl(sec)}${sort}${list}`;
+  return `${pills}${chorePeriodBar(t)}${hero}<div class="chore-view-toolbar">${seg}${choreCompletedControl()}</div>${sort}${list}`;
 }
 function choreWeekBento(ks, shown, sel, t) {
   const week = ui.choreWeek || startOfWeek(t);
   const days = wplan.weekDays(week);
-  const sec = ['routines', 'done'].includes(ui.taskSection) ? ui.taskSection : 'tasks';
+  const sec = ui.taskSection === 'routines' ? 'routines' : 'tasks';
   const many = !sel && shown.length > 1;
   const view = ui.taskView === 'schedule' ? 'schedule' : 'person';
   const byTime = (rows) => { const { timed, anytime } = choreview.splitDay(rows); return [...timed, ...anytime]; };
@@ -1159,17 +1157,17 @@ function choreWeekBento(ks, shown, sel, t) {
   const nDone = flat.filter((r) => r.done).length; const pct = flat.length ? Math.round((nDone / flat.length) * 100) : 0;
   const pills = whoRow('Whose chores', 'chore-kid', 'v', [{ id: '', name: 'Everyone' }, ...ks], (m) => sel === m.id);
   const hero = `<section class="today-progress"><span class="tp-ic" aria-hidden="true">${icon('leaf', 28)}</span><div><h2>This week</h2><p>${nDone} of ${flat.length} done</p>${xBar(pct)}</div></section>`;
-  const seg = xSeg('task-section', sec, [['tasks', 'Chores'], ['routines', 'Routines'], ['done', 'Done']], 'Chores view');
+  const seg = xSeg('task-section', sec, [['tasks', 'Chores'], ['routines', 'Routines']], 'Chores view');
   const body = allDays.map(({ day, rows }) => {
     const visible = order(choreview.visibleChoreRows(rows, sec, ui.choreShowCompleted));
     const title = day === t ? 'Today' : fmtDate(day, { weekday: 'long', month: 'short', day: 'numeric' });
-    const empty = sec === 'done' ? 'Nothing checked off.' : sec === 'routines' ? 'No routines.' : 'No chores.';
+    const empty = sec === 'routines' ? 'No routines.' : 'No chores.';
     const content = visible.length
       ? sec === 'routines' ? visible.map((r) => routineCard(r, day, many)).join('') : `<section class="x-card task-list">${visible.map((r) => xTaskRow(r, day, many)).join('')}</section>`
       : `<section class="x-card task-list"><p class="x-empty">${empty}</p></section>`;
     return `<section class="chore-week-day"><h3>${esc(title)}</h3>${content}</section>`;
   }).join('');
-  return `${pills}${chorePeriodBar(t)}${hero}${seg}${choreCompletedControl(sec)}<div class="chore-week-list">${body}</div>`;
+  return `${pills}${chorePeriodBar(t)}${hero}<div class="chore-view-toolbar">${seg}${choreCompletedControl()}</div><div class="chore-week-list">${body}</div>`;
 }
 
 function viewChores() {
@@ -1194,7 +1192,7 @@ function viewChores() {
   const routines = ui.taskSection === 'routines';
   const body = ui.chorePeriod === 'week' ? choreWeekBento(ks, shown, sel, t) : tasksBento(ks, shown, all, sel, day);
   return `<div class="x-wrap pg-chores">${body}
-    ${ui.taskSection === 'done' ? '' : `<button type="button" class="btn primary page-action" data-act="new-chore">${icon('plus', 20)} ${routines ? 'Add routine' : 'Add chore'}</button>`}
+    <button type="button" class="btn primary page-action" data-act="new-chore">${icon('plus', 20)} ${routines ? 'Add routine' : 'Add chore'}</button>
     ${others ? `<section class="card ch-list"><div class="ch-other" style="margin:0">${others}</div></section>` : ''}
     <a class="section-link" href="#/chores" data-act="task-section" data-v="rewards">${icon('star', 20)} See rewards and stars ${icon('chevron', 18)}</a></div>`;
 }
@@ -4245,6 +4243,7 @@ const actions = {
   'brain-dump': () => { location.hash = '#/brain'; },
   'chore-kid': (el) => { ui.choreKid = el.dataset.v || ''; rerender(); },
   'task-section': (el) => { ui.taskSection = el.dataset.v; rerender(); },
+  'chore-filter-open': () => { ui.choreFiltersOpen = !ui.choreFiltersOpen; rerender(); },
   'chore-show-completed': (el) => { ui.choreShowCompleted = el.checked; rerender(); },
   'task-view': (el) => { ui.taskView = el.dataset.v; rerender(); },
   'chore-period': (el) => { ui.chorePeriod = el.dataset.v === 'week' ? 'week' : 'day'; rerender(); },
@@ -4534,7 +4533,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-29-chore-completed-1';
+const APP_BUILD = '2026-12-29-chore-filter-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

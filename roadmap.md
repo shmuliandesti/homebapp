@@ -119,3 +119,7 @@
 # Completed chores (Dec 29)
 - [x] Hide completed chores and routines by default; add Show completed for Day and Week while retaining Done.
 - [x] Test filtering and verify completion, showing, hiding and undo in the running app.
+
+# Chore filter menu (Dec 29)
+- [ ] Remove Done and move Show completed into a filter-icon menu in Day and Week.
+- [ ] Verify chores, routines, completion and undo on phone and desktop.
