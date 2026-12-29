@@ -21,7 +21,7 @@ export async function shabbos(zip = '44118') {
   for (const i of items) learnHebrew(i.title, i.hebrew);
   const t = (i) => (i && i.date.length > 10 ? clock(i.date.slice(11, 16)) : null);
   return {
-    candles: t(candles), candlesDate: candles ? candles.date.slice(0, 10) : null, candlesMemo: candles?.memo,
+    candles: t(candles), candlesDate: candles ? candles.date.slice(0, 10) : null, candlesAt: candles ? candles.date.slice(11, 16) : '', candlesMemo: candles?.memo,
     havdalah: t(havdalah), havdalahDate: havdalah ? havdalah.date.slice(0, 10) : null,
     parsha: parsha ? parsha.title : (candles?.memo || null), parshaHebrew: parsha?.hebrew,
     holiday: holiday?.title, location: j.location?.title,

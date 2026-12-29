@@ -38,6 +38,7 @@ import * as bd from './braindump.js';
 import * as asst from './assistant.js';
 import * as push from './push.js';
 import * as access from './access.js';
+import * as badges from './badges.js';
 import * as photos from './person-photo.js';
 import * as sit from './sitter.js';
 import * as hearth from './hearth.js';
@@ -302,7 +303,8 @@ async function boot() {
   migratePalette();
   migrateStepTicks();
   migrateDatedTodos();
-  store.on((doc, kind) => { if (kind === 'status') { if (store.status === 'retired') renderRejoin(); else updateSync(); } else { migrateMeals(); migrateWalmartList(); migrateDatedTodos(); if (followLang()) return; rerender(); pushSyncSoon(); } });
+  store.on((doc, kind) => { if (kind === 'status') { if (store.status === 'retired') renderRejoin(); else updateSync(); } else { migrateMeals(); migrateWalmartList(); migrateDatedTodos(); if (followLang()) return; rerender(); pushSyncSoon(); badgeSoon(); } });
+  badgeSoon();
   window.addEventListener('hashchange', () => { if (followLang()) return; ui.hcPinned = null; rerender(); store.pull(); });
   loadShabbos();
   loadMoney();
@@ -622,7 +624,7 @@ function pageIntro(r, titles, sub) {
     more = `<span class="intro-list-actions"><button type="button" class="icon-btn" data-act="share-list" data-id="${esc(k)}" aria-label="${_t('Share/Export {0}', esc(title))}" title="${_t('Share/Export')}">${icon('share',22)}</button>${cur && cur.custom ? `<button type="button" class="intro-more" data-act="list-more" data-id="${esc(k)}" aria-label="${_t('Edit {0}', esc(title))}">${MORE_ICON}</button>` : ''}</span>`; }
   if (r === 'lists' && !ui.listOpen) more = `<span class="intro-list-actions"><button type="button" class="icon-btn" data-act="export-mode" aria-label="${ui.exportMode ? _t('Done selecting') : _t('Share/Export lists')}" title="${ui.exportMode ? _t('Done selecting') : _t('Share/Export lists')}" aria-pressed="${!!ui.exportMode}">${icon(ui.exportMode ? 'x' : 'share',22)}</button></span>`;
   if (r === 'meals' && ui.mealTab === 'leftovers') { title = _t('Leftovers'); tag = _t('Good food goes further.'); }
-  if (r === 'chores') tag = ({ routines: _t('Good habits, brighter days.'), rewards: _t('Positive choices, real progress.') })[ui.taskSection] || tag;
+  if (r === 'chores') tag = ({ routines: _t('Good habits, brighter days.'), rewards: _t('Positive choices, real progress.'), badges: _t('Every bit of help counts.') })[ui.taskSection] || tag;
   const listHub = r === 'lists' && !ui.listOpen;
   const selected = listHub && ui.exportMode ? ui.listMulti?.size || 0 : 0;
   const shareBox = selected ? `<div class="list-share-popover"><span role="status" aria-label="${_t('{0} list{1} selected', selected, selected === 1 ? '' : 's')}">${_t('{0} selected', selected)}</span><button type="button" class="icon-btn" data-act="lists-pdf" aria-label="${_t('Share/Export selected lists')}" title="${_t('Share/Export selected lists')}">${icon('share',20)}</button></div>` : '';
@@ -636,7 +638,7 @@ function rerender() {
   // Keep anything typed but not yet saved (a sync from another device re-draws the screen).
   const typed = [...app.querySelectorAll('main input[type=text], main input[type=search], main input[type=number], main textarea')]
     .filter((i) => i.value !== i.defaultValue && (i.id || i.name)).map((i) => [i.id ? '#' + CSS.escape(i.id) : `${i.form?.dataset.form ? `form[data-form="${i.form.dataset.form}"] ` : ''}[name="${i.name}"]`, i.value]);
-  const titles = { more: _t('More'), home: _t('Home Base'), calendar: _t('Calendar'), lists: _t('Lists'), chores: ({ routines: _t('Routines'), rewards: _t('Rewards') })[ui.taskSection] || _t('Chores'), meals: _t('Meals'), money: _t('Money overview'), holidays: _t('Holidays'), fun: _t('Fun'), sitter: _t('Babysitter'), settings: _t('Settings'), brain: _t('Brain Dump') };
+  const titles = { more: _t('More'), home: _t('Home Base'), calendar: _t('Calendar'), lists: _t('Lists'), chores: ({ routines: _t('Routines'), rewards: _t('Rewards'), badges: _t('Badges') })[ui.taskSection] || _t('Chores'), meals: _t('Meals'), money: _t('Money overview'), holidays: _t('Holidays'), fun: _t('Fun'), sitter: _t('Babysitter'), settings: _t('Settings'), brain: _t('Brain Dump') };
   setJewishNames(kosher());
   const sub = (() => { try { return pageSub(r); } catch { return ''; } })();   // Clean UI: every page has a one-line subtitle
   const simple = r === 'home' && !!simpleWho();   // Simple view: Home only, no Menu Bar or add buttons
@@ -955,7 +957,8 @@ function viewHomeSimple(id) {
     <div class="sv-people" role="group" aria-label="${_t('Who is this?')}">${[FAMILY, ...members()].map(chip).join('')}</div>
     <a class="sv-card plain" href="#/calendar"><h3>${_t('Today')}</h3>${evs.length ? evs.slice(0, 4).map((e) => `<span class="sv-line"><b>${e.allDay ? _t('All day') : esc(fmtTime(e.start))}</b><span>${esc(e.title)}</span></span>`).join('') : `<span class="sv-line">${_t('Nothing else today.')}</span>`}</a>
     ${kid || (!who && kids().length) ? `<section class="sv-card"><h3>${kid ? _t('My chores') : _t('Today’s chores')}</h3>${rows.length ? rows.map(choreRow).join('') : `<span class="sv-line">${_t('No chores today.')}</span>`}</section>` : ''}
-    ${kid ? `<a class="sv-card terra sv-row" href="#/chores"><span class="sv-emo" aria-hidden="true">⭐</span><span><h3>${_t('My stars')}</h3><span class="sv-big">${starsOf(who.id)}</span></span></a>` : ''}
+    ${kid ? `<a class="sv-card terra sv-row" href="#/chores" data-act="home-shortcut" data-v="chores"><span class="sv-emo" aria-hidden="true">⭐</span><span><h3>${_t('My stars')}</h3><span class="sv-big">${starsOf(who.id)}</span></span></a>
+    <a class="sv-card plain sv-row" href="#/chores" data-act="home-shortcut" data-v="badges"><span class="sv-emo" aria-hidden="true">🏅</span><span><h3>${_t('My badges')}</h3><span class="sv-big">${badgeShelf(who.id).length}</span></span></a>` : ''}
     <a class="sv-card sv-row" href="#/meals"><span class="sv-emo" aria-hidden="true">🍽️</span><span><h3>${_t('What’s for dinner')}</h3><span class="sv-big">${dinner ? esc(planName(dinner.p)) : _t('Not planned yet')}</span></span></a>
     ${kid ? '' : `<a class="sv-card plain sv-row" href="#/lists"><span class="sv-emo" aria-hidden="true">🛒</span><span><h3>${_t('Shopping')}</h3><span class="sv-big">${toBuy ? _t('{0} to buy', toBuy) : _t('All clear')}</span></span></a>`}
     ${bdMayUse() ? `<a class="sv-card plain sv-row" href="#/brain"><span class="sv-emo" aria-hidden="true">🎤</span><span><h3>${_t('Brain Dump')}</h3><span class="sv-big">${kid ? _t('Ask about my chores') : _t('Talk or type')}</span></span></a>` : ''}
@@ -1070,7 +1073,7 @@ function shareExport(ids, template=null) {
 function templatesCard() { const ts=tpl.allTemplates(store.doc.templates);return `<section class="templates-section" aria-label="${_t('Templates')}"><h2>${_t('Templates')}</h2>${ts.map(t=>`<div class="list-row template-row"><button type="button" class="template-open" data-act="edit-template" data-id="${esc(t.id)}" aria-label="${_t('Open {0} template', esc(t.name))}"><span class="lr-ic" aria-hidden="true">${icon(t.pantry?'basket':'clipboard',30)}</span><span class="lr-t"><b>${esc(t.name)}</b></span></button><button type="button" class="btn small" data-act="use-template" data-id="${esc(t.id)}">${_t('Use template {0}##button', icon('chevron',18))}</button></div>`).join('')}<button type="button" class="btn primary" data-act="new-template">${_t('New template')}</button></section>`; }
 function templateSheet(t) { const isNew=!t; const d=sheet(`<h2>${isNew?_t('New template'):_t('Edit template')}</h2><label class="field">${_t('Template name')} <input name="name" value="${esc(t?.name||'')}" required maxlength="24"></label><label class="field">${_t('Items (one per line)')} <textarea name="items" rows="9">${esc(t?.items.map(i=>i.name).join('\n')||'')}</textarea></label>${t?`<div class="template-actions"><button type="button" class="btn primary" data-template-use>${_t('Use template')}</button>${t.pantry?`<button type="button" class="btn" data-template-check>${_t('Run check')}</button>`:''}<button type="button" class="icon-btn" data-template-export aria-label="${_t('Share/Export template')}">${icon('share',22)}</button></div>`:''}<div class="sheet-actions">${t?`<button class="btn danger" value="delete" formnovalidate>${_t('Delete template')}</button>`:''}<button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save template')}</button></div>`,(f,act)=>{if(act==='delete'){if(!confirm(_t('Delete “{0}” template? Existing copies stay.', t.name)))return false;store.remove('templates',t.id);return;} const names=String(f.get('items')||'').split('\n').map(name=>name.trim()).filter(Boolean);const items=names.map(name=>({...t?.items.find(i=>i.name===name),name})); const result=isNew?tpl.makeTemplate(f.get('name'),store.doc.templates,items,uid()):{template:{...t,name:String(f.get('name')).trim(),items,starter:false}}; if(result.error){toast(result.error);return false;}store.upsert('templates',result.template);});d.querySelector('[data-template-use]')?.addEventListener('click',()=>{d.close();useTemplateSheet(t.id);});d.querySelector('[data-template-check]')?.addEventListener('click',()=>{d.close();pantrySheet(t.id);});d.querySelector('[data-template-export]')?.addEventListener('click',()=>{d.close();shareExport([],t);}); }
 function saveTemplateSheet(id) { sheet(`<h2>${_t('Save as template')}</h2><label class="field">${_t('Template name')} <input name="name" value="${esc(exportName(id))}" required maxlength="24"></label><p class="small muted">${_t('Saves the items, not their ticks or dates.')}</p><div class="sheet-actions"><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save template')}</button></div>`,f=>{const result=tpl.makeTemplate(f.get('name'),store.doc.templates,listRows(id),uid());if(result.error){toast(result.error);return false;}store.upsert('templates',result.template);}); }
-function copyTemplate(t,name) { const r=clists.makeList(name,store.list('lists'),uid());if(r.error){toast(r.error);return null;}store.upsert('lists',r.list);for(const i of tpl.copyItems(t,r.list.id,uid))store.upsert('grocery',i);return r.list; }
+function copyTemplate(t,name) { const r=clists.makeList(name,store.list('lists'),uid());if(r.error){toast(r.error);return null;}store.upsert('lists',{...r.list,fromTemplate:t.id});for(const i of tpl.copyItems(t,r.list.id,uid))store.upsert('grocery',i);return r.list; }
 function useTemplateSheet(id) { const t=tpl.allTemplates(store.doc.templates).find(t=>t.id===id);if(!t)return;sheet(`<h2>${_t('Use {0}', esc(t.name))}</h2><label class="field">${_t('New list name')} <input name="name" value="${esc(t.name)}" maxlength="24" required></label><p class="small muted">${_t('Your original template stays unchanged.')}</p><div class="sheet-actions"><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Create copy')}</button></div>`,f=>{const l=copyTemplate(t,f.get('name'));if(!l)return false;openListPage(l.id);}); }
 function pantryPref() { return store.get('notificationPrefs','pantry:'+push.deviceId()) || {}; }
 function pantrySheet(id='tpl-pantry') {const t=tpl.allTemplates(store.doc.templates).find(t=>t.id===id);if(!t)return;const pref=pantryPref();const d=sheet(`<h2>${_t('{0} check', esc(t.name))}</h2><p class="small muted">${_t('Tick what you need. Your template stays unchanged.')}</p>${t.items.map((i,n)=>`<label class="check item"><input type="checkbox" name="needed" value="${n}">${esc(i.name)}</label>`).join('')}<details><summary>${_t('Weekly nudge')}</summary><label class="check"><input type="checkbox" name="nudge" ${pref.on?'checked':''}>${_t('Remind me weekly on this device')}</label><label class="field">${_t('Day')} <select name="nudgeDay">${DOW_LONG.map((day,n)=>`<option value="${n}" ${Number(pref.day??4)===n?'selected':''}>${day}</option>`).join('')}</select></label><label class="field">${_t('Time')} <input type="time" name="nudgeTime" value="${esc(pref.time||'10:00')}"></label></details><div class="sheet-actions"><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save" data-needed-label>${_t('Add 0 to Groceries')}</button></div>`,f=>{addGrocery(f.getAll('needed').map(n=>t.items[Number(n)].name),'','grocery');store.upsert('notificationPrefs',{id:'pantry:'+push.deviceId(),on:!!f.get('nudge'),day:Number(f.get('nudgeDay')),time:String(f.get('nudgeTime')||'10:00')});if(f.get('nudge'))enablePush(true);toast(_t('Pantry check saved'));});d.addEventListener('change',()=>d.querySelector('[data-needed-label]').textContent=_t('Add {0} to Groceries', d.querySelectorAll('[name=needed]:checked').length)); }
@@ -1212,6 +1215,7 @@ function viewChores() {
   const rewards = store.list('rewards').sort((a, b) => a.cost - b.cost);
   const sel = choreview.pickKid(ui.choreKid, ks.map((k) => k.id));
   const profileKid = choreview.kidModeProfile(simpleWho(), ks);
+  if (ui.taskSection === 'badges') return viewBadges(profileKid);
   if (profileKid) return viewKidMode(profileKid, t);
   const shown = sel ? ks.filter((k) => k.id === sel) : [...ks, EVERYONE];
   const day = ui.choreDay || t;
@@ -1222,14 +1226,15 @@ function viewChores() {
   if (isRw) {
     // Board 12: a star tile per child (tap one to see only theirs), then one card per reward.
     const starTiles = `<div class="star-tiles" role="group" aria-label="${_t('Whose rewards')}">${kk.map((k) => `<button type="button" class="star-tile" data-act="chore-kid" data-v="${sel === k.id ? '' : esc(k.id)}" aria-pressed="${sel === k.id}"><span class="person-initial" aria-hidden="true">${personSymbol(k)}</span><b>${esc(k.name)}</b><span>${_t('{0} {1} star{2}', icon('star', 20), starsOf(k.id), starsOf(k.id) === 1 ? '' : 's')}</span></button>`).join('')}</div>`;
-    return `<div class="x-wrap pg-rewards">${starTiles}${rewardsCard(kidShown, rewards)}<a class="section-link" href="#/chores" data-act="task-section" data-v="tasks">${_t('{0} Chores and routines {1}', icon('broom', 20), icon('chevron', 18))}</a></div>`;
+    return `<div class="x-wrap pg-rewards">${rewardTabs('rewards')}${starTiles}${rewardsCard(kidShown, rewards)}<a class="section-link" href="#/chores" data-act="task-section" data-v="tasks">${_t('{0} Chores and routines {1}', icon('broom', 20), icon('chevron', 18))}</a></div>`;
   }
   const routines = ui.taskSection === 'routines';
   const body = ui.chorePeriod === 'week' ? choreWeekBento(ks, shown, sel, t) : tasksBento(ks, shown, all, sel, day);
   return `<div class="x-wrap pg-chores">${body}
     <button type="button" class="btn primary page-action" data-act="new-chore">${icon('plus', 20)} ${routines ? _t('Add routine') : _t('Add chore')}</button>
     ${others ? `<section class="card ch-list"><div class="ch-other" style="margin:0">${others}</div></section>` : ''}
-    <a class="section-link" href="#/chores" data-act="task-section" data-v="rewards">${_t('{0} See rewards and stars {1}', icon('star', 20), icon('chevron', 18))}</a></div>`;
+    <a class="section-link" href="#/chores" data-act="task-section" data-v="rewards">${_t('{0} See rewards and stars {1}', icon('star', 20), icon('chevron', 18))}</a>
+    <a class="section-link" href="#/chores" data-act="task-section" data-v="badges">${_t('{0} See badges {1}', icon('award', 20), icon('chevron', 18))}</a></div>`;
 }
 // Kid mode: full screen, one step at a time, big picture, "I did it!".
 function viewKidMode(k, t) {
@@ -1243,7 +1248,7 @@ function viewKidMode(k, t) {
   const left = q0.length;
   const dots = Array.from({ length: Math.min(total, 12) }, (_, i) => `<span class="${i < total - left ? 'on' : ''}"></span>`).join('');
   return `<section class="kid-mode" style="--who:${k.color}">
-    <div class="km-top"><button type="button" class="km-exit" data-act="kid-exit" aria-label="${_t('Exit kid mode')}">${icon('x', 22)}</button><b>${esc(k.name)}</b><span class="km-stars">⭐ ${starsOf(k.id)}</span></div>
+    <div class="km-top"><button type="button" class="km-exit" data-act="kid-exit" aria-label="${_t('Exit kid mode')}">${icon('x', 22)}</button><b>${esc(k.name)}</b><button type="button" class="km-badges" data-act="task-section" data-v="badges" aria-label="${_t('My badges')}">🏅 ${badgeShelf(k.id).length}</button><span class="km-stars">⭐ ${starsOf(k.id)}</span></div>
     <div class="km-dots" aria-hidden="true">${dots}</div>
     ${s ? `<div class="km-card">
         <div class="km-emo" aria-hidden="true">${esc(s.emoji || '⭐')}</div>
@@ -1277,6 +1282,137 @@ function rewardsCard(ks, rewards) {
     <button type="button" class="btn primary page-action" data-act="new-reward">${_t('{0} Add reward', icon('plus', 20))}</button>
     ${log.length ? `<section class="x-card redeemed-card"><button type="button" class="g-done-toggle" data-act="redeemed-open" aria-expanded="${open}">${icon('clock', 20)}<span>${_t('Redeemed history ({0})', log.length)}</span><span class="g-chev ${open ? 'up' : ''}" aria-hidden="true">${icon('chevron', 18)}</span></button>
       ${open ? `<ul class="g-items">${log.map(red).join('')}</ul>` : ''}</section>` : ''}`;
+}
+// ---------------------------------------------------------------- badges (Dec 29)
+// Rules live in badges.js. After every change the page checks, a moment later, whether something was earned.
+const BADGE_POP_KEY = 'homebase.badges.celebrate'; const BADGE_SEEN_KEY = 'homebase.badges.seenAt';
+const badgePopOn = () => { try { return localStorage.getItem(BADGE_POP_KEY) !== 'off'; } catch { return true; } };
+const badgeParent = () => photos.canManagePhotos(photoViewer());
+const badgeList = () => badges.allBadges(store.list('badges'), kosher());
+const badgeShelf = (who) => badges.shelf(store.list('badgeAwards'), who, store.list('badges'), kosher());
+const badgeWho = (id) => (id === badges.FAMILY_ID ? FAMILY : member(id));
+const timesText = (n) => _t('{0} time{1}', n, n === 1 ? '' : 's');
+// Who is using this device, for the things that carry no name: the person in Simple view, else whoever is signed in here.
+function badgeActor() { const sv = simpleWho(); return sv ? member(sv) || null : member(session?.parentId) || null; }
+function badgeTick(kind, what, on = true) {
+  const m = badgeActor(); if (!m) return; const id = badges.tickId(kind, m.id, what);
+  if (!on) { if (store.get('badgeTicks', id)) store.remove('badgeTicks', id); return; }
+  if (!store.get('badgeTicks', id) && badges.mayTick(store.list('badgeTicks'), kind, m.id)) store.upsert('badgeTicks', { id, on: today() });
+}
+let badgeTimer = 0;
+function badgeSoon() { clearTimeout(badgeTimer); badgeTimer = setTimeout(checkBadges, 250); }
+function checkBadges() {
+  if (!store || ui.locked || store.status === 'retired') return;
+  const first = !store.get('badges', 'started');   // what the family already did counts, without a parade of pop-ups
+  const sh = ui.shabbos;
+  const r = badges.evaluate({
+    today: today(), jewish: kosher(), people: members().map((m) => m.id), badges: store.list('badges'),
+    log: store.list('starLog'), chores: store.list('chores'), grocery: store.list('grocery'), lists: store.list('lists'), todos: store.list('todos'), leftovers: store.list('leftovers'),
+    holidays: store.list('holidays').map((h) => ({ id: h.id, start: hol.holidayDays(h)[0] || '' })),
+    candles: sh?.candlesDate ? { date: sh.candlesDate, time: sh.candlesAt } : null,
+    rowsOn: allChoreRows, choreOn: choreOnDay, fullyDone: choreFullyDone,
+    dinnerOn: (day) => { const p = planFor(day, 'dinner'); return !!p && (mealsOf(p).length > 0 || foodsOf(p).length > 0); },
+    ticksAll: store.doc.badgeTicks || [], awardsAll: store.doc.badgeAwards || [],
+  });
+  const at = Date.now();
+  if (first) { store.upsert('badges', { id: 'started' }); try { localStorage.setItem(BADGE_SEEN_KEY, String(at)); } catch { /* private mode */ } }
+  for (const id of r.dropTicks) store.remove('badgeTicks', id);
+  for (const id of r.dropAwards) store.remove('badgeAwards', id);
+  for (const x of r.ticks) store.upsert('badgeTicks', x);
+  for (const a of r.awards) { store.upsert('badgeAwards', { ...a, at }); (ui.badgeMine ||= new Set()).add(a.id); }
+  celebrateBadges();
+}
+// The pop-up shows on the device where the badge was earned or given, and on the device of the person who got it.
+function celebrateBadges() {
+  let seen = 0; try { seen = Number(localStorage.getItem(BADGE_SEEN_KEY)) || 0; } catch { return; }
+  const who = badgeActor()?.id; const news = store.list('badgeAwards').filter((a) => (a.at || 0) > seen && (ui.badgeMine?.has(a.id) || a.who === who || a.who === badges.FAMILY_ID));
+  if (!news.length) return;
+  if (document.querySelector('dialog[open]')) { setTimeout(celebrateBadges, 1500); return; }
+  try { localStorage.setItem(BADGE_SEEN_KEY, String(Math.max(...news.map((a) => a.at)))); } catch { return; }
+  if (!badgePopOn()) return;
+  const a = news.sort((x, y) => y.at - x.at || (y.tier || 0) - (x.tier || 0))[0]; const b = badges.badgeOf(a, store.list('badges')); const m = badgeWho(a.who); if (!m) return;
+  $('#badge-pop')?.remove();
+  const el = document.createElement('div'); el.id = 'badge-pop'; el.setAttribute('role', 'status');
+  el.innerHTML = `<div class="bp-bits" aria-hidden="true">${'<i></i>'.repeat(10)}</div><button type="button" class="bp-x" data-act="badge-pop-close" aria-label="${_t('Close')}">${icon('x', 20)}</button>
+    ${medal(b, a.tier ? b.tiers?.indexOf(a.tier) + 1 : 0)}<div class="bp-t"><b>${a.who === badges.FAMILY_ID ? _t('The whole family earned a badge!') : _t('{0} earned a badge!', esc(m.name))}</b><span>${esc(b.name)}${a.tier > 1 ? ` · ${timesText(a.tier)}` : ''}</span>${a.note ? `<q>${esc(a.note)}</q>` : ''}${news.length > 1 ? `<small>${_t('And {0} more', news.length - 1)}</small>` : ''}</div>
+    <button type="button" class="btn small" data-act="badge-pop-open" data-who="${esc(a.who)}">${_t('See badges')}</button>`;
+  document.body.append(el); setTimeout(() => el.remove(), 8000);
+}
+const medal = (b, level = 0, off = false) => `<span class="medal m${b.tiers ? Math.min(level, 3) : 'g'}${off ? ' off' : ''}" aria-hidden="true">${esc(b.emoji)}</span>`;
+const rewardTabs = (cur) => xSeg('task-section', cur, [['rewards', _t('Rewards')], ['badges', _t('Badges')]], _t('Rewards and badges'));
+const badgeData = () => ({ log: store.list('starLog'), chores: store.list('chores'), ticks: store.list('badgeTicks') });
+function badgeShelfCard(who, title, empty) {
+  const items = badgeShelf(who);
+  return `<section class="badge-shelf"><h2>${title}</h2>${items.length ? `<div class="badge-grid">${items.map((e) => `<button type="button" class="badge-tile" data-act="badge-open" data-id="${esc(e.badge.id)}" data-who="${esc(who)}">${medal(e.badge, e.level)}<b>${esc(e.badge.name)}</b><span>${timesText(e.level ? Math.max(...e.awards.map((a) => a.tier || 0)) : e.awards.length)}</span></button>`).join('')}</div>` : `<div class="x-card task-list"><p class="x-empty">${empty}</p></div>`}</section>`;
+}
+function badgeNextCard(who, group) {
+  const data = badgeData();
+  const rows = badgeList().filter((b) => b.group === group).map((b) => ({ b, p: badges.progress(b, badges.countFor(b.id, who, data)) })).filter(({ p }) => p.next).sort((a, b) => b.p.count / b.p.next - a.p.count / a.p.next);
+  return rows.length ? `<section class="badge-next"><h2>${_t('Coming up next')}</h2><div class="x-card task-list">${rows.map(({ b, p }) => `<button type="button" class="badge-row" data-act="badge-open" data-id="${esc(b.id)}" data-who="${esc(who)}">${medal(b, p.level, !p.level)}<span class="x-main"><span class="x-t">${esc(b.name)}</span><span class="x-s">${esc(b.about)}</span>${xBar((p.count / p.next) * 100)}</span><span class="badge-of">${_t('{0} of {1}', p.count, p.next)}</span></button>`).join('')}</div></section>` : '';
+}
+function viewBadges(kid) {
+  const parent = !kid && badgeParent(); const ms = members();
+  const sel = kid ? kid.id : choreview.pickKid(ui.choreKid, ms.map((m) => m.id)); const m = sel && member(sel);
+  const familyShelf = badgeShelfCard(badges.FAMILY_ID, _t('Family shelf'), _t('Badges you earn together will show here.'));
+  const given = parent && !m ? badgeList().filter((b) => b.group === 'given') : [];
+  return `<div class="x-wrap pg-badges">${kid ? '' : rewardTabs('badges') + whoRow(_t('Whose badges'), 'chore-kid', 'v', [{ id: '', name: _t('Family') }, ...ms], (x) => (sel || '') === x.id)}
+    ${m ? badgeShelfCard(m.id, _t('{0}’s badges', esc(m.name)), _t('No badges yet. The first one is close!')) : familyShelf}
+    ${parent ? `<div class="badge-actions"><button type="button" class="btn primary page-action" data-act="badge-give" data-who="${esc(sel || '')}">${icon('award', 20)} ${_t('Award a badge')}</button><button type="button" class="btn page-action" data-act="badge-new">${icon('plus', 20)} ${_t('Create a badge')}</button></div>` : ''}
+    ${badgeNextCard(m ? m.id : badges.FAMILY_ID, m ? 'own' : 'family')}
+    ${kid ? familyShelf : ''}
+    ${given.length ? `<section class="badge-next"><h2>${_t('Badges parents give')}</h2><div class="x-card task-list">${given.map((b) => `<button type="button" class="badge-row" data-act="badge-open" data-id="${esc(b.id)}" data-who="">${medal(b)}<span class="x-main"><span class="x-t">${esc(b.name)}</span><span class="x-s">${esc(b.about)}</span></span>${icon('chevron', 18)}</button>`).join('')}</div></section>` : ''}
+    <a class="section-link" href="#/chores" data-act="task-section" data-v="tasks">${kid ? `${icon('broom', 20)} ${_t('My chores')} ${icon('chevron', 18)}` : _t('{0} Chores and routines {1}', icon('broom', 20), icon('chevron', 18))}</a></div>`;
+}
+// One badge: what it is for, each time it was earned with a parent's note, and its small reward.
+function badgeSheet(id, who) {
+  const all = badgeList(); const got = (who ? store.list('badgeAwards').filter((a) => a.badge === id && a.who === who) : []).sort((a, b) => (b.at || 0) - (a.at || 0) || (b.tier || 0) - (a.tier || 0));
+  const b = all.find((x) => x.id === id) || (got[0] && badges.badgeOf(got[0], store.list('badges'))); if (!b) return;
+  const parent = badgeParent(); const m = who && badgeWho(who); const p = b.tiers && who ? badges.progress(b, badges.countFor(id, who, badgeData())) : null;
+  const row = (a) => `<li class="badge-got"><span class="x-main"><span class="x-t">${esc(fmtDate(a.date, { month: 'short', day: 'numeric', year: 'numeric' }))}${a.tier ? ` · ${timesText(a.tier)}` : ''}</span>${a.note ? `<span class="x-s">“${esc(a.note)}”</span>` : ''}${a.perk ? `<span class="x-s">🎁 ${esc(a.perk)}${a.perkGiven ? ` · ${_t('Given')}` : ''}</span>` : ''}</span>${parent && a.perk ? `<button type="button" class="btn small" data-perk="${esc(a.id)}">${a.perkGiven ? _t('Undo') : _t('Mark given')}</button>` : ''}${parent ? `<button type="button" class="x" data-off="${esc(a.id)}" aria-label="${_t('Remove this badge')}">${icon('trash', 18)}</button>` : ''}</li>`;
+  const d = sheet(`<div class="badge-hero">${medal(b, p ? p.level : 0, p && !p.level)}<h2>${esc(b.name)}</h2>${m ? `<p class="muted">${esc(m.name)}</p>` : ''}<p>${esc(b.about)}</p>${p?.next ? `<div class="badge-prog">${xBar((p.count / p.next) * 100)}<span class="small muted">${_t('{0} of {1}', p.count, p.next)}</span></div>` : ''}</div>
+    ${got.length ? `<ul class="badge-gots">${got.map(row).join('')}</ul>` : ''}
+    ${parent && !b.gone && !b.custom ? `<label class="field">${_t('Small reward (optional)')} <input type="text" name="perk" maxlength="80" value="${esc(b.perk || '')}" placeholder="${_t('e.g. Pick Sunday breakfast')}"></label>` : b.perk ? `<p>🎁 ${esc(b.perk)}</p>` : ''}
+    <div class="sheet-actions">${parent && b.custom && !b.gone ? `<button class="btn" value="edit" formnovalidate>${_t('Edit badge')}</button>` : ''}${parent && b.group === 'given' && !b.gone ? `<button class="btn" value="give" formnovalidate>${_t('Award a badge')}</button>` : ''}<span class="spacer"></span>${parent && !b.custom ? `<button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button>` : `<button class="btn primary" value="cancel" formnovalidate>${_t('Close')}</button>`}</div>`,
+    (f, action) => {
+      if (!badgeParent()) return;
+      if (action === 'edit') { setTimeout(() => customBadgeSheet(store.get('badges', id)), 50); return; }
+      if (action === 'give') { setTimeout(() => giveBadgeSheet(who, id), 50); return; }
+      const perk = String(f.get('perk') || '').trim(); if (perk !== (b.perk || '')) { store.upsert('badges', { id, perk }); toast(_t('Saved')); }
+    });
+  d.addEventListener('click', (e) => {
+    const give = e.target.closest('[data-perk]'); const off = e.target.closest('[data-off]'); if (!badgeParent() || (!give && !off)) return;
+    const a = store.get('badgeAwards', (give || off).dataset.perk || (give || off).dataset.off); if (!a) return;
+    if (give) store.upsert('badgeAwards', { ...a, perkGiven: !a.perkGiven });
+    else { if (!confirm(_t('Remove this badge?'))) return; store.upsert('badgeAwards', { ...a, deleted: true, off: true }); }
+    d.close(); badgeSheet(id, who);
+  });
+}
+function giveBadgeSheet(who, id) {
+  const list = badgeList().filter((b) => b.group === 'given'); const cur = list.some((b) => b.id === id) ? id : list[0].id;
+  sheet(`<h2>${_t('Award a badge')}</h2>
+    <div class="field"><span>${_t('Who earned it?')}</span><div class="rw-pick">${[...members(), FAMILY].map((m) => `<label class="rw-pk" style="--c:${esc(m.color)}"><input type="radio" name="who" value="${esc(m.id)}" ${m.id === who ? 'checked' : ''} required><span class="rw-pk-b">${m.id === 'family' ? icon('everyone', 22) : avatarSymbol(m)}</span><span class="rw-pk-n">${esc(m.name)}</span></label>`).join('')}</div></div>
+    <div class="field"><span>${_t('Which badge?')}</span><div class="badge-pick">${list.map((b) => `<label><input type="radio" name="badge" value="${esc(b.id)}" ${b.id === cur ? 'checked' : ''}><span>${medal(b)}<b>${esc(b.name)}</b></span></label>`).join('')}</div></div>
+    <label class="field">${_t('A short note (optional)')} <input type="text" name="note" maxlength="140" placeholder="${_t('e.g. You shared your new book')}"></label>
+    <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Award badge')}</button></div>`,
+    (f) => {
+      if (!badgeParent()) return; const b = list.find((x) => x.id === f.get('badge')); const m = badgeWho(String(f.get('who') || '')); if (!b || !m) return false;
+      const a = store.upsert('badgeAwards', { badge: b.id, who: m.id, date: today(), at: Date.now(), note: String(f.get('note') || '').trim(), by: badgeActor()?.id || '', ...(b.custom ? { name: b.name, emoji: b.emoji } : {}), ...(b.perk ? { perk: b.perk } : {}) });
+      (ui.badgeMine ||= new Set()).add(a.id); if (!badgePopOn()) toast(_t('Badge awarded'));
+    });
+}
+function customBadgeSheet(b) {
+  sheet(`<h2>${b ? _t('Edit badge') : _t('Create a badge')}</h2>
+    <label class="field">${_t('Badge name')} <input type="text" name="name" maxlength="30" value="${esc(b?.name || '')}" required placeholder="${_t('e.g. Bedtime Champ')}"></label>
+    <label class="field">${_t('Emoji')} <input type="text" name="emoji" maxlength="8" value="${esc(b?.emoji || '🏅')}"></label>
+    <label class="field">${_t('What is it for?')} <input type="text" name="about" maxlength="120" value="${esc(b?.about || '')}"></label>
+    <label class="field">${_t('Small reward (optional)')} <input type="text" name="perk" maxlength="80" value="${esc(b?.perk || '')}" placeholder="${_t('e.g. Pick Sunday breakfast')}"></label>
+    <div class="sheet-actions">${b ? `<button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
+    (f, action) => {
+      if (!badgeParent()) return;
+      if (action === 'delete') { if (!confirm(_t('Delete “{0}”? Badges already earned stay.', b.name))) return false; store.remove('badges', b.id); toast(_t('Badge deleted')); return; }
+      const r = badges.cleanCustom({ name: f.get('name'), emoji: f.get('emoji'), about: f.get('about'), perk: f.get('perk') }); if (r.error) { toast(r.error); return false; }
+      store.upsert('badges', { ...(b || {}), ...r.badge }); toast(_t('Badge saved'));
+    });
 }
 function choresNotToday(sel, t) {
   // Everything not on today: repeating chores for other days and one-time chores still ahead. A finished one-time chore is gone.
@@ -2837,6 +2973,7 @@ function viewSettings() {
     setRow({ ic: cloud ? 'cloud' : 'phone', label: cloud ? _t('Synced') : _t('This device only'), help: cloud ? _t('On every device with your family passcode, encrypted before it leaves this one') : _t('Saved in this browser. Set up sync from the start screen to share it.'), end: cloud ? `<span class="set-status">${_t('{0} On', icon('check', 14))}</span>` : `<span class="set-val">${_t('Local')}</span>` })
     + `<label class="set-row"><span class="set-ic">${icon('user', 22)}</span><span class="set-t">${_t('<b>Signed in as</b>')}</span><select data-act="set-me" aria-label="${_t('Signed in as')}">${[...members().filter((m) => m.role === 'parent'), FAMILY].map((m) => `<option value="${m.id}" ${session.parentId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`
     + `<label class="set-row"><span class="set-ic">${icon('heart', 22)}</span><span class="set-t">${_t('<b>Simple view</b>')}<small>${_t('A calmer Home with a few big cards')}</small></span><select data-act="set-simple" aria-label="${_t('Simple view')}">${[{ id: '', name: _t('Off') }, FAMILY, ...members()].map((m) => `<option value="${m.id}" ${simpleWho() === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`
+    + `<label class="set-row"><span class="set-ic">${icon('award', 22)}</span><span class="set-t">${_t('<b>Badge celebrations</b>')}<small>${_t('A little pop-up when someone earns a badge')}</small></span><span class="set-end"><input type="checkbox" class="switch" data-act="badge-celebrate" aria-label="${_t('Badge celebrations')}" ${badgePopOn() ? 'checked' : ''}></span></label>`
     + setRow({ tag: 'button', attrs: 'type="button" data-act="export"', ic: 'download', label: _t('Download a backup'), end: CHEV() })
     + `<label class="set-row" style="cursor:pointer"><span class="set-ic">${icon('upload', 22)}</span><span class="set-t">${_t('<b>Restore a backup</b>')}</span><span class="set-end">${CHEV()}</span><input type="file" accept="application/json" data-act="import" class="sr"></label>`
     + (cloud ? setRow({ tag: 'button', attrs: 'type="button" data-act="change-pass"', ic: 'key', label: _t('Change passcode'), end: CHEV() }) : '')
@@ -3322,7 +3459,7 @@ function eventSheet(ev, on, prefill = null) {
       if (reminders.length) setTimeout(() => enablePush(true), 300);   // the event saves either way
       delete item.on;
       if (!item.title) return false;
-      store.upsert('events', item);
+      const savedEvent = store.upsert('events', item); if (isNew) badgeTick('planner', savedEvent.id);
       toast(isNew ? _t('Event added') : _t('Event saved'));
     });
   const form = d.querySelector('form');
@@ -3594,6 +3731,7 @@ function mealPickSheet(day, slot, preselect) {
       if (holSlot) { extra.label = String(f.get('label') || '').trim() || cur?.label || _t('Meal'); extra.time = String(f.get('time') || ''); delete extra.text; }
       if (action === 'new') { if (ids.length >= MAX_RECIPES) { toast(_t('Up to {0} recipes per meal', MAX_RECIPES)); return false; } setTimeout(() => recipeSheet(null, { day, slot, name: form.querySelector('#meal-q').value, keep: ids }), 50); return; }
       savePlan(day, slot, ids, extra);
+      if (ids.length || extra.foods) badgeTick('kitchen', `${day}|${slot}`);
       toast(ids.length || extra.foods ? _t('{0} planned', extra.label || label) : _t('Slot cleared'));
     });
   const q = d.querySelector('#meal-q');
@@ -3632,6 +3770,7 @@ function recipeSheet(m, plan) {
         serves: Math.max(0, Math.min(200, Math.round(Number(f.get('serves')) || 0))) || '',
         ingredients: String(f.get('ing') || '').split('\n').map((s) => s.trim()).filter(Boolean), directions: String(f.get('directions') || '').replace(/\s+$/, '') });
       if (plan) { const ids = [...(plan.keep || planIds(planFor(plan.day, plan.slot))), saved.id]; savePlan(plan.day, plan.slot, ids); }
+      if (isNew) badgeTick('kitchen', saved.id);
       toast(_t('Recipe saved'));
     });
   const sel = d.querySelector('[data-cat-select]'); const nc = d.querySelector('[data-newcat]');
@@ -4507,7 +4646,12 @@ const actions = {
   },
   'brain-dump': () => { location.hash = '#/brain'; },
   'chore-kid': (el) => { ui.choreKid = el.dataset.v || ''; rerender(); },
-  'task-section': (el) => { ui.taskSection = el.dataset.v; rerender(); },
+  'task-section': (el) => { ui.taskSection = el.dataset.v; rerender(); if (el.classList.contains('section-link')) window.scrollTo(0, 0); },
+  'badge-open': (el) => badgeSheet(el.dataset.id, el.dataset.who),
+  'badge-give': (el) => { if (badgeParent()) giveBadgeSheet(el.dataset.who || '', el.dataset.id || ''); },
+  'badge-new': () => { if (badgeParent()) customBadgeSheet(null); },
+  'badge-pop-close': () => { $('#badge-pop')?.remove(); },
+  'badge-pop-open': (el) => { $('#badge-pop')?.remove(); ui.taskSection = 'badges'; ui.choreKid = el.dataset.who === badges.FAMILY_ID ? '' : el.dataset.who; if (location.hash === '#/chores') rerender(); else location.hash = '#/chores'; },
   'chore-filter-open': () => { ui.choreFiltersOpen = !ui.choreFiltersOpen; rerender(); },
   'chore-show-completed': (el) => { ui.choreShowCompleted = el.checked; rerender(); },
   'task-view': (el) => { ui.taskView = el.dataset.v; rerender(); },
@@ -4626,7 +4770,7 @@ const actions = {
   'store-next': (el) => shopStoreNext(el.dataset.list),
   'store-stop': (el) => stopStoreRun(el.dataset.list),
   'list-more': (el) => listMenuSheet(el.dataset.id),
-  'toggle-grocery': (el) => { const g = store.get('grocery', el.dataset.id); store.upsert('grocery', { ...g, done: !g.done }); },
+  'toggle-grocery': (el) => { const g = store.get('grocery', el.dataset.id); store.upsert('grocery', { ...g, done: !g.done }); badgeTick('list', g.id, !g.done); },
   'del-grocery': (el) => store.remove('grocery', el.dataset.id),
   'clear-grocery': (el) => { const l = el.dataset.list || 'grocery'; for (const g of store.list('grocery').filter((x) => x.done && onList(x, l))) store.remove('grocery', g.id); },
   'wm-qty': (el) => { const g = store.get('grocery', el.dataset.id); if (!g) return; store.upsert('grocery', { ...g, qty: Math.max(1, Math.min(99, (g.qty || 1) + Number(el.dataset.v))) }); },
@@ -4642,7 +4786,7 @@ const actions = {
   'cal-view': (el) => { ui.calView = el.dataset.v; rerender(); },
   'cal-pick': (el) => { ui.calDate = el.dataset.day; rerender(); },
   'home-who': (el) => { ui.homeWho = el.dataset.v; rerender(); },
-  'home-shortcut': (el) => { const k = el.dataset.v; if (k === 'grocery') { openListPage('grocery'); return; } if (k === 'rewards') ui.taskSection = 'rewards'; else if (k === 'chores') ui.taskSection = 'tasks'; location.hash = el.getAttribute('href'); },
+  'home-shortcut': (el) => { const k = el.dataset.v; if (k === 'grocery') { openListPage('grocery'); return; } if (k === 'rewards' || k === 'badges') ui.taskSection = k; else if (k === 'chores') ui.taskSection = 'tasks'; location.hash = el.getAttribute('href'); },
   'home-open-list': () => { const k = shopList(); const wm = store.list('grocery').some((g) => !g.done && onList(g, k)); openListPage(wm ? k : 'grocery'); },
   'cal-move': (el) => { const n = Number(el.dataset.v); ui.calDate = ui.calView === 'month' ? addMonths(ui.calDate, n) : addDays(ui.calDate, n * (ui.calView === 'week' ? 7 : ui.calView === 'agenda' ? 14 : 1)); rerender(); },
   'cal-today': () => { ui.calDate = today(); rerender(); },
@@ -4795,7 +4939,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-29-languages-1';
+const APP_BUILD = '2026-12-29-badges-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
@@ -4872,6 +5016,7 @@ document.addEventListener('change', async (e) => {
   const el = e.target; const a = el.dataset?.act;
   if (a === 'set-lang') { el.blur(); await changeLang(el.value); return; }
   if (a === 'photo-icons') { if (!photos.canManagePhotos(photoViewer())) { el.checked = photos.photosEnabled(store.doc.family); toast(_t('Parents manage photo icons.')); return; } store.setFamily({ photoIcons: el.checked }); toast(el.checked ? _t('Photo icons on') : _t('Photo icons off')); rerender(); }
+  if (a === 'badge-celebrate') { try { localStorage.setItem(BADGE_POP_KEY, el.checked ? 'on' : 'off'); } catch { /* private mode */ } toast(el.checked ? _t('Badge celebrations on') : _t('Badge celebrations off')); }
   if (a === 'todo-due') { const key = el.dataset.list || 'main'; todoDraft(key === 'main' ? '' : key).due = el.value; rerender(); }
   if (a === 'morning-toggle') { setMorningPrefs({ on: el.checked, last: el.checked && x15.morningDue(new Date(), morningPrefs().time || '07:30', '') ? today() : morningPrefs().last }); toast(el.checked ? _t('Morning summary on') : _t('Morning summary off')); if (el.checked) enablePush(true); }
   if (el.id === 'morning-time') { setMorningPrefs({ time: el.value }); toast(_t('Saved')); }

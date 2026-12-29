@@ -62,6 +62,7 @@ const P = {
   upload: '<path d="M12 15.5V4M7 8.5l5-5 5 5M4.5 20h15"/>',
   cloud: '<path d="M17.5 19.5a4.5 4.5 0 0 0 .4-8.98A6.5 6.5 0 0 0 5.4 12 3.75 3.75 0 0 0 6.25 19.5Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+  award: '<circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.3 7.5L12 19l4.8 2.5L15.5 14"/>',
   'star-david': '<path d="M12 2.8 20.2 17H3.8Z"/><path d="M12 21.2 3.8 7h16.4Z"/>',
 };
 export const ICON_NAMES = Object.keys(P);
