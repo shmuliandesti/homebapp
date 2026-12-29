@@ -2440,6 +2440,8 @@ div.t-row { cursor: default; }
 .task-sort { display: flex; justify-content: flex-end; margin: -2px 0 6px; }
 .task-sort button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; border: 0; background: none; color: var(--muted); font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
 .task-sort .lic { transform: rotate(90deg); }
+.task-sort label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); font-size: .9rem; cursor: pointer; }
+.task-sort label input { width: 20px; height: 20px; accent-color: var(--brand); }
 .task-list { padding: 4px 18px; }
 .task-list .x-row { min-height: 62px; }
 .chore-period { display: grid; gap: 8px; margin: 0 0 16px; }

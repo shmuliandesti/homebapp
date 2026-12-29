@@ -117,5 +117,5 @@
 - [x] Verify Day/Week, routines, shared icons and phone/desktop layout.
 
 # Completed chores (Dec 29)
-- [ ] Hide completed chores and routines by default; add Show completed for Day and Week while retaining Done.
-- [ ] Test filtering and verify completion, showing, hiding and undo in the running app.
+- [x] Hide completed chores and routines by default; add Show completed for Day and Week while retaining Done.
+- [x] Test filtering and verify completion, showing, hiding and undo in the running app.
