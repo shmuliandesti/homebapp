@@ -15,7 +15,7 @@ export function plainSource(src) {
     let out = ''; let at = from;
     for (const c of calls.filter((x) => x.start >= from && x.end <= to).sort((a, b) => a.start - b.start || b.end - a.end)) {
       if (c.start < at) continue;
-      const key = c.arguments[0].value; const args = c.arguments.slice(1).map((a) => render(a.start, a.end));
+      const key = c.arguments[0].value.replace(/##.*$/, ''); const args = c.arguments.slice(1).map((a) => render(a.start, a.end));
       const tpl = inTpl.has(c);
       const text = key.replace(/\{(\d+)\}/g, (_, i) => '${' + args[i] + '}');
       if (tpl) { out += src.slice(at, c.start).replace(/\$\{\s*$/, '') + text; at = c.end + 1; }

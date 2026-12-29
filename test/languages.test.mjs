@@ -47,7 +47,7 @@ test('languages: days, dates and times', () => {
   assert.deepEqual(inLang('es', body), [false, 'lunes', '28 de diciembre', 'Shabbos', '3:05 pm']);
   assert.deepEqual(inLang('ru', body), [false, 'понедельник', '28 декабря', 'Шаббос', '15:05']);
   assert.deepEqual(inLang('he', body), [true, 'יום שני', '28 בדצמבר', 'שבת', '15:05']);
-  assert.deepEqual(inLang('yi', body), [true, 'מאנטאג', '28 דעצעמבער', 'שבת', '3:05 pm']);
+  assert.deepEqual(inLang('yi', body), [true, 'מאנטאג', '28 דעצעמבער', 'שבת', '\u20663:05 pm\u2069']);
   assert.deepEqual(inLang('he', "return [i.hebDate('15 Tevet 5786'), i.hebDate('16 Adar II')]"), ['ט״ו טבת תשפ״ו', 'ט״ז אדר ב׳']);
 });
 

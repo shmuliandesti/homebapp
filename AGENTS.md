@@ -43,3 +43,6 @@ use the editor.
 - Notification preferences use one synced `notificationPrefs` record per device; last-shown bookkeeping stays device-local. Why: notification checks must never overwrite family settings.
 
 - Person photos are resized JPEGs embedded in encrypted member records, not public storage URLs. Why: family pictures keep the same private sync boundary as family data.
+
+- Every English wording is wrapped as `_t('English {0}', value)` from `public/js/i18n.js`, with translations in `public/js/lang/*.js`; family data keeps English built-in values, shown through `shown()`/`jewishName()`. Changing the language reloads the page. Why: translations are built in, need no AI, and never touch family data. `bun scripts/language-keys.mjs es` lists missing wording.
+- CSS uses logical sides (`margin-inline-start`, `inset-inline-end`), never left/right. Why: Hebrew and Yiddish mirror the page.

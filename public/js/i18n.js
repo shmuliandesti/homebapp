@@ -42,7 +42,9 @@ const numberIn = (v) => Number((/-?\d+(?:[.,]\d+)?/.exec(String(v ?? '').replace
 export function fill(s, values) {
   return s.replace(/\{(\d+)(?:\|([^}]*))?\}/g, (_, i, forms) => (forms != null ? pick(numberIn(values[i]), forms.split('|')) : String(values[i] ?? '')));
 }
-export const _t = (key, ...values) => fill(dict[key] ?? key, values);
+// 'On##days' is 'On' with a note for translators: the same English word can need two translations.
+export const _t = (key, ...values) => fill(dict[key] ?? key.replace(/##.*$/, ''), values);
+export const GO = RTL ? '←' : '→';
 /** Saved built-in values (aisles, "Other", categories) keep their English in the family's data; this is how they read. */
 export const shown = (v) => dict[v] ?? v;
 
@@ -77,7 +79,8 @@ export const monthNames = () => [...Array(12)].map((_, i) => dateText(new Date(2
 export function clockParts(h, m) {
   const mm = String(m).padStart(2, '0');
   if (lang === 'he' || lang === 'ru') return { t: `${h}:${mm}`, ap: '' };
-  return { t: `${h % 12 || 12}:${mm}`, ap: h >= 12 ? 'pm' : 'am' };
+  const ap = h >= 12 ? 'pm' : 'am'; const t = `${h % 12 || 12}:${mm}`;
+  return RTL ? { t: `\u2066${t} ${ap}\u2069`, ap: '' } : { t, ap }; // kept together so it reads 7:00 am, not am 7:00
 }
 export function clockText(h, m) { const c = clockParts(h, m); return c.ap ? `${c.t} ${c.ap}` : c.t; }
 

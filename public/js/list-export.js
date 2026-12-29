@@ -7,9 +7,8 @@ export async function deliver(blob, name) { const file = new File([blob], name, 
 // and each Hebrew run is left in reading order because the font engine turns it around itself.
 const HEB = /[\u0590-\u05FF\uFB1D-\uFB4F]/;
 export function runsOf(text) {
-  const runs = text.match(/[\u0590-\u05FF\uFB1D-\uFB4F]+(?:[\s'"׳״.,:;!?&·/-]+[\u0590-\u05FF\uFB1D-\uFB4F]+)*|[^\u0590-\u05FF\uFB1D-\uFB4F]+/g) || [];
   const flip = { '(': ')', ')': '(', '[': ']', ']': '[' };
-  return runs.flatMap((r) => { if (HEB.test(r)) return [r]; const m = /^([\s()[\]·,.:;-]*)(.*?)([\s()[\]·,.:;-]*)$/s.exec(r); return [...m[1], m[2], ...m[3]].filter(Boolean).map((x) => flip[x] || x); });
+  return (text.match(/[\u0590-\u05FF\uFB1D-\uFB4F]+|[^\s\u0590-\u05FF\uFB1D-\uFB4F()[\]·☐☑]+(?: +[^\s\u0590-\u05FF\uFB1D-\uFB4F()[\]·☐☑]+)*|[\s\S]/g) || []).map((x) => flip[x] || x);
 }
 export async function pdfExport(lists, fontUrl) {
   const { PDFDocument, rgb, fontkit } = await import('./household-vendor.js'); const pdf=await PDFDocument.create(); pdf.registerFontkit(fontkit); const res=await fetch(fontUrl); if(!res.ok) throw new Error(_t('The export font could not load')); const font=await pdf.embedFont(await res.arrayBuffer(),{subset:true}); let page, y;

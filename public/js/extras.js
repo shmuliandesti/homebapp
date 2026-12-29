@@ -24,8 +24,7 @@ export function customReminderMinutes(value, unit) {
 export function reminderChoiceLabel(m) {
   if (m === 0) return _t('At event time');
   const n = m % 1440 === 0 ? m / 1440 : m % 60 === 0 ? m / 60 : m;
-  const unit = m % 1440 === 0 ? _t('day') : m % 60 === 0 ? _t('hour') : _t('minute');
-  return _t('{0} {1}{2} before', n, unit, n === 1 ? '' : 's');
+  return m % 1440 === 0 ? _t('{0} day{1} before', n, n === 1 ? '' : 's') : m % 60 === 0 ? _t('{0} hour{1} before', n, n === 1 ? '' : 's') : _t('{0} minute{1} before', n, n === 1 ? '' : 's');
 }
 /** The choices for "Remind me": the standard ones plus whatever this event already uses. */
 export function remindChoices(cur) {

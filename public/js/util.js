@@ -20,6 +20,7 @@ export const DOW_LONG = LANG !== 'en' ? dayNames('long') : ['Sunday', 'Monday', 
 // Settings → "Kosher / Jewish features": off = Saturday is called Saturday everywhere.
 let jewishNames = true;
 export function setJewishNames(on) { jewishNames = !!on; DOW[6] = _t('Sat'); DOW_LONG[6] = on ? _t('Shabbos') : _t('Saturday'); }
+if (LANG !== 'en') setJewishNames(true);
 export const MONTHS = LANG !== 'en' ? monthNames() : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export function fmtDate(s, opts = { weekday: 'long', month: 'long', day: 'numeric' }) {
   const d = parse(s);

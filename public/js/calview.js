@@ -1,4 +1,4 @@
-import { _t } from './i18n.js';
+import { _t, LANG } from './i18n.js';
 import { eventShown } from './whofilter.js';
 
 // Calendar Week (tight day rows) and Month (wrapped titles) helpers — plain data, no DOM,
@@ -19,6 +19,7 @@ export function monthTitle(entry) {
   const title = entry.type === 'meal' ? (entry.gridTitle ?? entry.title) : entry.title;
   if (entry.type !== 'event' || entry.allDay || !entry.start) return title;
   const [h, m] = entry.start.split(':').map(Number);
+  if (LANG === 'he' || LANG === 'ru') return `${h}:${String(m).padStart(2, '0')} ${title}`;
   return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''}${h >= 12 ? 'p' : 'a'} ${title}`;
 }
 

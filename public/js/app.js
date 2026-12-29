@@ -1,4 +1,4 @@
-import { _t, LANG, LANGS, RTL, cleanLang, savedLang, saveLang, viewLang, keepTab, takeTab, shown, dateText, hebDate, hebMonth, jewishName, learnHebrew } from './i18n.js';
+import { _t, GO, LANG, LANGS, RTL, cleanLang, savedLang, saveLang, viewLang, keepTab, takeTab, shown, dateText, hebDate, hebMonth, jewishName, learnHebrew } from './i18n.js';
 import { Store, LocalAdapter, CloudAdapter, deriveVault, getSession, setSession, uid, emptyDoc, changePasscode, PasscodeChangedError, sameFamily, mergeDocs, BACKUP_KEY } from './store.js';
 import { $, $$, esc, iso, parse, today, addDays, addMonths, daysBetween, setJewishNames, dow, startOfWeek, startOfMonth, DOW, DOW_LONG, MONTHS, fmtDate, fmtTodoDate, fmtTime, toMin, occurrences, occursOn, toast, money, monthlyOptions, recurLabel, nthOfMonth } from './util.js';
 import { detectTime, stripTime } from './timeparse.js';
@@ -297,6 +297,7 @@ async function boot() {
   if (store.adapter.retired) return renderRejoin();
   if (!store.list('members').length) { push.disable(session, swReg); setSession(null); session = null; return renderAuth(); }
   if (followLang()) return;
+  if (takeTab() === 'who') return renderWho(store.doc);
   migrateMeals();
   migratePalette();
   migrateStepTicks();
@@ -359,7 +360,7 @@ function checkReminders() {
   const occ = occurrences(store.list('events'), addDays(today(), -1), addDays(today(), 15));
   for (const r of x15.dueReminders(occ, now - 20 * 60e3, now)) {
     if (shown[r.key]) continue; shown[r.key] = now;
-    notify(r.title, `${fmtDate(r.on, { weekday: 'short', month: 'short', day: 'numeric' })}${r.start ? ' at ' + fmtTime(r.start) : ''} · ${x15.remindLabel(r.minutes)}`, r.key);
+    notify(r.title, `${fmtDate(r.on, { weekday: 'short', month: 'short', day: 'numeric' })}${r.start ? ` ${_t('at')} ${fmtTime(r.start)}` : ''} · ${x15.remindLabel(r.minutes)}`, r.key);
   }
   // Chores use the same occurrence and completion rules as closed-app push scheduling.
   const choreRows = hh.choreReminderRows(store.doc, today(), 1, { choreOccurs: (c, day) => choreOnDay(c, day), choreDone: (c, day) => choreFullyDone(c, day) });
@@ -415,7 +416,7 @@ function renderAuth(tab = 'welcome', msg = '') {
       ${tab === 'start' ? `
       <form id="setup" class="grid">
         <div class="setup-step grid" data-step="1">
-          <label class="field">${_t('Family name')} <input type="text" name="family" value="The Family" required></label>
+          <label class="field">${_t('Family name')} <input type="text" name="family" value="${_t('The Family')}" required></label>
           <label class="field">${_t('Family passcode')} <input type="password" name="pass" minlength="6" autocomplete="new-password" required placeholder="${_t('At least 6 characters')}"></label>
           <label class="field">${_t('ZIP code')} <input type="text" name="zip" inputmode="numeric" autocomplete="postal-code" maxlength="10" placeholder="${_t('Enter ZIP code')}"></label>
           <div class="auth-switches">
@@ -529,6 +530,7 @@ function renderAuth(tab = 'welcome', msg = '') {
         return;
       }
       setSession(session);
+      const lang = cleanLang(doc.family?.lang); if (lang !== savedLang()) { saveLang(lang); if (savedLang() === lang) { keepTab('who'); location.reload(); return; } }
       return renderWho(doc);
     } catch (err) { btn.disabled = false; btn.textContent = _t('Open our Home Base'); toast(err.message.includes('decrypt') || err.name === 'OperationError' ? _t('That passcode didn’t unlock it.') : err.message); }
   };
@@ -573,7 +575,7 @@ function tabbarHtml(r) {
   const bar = navBar(); const more = navMore();
   // Selected tab: filled icon + pill (styles.css "selected Menu Bar tab"); it pops only when the route just changed.
   const pop = lastRoute !== null && r !== lastRoute ? ' class="pop"' : '';
-  const link = (k) => { const [, ic, l] = routeInfo(k); const on = r === k; return `<a href="#/${k}" ${on ? `aria-current="page"${pop}` : ''}><span class="ic" aria-hidden="true">${on ? iconFilled(ROUTE_ICON[k]) : k === 'brain' ? icon('thought') : ic}</span>${l}</a>`; };
+  const link = (k) => { const [, ic, l] = routeInfo(k); const on = r === k; return `<a href="#/${k}" ${on ? `aria-current="page"${pop}` : ''}><span class="ic" aria-hidden="true">${on ? iconFilled(ROUTE_ICON[k]) : k === 'brain' ? icon('thought') : ic}</span>${k === 'brain' ? _t('Brain Dump##menu') : l}</a>`; };
   const moreActive = more.includes(r) || r === 'more';
   return `<nav class="tabbar" aria-label="${_t('Main')}" style="--tabs:${bar.length + 1}">${bar.map(link).join('')}
     <button type="button" class="more-btn${more.includes(r) && pop ? ' pop' : ''}" data-act="more" aria-haspopup="true" aria-expanded="${r === 'more'}" ${moreActive ? 'aria-current="page"' : ''}><span class="ic">${MORE_ICON}</span>${_t('More')}</button>
@@ -789,7 +791,7 @@ function hcTile(key, ic, title, items, more = 0, soft = '') {
 function hcChoreRow({ c, k, done, personId = '' }, day) {
   const col = hc.safeColor(k && k.color); const ini = hc.firstInitial(k && k.name);
   const pop = ui.hcPop && ui.hcPop.id === c.id && Date.now() - ui.hcPop.at < 900 ? ' pop' : '';
-  const aria = `Mark ${c.title} ${done ? _t('not done') : 'done'}${k && k.name ? ' for ' + k.name : ''}`;
+  const aria = k && k.name ? (done ? _t('Mark {0} not done for {1}', c.title, k.name) : _t('Mark {0} done for {1}', c.title, k.name)) : done ? _t('Mark {0} not done', c.title) : _t('Mark {0} done', c.title);
   return { label: `${c.title}${done ? _t(', done') : ''}`, raw: `<div class="hc-chore${done ? ' done' : ''}${col ? '' : ' nobody'}"${col ? ` style="--who:${col}"` : ''}>
     <button type="button" class="hc-check${pop}" data-act="toggle-chore" data-from="home" data-id="${esc(c.id)}" data-person="${esc(personId)}" data-day="${esc(day)}" aria-pressed="${done}" aria-label="${esc(aria)}"><span class="hc-ring" aria-hidden="true">${done ? '✓' : ''}</span>${col && ini ? `<b class="hc-badge" aria-hidden="true">${esc(ini)}</b>` : ''}</button>
     <span class="hc-ct">${esc(c.title)}</span></div>` };
@@ -824,8 +826,8 @@ function viewHomeCompact() {
   if (kosher() && z) {
     const zr = zm.buildZmanim(z.times, z.items, t); const i = zm.nextIndex(zr, Date.now());
     const r = i >= 0 ? zr[i] : z2 ? zm.buildZmanim(z2.times, z2.items, t1)[0] : null; const tm = i < 0 && r;
-    const nm = r ? r.label.replace('(72 min)', '(72 minutes)') + (/^(GRA|MGA)/.test(r.sub) ? ' ' + r.sub.slice(0, 3) : r.key === 'havdalah50' || r.key === 'havdalah60' ? ' ' + r.sub.replace('min', 'minutes') : '') : '';
-    zman = `<button type="button" class="hc-zman" data-act="zmanim-open" aria-haspopup="dialog" aria-label="${_t('All zmanim{0}', r ? '. Next: ' + esc(nm) + ' ' + esc(r.time) + (tm ? ' tomorrow' : '') : '')}">${icon('clock', 16)}<span class="hc-znext">${r ? `${tm ? _t('Tomorrow ·') + ' ' : _t('Next ·') + ' '}${esc(nm)} <b>${esc(r.time)}</b>` : _t('Zmanim')}</span><span class="hc-zall">${_t('All zmanim {0}', icon('chevron', 14))}</span></button>`;
+    const nm = r ? (LANG === 'en' ? r.label.replace('(72 min)', '(72 minutes)') : r.label) + (/^(GRA|MGA)/.test(r.sub) || /^sofZman/.test(r.key) ? ' ' + r.sub.split(' · ')[0] : r.key === 'havdalah50' || r.key === 'havdalah60' ? ' ' + r.sub.replace('min', 'minutes') : '') : '';
+    zman = `<button type="button" class="hc-zman" data-act="zmanim-open" aria-haspopup="dialog" aria-label="${_t('All zmanim{0}', r ? (tm ? _t('. Next: {0} {1} tomorrow', esc(nm), esc(r.time)) : _t('. Next: {0} {1}', esc(nm), esc(r.time))) : '')}">${icon('clock', 16)}<span class="hc-znext">${r ? `${tm ? _t('Tomorrow ·') + ' ' : _t('Next ·') + ' '}${esc(nm)} <b>${esc(r.time)}</b>` : _t('Zmanim')}</span><span class="hc-zall">${_t('All zmanim {0}', icon('chevron', 14))}</span></button>`;
   }
   const temp = wx && wx.temperature_2m != null ? `<span class="hc-wx" title="${_t('Weather now')}">${hc.wxEmoji(wx.weather_code, wx.is_day !== 0)} ${Math.round(wx.temperature_2m)}°</span>` : '';
   const alert = hc.alertsLine({ soon: ne.next && ne.startsIn != null ? { title: ne.next.title, in: ne.startsIn } : null, over: share?.over || [], leftovers: lo.filter((x) => x.st.level === 'bad').map((x) => x.l.name) });
@@ -1065,7 +1067,7 @@ function shareExport(ids, template=null) {
   d.querySelector('[name=include]')?.addEventListener('change',prepare);
   prepare();
 }
-function templatesCard() { const ts=tpl.allTemplates(store.doc.templates);return `<section class="templates-section" aria-label="${_t('Templates')}"><h2>${_t('Templates')}</h2>${ts.map(t=>`<div class="list-row template-row"><button type="button" class="template-open" data-act="edit-template" data-id="${esc(t.id)}" aria-label="${_t('Open {0} template', esc(t.name))}"><span class="lr-ic" aria-hidden="true">${icon(t.pantry?'basket':'clipboard',30)}</span><span class="lr-t"><b>${esc(t.name)}</b></span></button><button type="button" class="btn small" data-act="use-template" data-id="${esc(t.id)}">${_t('Use template {0}', icon('chevron',18))}</button></div>`).join('')}<button type="button" class="btn primary" data-act="new-template">${_t('New template')}</button></section>`; }
+function templatesCard() { const ts=tpl.allTemplates(store.doc.templates);return `<section class="templates-section" aria-label="${_t('Templates')}"><h2>${_t('Templates')}</h2>${ts.map(t=>`<div class="list-row template-row"><button type="button" class="template-open" data-act="edit-template" data-id="${esc(t.id)}" aria-label="${_t('Open {0} template', esc(t.name))}"><span class="lr-ic" aria-hidden="true">${icon(t.pantry?'basket':'clipboard',30)}</span><span class="lr-t"><b>${esc(t.name)}</b></span></button><button type="button" class="btn small" data-act="use-template" data-id="${esc(t.id)}">${_t('Use template {0}##button', icon('chevron',18))}</button></div>`).join('')}<button type="button" class="btn primary" data-act="new-template">${_t('New template')}</button></section>`; }
 function templateSheet(t) { const isNew=!t; const d=sheet(`<h2>${isNew?_t('New template'):_t('Edit template')}</h2><label class="field">${_t('Template name')} <input name="name" value="${esc(t?.name||'')}" required maxlength="24"></label><label class="field">${_t('Items (one per line)')} <textarea name="items" rows="9">${esc(t?.items.map(i=>i.name).join('\n')||'')}</textarea></label>${t?`<div class="template-actions"><button type="button" class="btn primary" data-template-use>${_t('Use template')}</button>${t.pantry?`<button type="button" class="btn" data-template-check>${_t('Run check')}</button>`:''}<button type="button" class="icon-btn" data-template-export aria-label="${_t('Share/Export template')}">${icon('share',22)}</button></div>`:''}<div class="sheet-actions">${t?`<button class="btn danger" value="delete" formnovalidate>${_t('Delete template')}</button>`:''}<button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save template')}</button></div>`,(f,act)=>{if(act==='delete'){if(!confirm(_t('Delete “{0}” template? Existing copies stay.', t.name)))return false;store.remove('templates',t.id);return;} const names=String(f.get('items')||'').split('\n').map(name=>name.trim()).filter(Boolean);const items=names.map(name=>({...t?.items.find(i=>i.name===name),name})); const result=isNew?tpl.makeTemplate(f.get('name'),store.doc.templates,items,uid()):{template:{...t,name:String(f.get('name')).trim(),items,starter:false}}; if(result.error){toast(result.error);return false;}store.upsert('templates',result.template);});d.querySelector('[data-template-use]')?.addEventListener('click',()=>{d.close();useTemplateSheet(t.id);});d.querySelector('[data-template-check]')?.addEventListener('click',()=>{d.close();pantrySheet(t.id);});d.querySelector('[data-template-export]')?.addEventListener('click',()=>{d.close();shareExport([],t);}); }
 function saveTemplateSheet(id) { sheet(`<h2>${_t('Save as template')}</h2><label class="field">${_t('Template name')} <input name="name" value="${esc(exportName(id))}" required maxlength="24"></label><p class="small muted">${_t('Saves the items, not their ticks or dates.')}</p><div class="sheet-actions"><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save template')}</button></div>`,f=>{const result=tpl.makeTemplate(f.get('name'),store.doc.templates,listRows(id),uid());if(result.error){toast(result.error);return false;}store.upsert('templates',result.template);}); }
 function copyTemplate(t,name) { const r=clists.makeList(name,store.list('lists'),uid());if(r.error){toast(r.error);return null;}store.upsert('lists',r.list);for(const i of tpl.copyItems(t,r.list.id,uid))store.upsert('grocery',i);return r.list; }
@@ -2055,7 +2057,7 @@ function viewFun() {
     ${o && o.error ? `<p class="empty">${esc(o.error)}</p>` : !o && s.view !== 'saved' ? `<p class="empty">${_t('Finding your area…')}</p>`
       : res && res.loading && !list.length ? `<p class="empty">${_t('Searching nearby places…{0}', res.total > 3 ? ' ' + _t('({0} of {1} kinds)', res.done || 0, res.total) : '')}</p>`
       : res && res.error ? `<p class="empty">${esc(res.error)} <button class="btn small" data-act="fun-retry">${_t('Retry')}</button></p>`
-      : list.length ? `<p class="small muted fun-count">${_t('{0} place{1}{2}', list.length, list.length === 1 ? '' : 's', s.view === 'saved' ? ' saved' : ' ' + _t('· nearest first'))}</p>${res && res.loading ? `<p class="small muted fun-count">${_t('Still searching… {0} of {1} kinds of places so far', res.done, res.total)}</p>` : ''}<ul class="fun-list">${list.slice(0, s.shown || 30).map((p) => funRow(p, s)).join('')}</ul>${list.length > (s.shown || 30) ? `<button class="btn fun-more" data-act="fun-more">${_t('Load more ({0} more)', list.length - (s.shown || 30))}</button>` : ''}${list.length < 5 && s.r < 50 && s.view !== 'saved' ? `<p class="small muted fun-hint" style="margin-top:8px">${_t('Only a few places are listed this close.')} <button class="btn small" data-act="fun-r" data-v="${fun.DISTANCES.find((d) => d > s.r)}">${_t('Try {0} miles', fun.DISTANCES.find((d) => d > s.r))}</button></p>` : ''}`
+      : list.length ? `<p class="small muted fun-count">${_t('{0} place{1}{2}', list.length, list.length === 1 ? '' : 's', s.view === 'saved' ? ' ' + _t('saved') : ' ' + _t('· nearest first'))}</p>${res && res.loading ? `<p class="small muted fun-count">${_t('Still searching… {0} of {1} kinds of places so far', res.done, res.total)}</p>` : ''}<ul class="fun-list">${list.slice(0, s.shown || 30).map((p) => funRow(p, s)).join('')}</ul>${list.length > (s.shown || 30) ? `<button class="btn fun-more" data-act="fun-more">${_t('Load more ({0} more)', list.length - (s.shown || 30))}</button>` : ''}${list.length < 5 && s.r < 50 && s.view !== 'saved' ? `<p class="small muted fun-hint" style="margin-top:8px">${_t('Only a few places are listed this close.')} <button class="btn small" data-act="fun-r" data-v="${fun.DISTANCES.find((d) => d > s.r)}">${_t('Try {0} miles', fun.DISTANCES.find((d) => d > s.r))}</button></p>` : ''}`
       : `<p class="empty">${s.view === 'saved' ? _t('Nothing saved yet. Tap the heart on a place to save it, or the check when you’ve been.') : _t('No places match. Try a bigger distance, another category, or another price.')}</p>`}
     ${surprise}<p class="small muted fun-foot">${_t('Places from OpenStreetMap{0}. Prices marked “est.” are estimates by type of place, not the venue’s own. Tap a place to open it in {1} Maps; the map button opens {2} Maps.', srcNote.length ? ` (${esc(srcNote.join(', '))})` : '', APPLE ? 'Apple' : 'Google', APPLE ? 'Google' : 'Apple')}</p>
   </section></div>`;
@@ -2799,8 +2801,8 @@ function settingsBento() {
   const more = navMore();
   const fam = members();
   const acct = xCard(_t('Account & Backup'), [
-    `<button type="button" class="x-row" data-act="set-scroll" data-v="set-people"><span class="x-main"><span class="x-t">${_t('Family Members')}</span></span><span class="x-end x-muted">${esc(fam.slice(0, 4).map((m) => m.name).join(', '))}${fam.length > 4 ? ` +${fam.length - 4}` : ''} →</span></button>`,
-    kosher() ? `<button type="button" class="x-row" data-act="set-scroll" data-v="set-family"><span class="x-main"><span class="x-t">${_t('Zmanim Location')}</span></span><span class="x-end x-muted">${esc(store.doc.family.zip || '44118')} →</span></button>` : '',
+    `<button type="button" class="x-row" data-act="set-scroll" data-v="set-people"><span class="x-main"><span class="x-t">${_t('Family Members')}</span></span><span class="x-end x-muted">${esc(fam.slice(0, 4).map((m) => m.name).join(', '))}${fam.length > 4 ? ` +${fam.length - 4}` : ''} ${GO}</span></button>`,
+    kosher() ? `<button type="button" class="x-row" data-act="set-scroll" data-v="set-family"><span class="x-main"><span class="x-t">${_t('Zmanim Location')}</span></span><span class="x-end x-muted">${esc(store.doc.family.zip || '44118')} ${GO}</span></button>` : '',
     `<button type="button" class="x-row" data-act="export"><span class="x-main"><span class="x-t">${_t('Download a backup')}</span></span><span class="x-end" style="color:var(--brand)">${_t('Save JSON →')}</span></button>`,
     `<label class="x-row" style="cursor:pointer"><span class="x-main"><span class="x-t">${_t('Restore from backup')}</span></span><span class="x-end x-muted">${_t('Import →')}</span><input type="file" accept="application/json" data-act="import" class="sr"></label>`,
     cloud ? `<button type="button" class="x-row" data-act="change-pass"><span class="x-main"><span class="x-t">${_t('Change family passcode')}</span></span><span class="x-end x-muted">${_t('Update →')}</span></button>` : '',
@@ -2865,7 +2867,7 @@ function viewSettings() {
     + (bdConsent() ? setRow({ tag: 'button', attrs: 'type="button" data-bd="withdraw"', ic: 'mic', label: _t('Brain Dump permission'), help: _t('Given on this device. Tap to withdraw and delete the saved conversation.'), end: `<span class="set-link">${_t('Withdraw')}</span>` }) : setRow({ tag: 'a', attrs: 'href="#/brain"', ic: 'mic', label: _t('Brain Dump permission'), help: _t('Not given yet on this device'), end: CHEV() }))
     + setRow({ tag: 'a', attrs: 'href="/privacy" target="_blank" rel="noopener"', ic: 'lock', label: _t('Privacy policy'), end: CHEV() }),
     { foot: _t('{0}Budget data from your YNAB account.', kosher() ? `${_t('Shabbos times and holidays from')} <a href="https://www.hebcal.com" rel="noopener" target="_blank">${_t('Hebcal')}</a> ${_t('(CC BY 4.0).')} ` : '') });
-  const groups = { family: [_t('Family name and location'), _t('Set your family name and ZIP code'), 'home', family], people: [_t('People and birthdays'), _t('Manage family members and important dates'), 'user', people + datesG], reminders: [_t('Reminders and morning summary'), _t('Choose what to be reminded about'), 'bell', remind], connections: [_t('Connections and budgets'), _t('Link accounts and choose your budget'), 'wallet', appsG + ynabG], device: [_t('This device'), _t('Display, menu bar, and sync preferences'), 'phone', device + nav], meals: [_t('Meals and Jewish features'), _t('Custom meals and relevant family traditions'), 'utensils', meals], backup: [_t('Backup and sync'), _t('Keep your family data safe'), 'cloud', settingsBento()], about: [_t('About Home Base'), _t('Details about your family organizer'), 'info', about] };
+  const groups = { family: [_t('Family name, location and language'), _t('Set your family name, ZIP code and language'), 'home', family], people: [_t('People and birthdays'), _t('Manage family members and important dates'), 'user', people + datesG], reminders: [_t('Reminders and morning summary'), _t('Choose what to be reminded about'), 'bell', remind], connections: [_t('Connections and budgets'), _t('Link accounts and choose your budget'), 'wallet', appsG + ynabG], device: [_t('This device'), _t('Display, menu bar, and sync preferences'), 'phone', device + nav], meals: [_t('Meals and Jewish features'), _t('Custom meals and relevant family traditions'), 'utensils', meals], backup: [_t('Backup and sync'), _t('Keep your family data safe'), 'cloud', settingsBento()], about: [_t('About Home Base'), _t('Details about your family organizer'), 'info', about] };
   const selected = groups[ui.settingsSection];
   if (selected) return `<div class="settings-detail"><button type="button" class="section-back" data-act="settings-section" data-v="">${_t('{0} All settings', icon('chevron', 18))}</button><h2>${selected[0]}</h2>${selected[3]}</div>`;
   return `<div class="settings-hub">${Object.entries(groups).map(([key, [label, help, ic]]) => `<button type="button" class="more-entry" data-act="settings-section" data-v="${key}"><span class="more-icon">${icon(ic, 24)}</span><span><b>${label}</b><small>${help}</small></span>${icon('chevron', 18)}</button>`).join('')}${signout}</div>`;
@@ -3008,7 +3010,7 @@ function hcPlanCard() {
   return `<section class="card hc-plan${pr.next ? '' : ' all'}" ${cardAttrs('plan', `${_t('Plan Your Week. {0} of {1} steps done.', pr.n, pr.total)} ${L.title}. ${L.sub}`)}>
     <div class="hp-ring" aria-hidden="true"><svg viewBox="0 0 50 50" width="50" height="50"><circle class="hp-track" cx="25" cy="25" r="21"/><circle class="hp-arc" cx="25" cy="25" r="21" stroke-dasharray="${wplan.ringDash(pr.n, pr.total, C)}" transform="rotate(-90 25 25)"/></svg><span class="hp-n">${pr.n}/${pr.total}</span></div>
     <div class="hp-body"><h3>${_t('Plan Your Week')}</h3><p class="hp-next">${esc(L.title)}</p><p class="hp-sub">${esc(L.sub)}</p></div>
-    <span class="hp-go">${esc(L.pill)} →</span></section>`;
+    <span class="hp-go">${esc(L.pill)} ${GO}</span></section>`;
 }
 
 const WP_ICONS = { meals: 'utensils', shabbos: 'flame', activities: 'ticket', chores: 'star', review: 'check-circle' };
@@ -3284,7 +3286,7 @@ function eventSheet(ev, on, prefill = null) {
     <div class="grid two" data-times><label class="field has-ic">${_t('{0}Starts', icon('clock', 20))} <input type="time" name="start" value="${esc(ev.start || '')}"></label><label class="field has-ic">${_t('{0}Ends', icon('clock', 20))} <input type="time" name="end" value="${esc(ev.end || '')}"></label></div>
     <div class="field ev-for"><span>${_t('{0}For', icon('users', 20))}</span>${whoPick(ev.who || [])}</div>
     <label class="field has-ic">${_t('{0}Repeat', icon('refresh', 20))} <select name="freq">${repeatOptions(ev.date, r)}</select></label>
-    <div class="field" data-weekly ${r.freq === 'weekly' ? '' : 'hidden'}><span>${_t('On')}</span>${daysPick(r.days && r.days.length ? r.days : [dow(ev.date)])}</div>
+    <div class="field" data-weekly ${r.freq === 'weekly' ? '' : 'hidden'}><span>${_t('On##days')}</span>${daysPick(r.days && r.days.length ? r.days : [dow(ev.date)])}</div>
     <label class="field has-ic ev-switch">${_t('{0}Remind me', icon('bell', 20))} <input type="checkbox" name="remindOn" ${selectedReminders.length ? 'checked' : ''}></label>
     <div class="ev-reminders" data-remind ${selectedReminders.length ? '' : 'hidden'}>
       <p class="small muted">${_t('Choose one or more times. All-day events use 9:00 AM.')}</p>
@@ -3416,7 +3418,7 @@ function choreSheet(c) {
     <label class="field">${_t('Notes')} <textarea name="notes" rows="2">${esc(c.notes || '')}</textarea></label>
     <label class="field">${_t('Repeats')} <select name="freq">${[['once', _t('Once')], ['daily', _t('daily')], ['weekly', _t('weekly')], ['monthly', _t('monthly')], ['yearly', _t('annually')]].map(([v, l]) => `<option value="${v}" ${freq === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="field" data-cinterval>${_t('Repeat every')} <span class="chore-interval"><input type="number" name="interval" min="1" max="99" step="1" value="${interval}" aria-label="${_t('Repeat interval')}"><span data-interval-unit>${_t('days')}</span></span></label>
-    <div class="field" data-cdays ${freq === 'weekly' ? '' : 'hidden'}><span>${_t('On')}</span>${daysPick(c.days || [])}</div>
+    <div class="field" data-cdays ${freq === 'weekly' ? '' : 'hidden'}><span>${_t('On##days')}</span>${daysPick(c.days || [])}</div>
     <div class="field" data-cmonth ${freq === 'monthly' ? '' : 'hidden'}><span>${_t('Monthly on')}</span><div class="chore-month"><select name="monthBy" aria-label="${_t('Monthly pattern')}">${[['date', _t('Day of the month')], ['1', _t('First weekday')], ['2', _t('Second weekday')], ['3', _t('Third weekday')], ['4', _t('Fourth weekday')], ['last', _t('Last weekday')]].map(([v, l]) => `<option value="${v}" ${monthChoice === v ? 'selected' : ''}>${l}</option>`).join('')}</select><input type="number" name="monthDay" aria-label="${_t('Day of the month')}" min="1" max="31" value="${Number(c.monthDay) || Number(start.slice(8, 10))}"><select name="monthWday" aria-label="${_t('Monthly weekday')}">${DOW_LONG.map((day, n) => `<option value="${n}" ${Number(c.wd ?? dow(start)) === n ? 'selected' : ''}>${day}</option>`).join('')}</select></div></div>
     <label class="field" data-cdate><span data-cdate-label>${_t('Date')}</span><input type="date" name="date" value="${esc(start)}"></label>
     ${!isNew && c.freq === 'once' ? `<button class="btn ghost to-backlog" value="backlog" formnovalidate>${_t('Move back to backlog')}</button>` : ''}
