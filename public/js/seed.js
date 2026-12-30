@@ -63,12 +63,13 @@ export function seedDoc({ family, parents, kids, sample, kosher = false }) {
   d.mealPlan = plan.map(([i, slot, n]) => ({ id: `${addDays(wk, i)}|${slot}`, date: addDays(wk, i), slot, mealId: meal(n), mealIds: [meal(n)], updatedAt: t }));
   // chores
   const [k1, k2] = ks;
+  const routine = (r, list, stars) => { const g = S(r); d.routines.push(g); list.forEach((c, i) => d.chores.push(S({ kidId: r.kidId, days: r.days, time: r.time, ...c, routineId: g.id, routineOrder: i, stars: i >= list.length - stars ? 1 : 0 }))); };
+  if (k1) routine({ title: _t('Morning routine'), emoji: '☀️', kidId: k1.id, days: [], time: '07:00' }, [...(kosher ? [{ emoji: '🙏', title: _t('Say Modeh Ani') }] : []), { emoji: '🪥', title: _t('Brush teeth') }, { emoji: '👗', title: _t('Get dressed') }, { emoji: '🥣', title: _t('Breakfast') }, { emoji: '👟', title: _t('Shoes on') }], 2);
   if (k1) d.chores.push(
-    S({ title: _t('Morning routine'), emoji: '☀️', stars: 2, kidId: k1.id, days: [], time: '07:00', steps: [...(kosher ? [{ emoji: '🙏', title: _t('Say Modeh Ani') }] : []), { emoji: '🪥', title: _t('Brush teeth') }, { emoji: '👗', title: _t('Get dressed') }, { emoji: '🥣', title: _t('Breakfast') }, { emoji: '👟', title: _t('Shoes on') }] }),
     S({ title: _t('Put toys away'), emoji: '🧸', stars: 1, kidId: k1.id, days: [], time: '16:00' }),
     S(kosher ? { title: _t('Help set the Shabbos table'), emoji: '🕯️', stars: 2, kidId: k1.id, days: [5] } : { title: _t('Help set the table'), emoji: '🍽️', stars: 2, kidId: k1.id, days: [5] }),
-    S({ title: _t('Bedtime routine'), emoji: '🌙', stars: 2, kidId: k1.id, days: [], time: '19:00', steps: [{ emoji: '🛁', title: _t('Bath') }, { emoji: '🪥', title: _t('Brush teeth') }, { emoji: '📖', title: _t('Two books') }, ...(kosher ? [{ emoji: '✡️', title: _t('Shema') }] : []), { emoji: '😴', title: _t('Lights out') }] }),
   );
+  if (k1) routine({ title: _t('Bedtime routine'), emoji: '🌙', kidId: k1.id, days: [], time: '19:00' }, [{ emoji: '🛁', title: _t('Bath') }, { emoji: '🪥', title: _t('Brush teeth') }, { emoji: '📖', title: _t('Two books') }, ...(kosher ? [{ emoji: '✡️', title: _t('Shema') }] : []), { emoji: '😴', title: _t('Lights out') }], 2);
   if (k2) d.chores.push(
     S({ title: _t('Shoes in the basket'), emoji: '👟', stars: 1, kidId: k2.id, days: [], time: '17:30' }),
     S({ title: _t('Clean-up song'), emoji: '🎵', stars: 1, kidId: k2.id, days: [] }),

@@ -1,7 +1,6 @@
 import { _t } from './i18n.js';
 import { addDays, startOfWeek } from './util.js';
 import { choreFreq } from './extras.js';
-import { stepsOf } from './choreview.js';
 import { STARTERS } from './templates.js';
 // Family badges (Dec 29): what each badge is for and when it is earned. Plain rules, no page code and no store.
 //
@@ -14,7 +13,7 @@ export const FAMILY_ID = 'family';
 // group: 'own' = a person earns it, 'family' = everyone together, 'given' = a parent gives it.
 export const BADGES = [
   { id: 'helping', group: 'own', emoji: '🤝', name: _t('Helping Hand'), about: _t('Finish a chore.'), tiers: [1, 10, 25] },
-  { id: 'routine', group: 'own', emoji: '🧩', name: _t('Routine Pro'), about: _t('Finish every step of a routine.'), tiers: [1, 5, 25] },
+  { id: 'routine', group: 'own', emoji: '🧩', name: _t('Routine Pro'), about: _t('Finish every chore in a routine.'), tiers: [1, 5, 25] },
   { id: 'early', group: 'own', emoji: '🌅', name: _t('Early Bird'), about: _t('Finish a chore before 9 in the morning.'), tiers: [1, 5, 25] },
   { id: 'kitchen', group: 'own', emoji: '🍳', name: _t('Kitchen Helper'), about: _t('Plan a meal, save a recipe, or do a kitchen or table chore.'), tiers: [1, 5, 25] },
   { id: 'list', group: 'own', emoji: '🛒', name: _t('List Helper'), about: _t('Check off things on a shopping list.'), tiers: [5, 25, 50] },
@@ -63,13 +62,14 @@ export const tickId = (kind, who, what) => `${kind}|${who}|${what}`;
 export function mayTick(ticks, kind, who) { return ticks.filter((x) => !x.deleted && x.id.startsWith(`${kind}|${who}|`)).length < TICK_MAX; }
 
 /** How many times a badge was reached by a person (or by the family). */
-export function countFor(badgeId, who, { log = [], chores = [], ticks = [] }) {
+export function countFor(badgeId, who, { log = [], chores = [], routines = [], ticks = [] }) {
   const own = ticks.filter((x) => !x.deleted && x.id.startsWith(`${badgeId}|${who}|`)).length;
   if (BY_ID.get(badgeId)?.group === 'family') return own;
-  const chore = new Map(chores.map((c) => [c.id, c]));
-  const mine = log.filter((s) => !s.deleted && s.choreId && s.kidId === who);
+  // A routine from before Dec 30 kept its id, so its older history still counts.
+  const routine = new Set(routines.map((r) => r.id)); const chore = new Map([...routines, ...chores].map((c) => [c.id, c]));
+  const mine = log.filter((s) => !s.deleted && s.choreId && s.kidId === who && !s.part);
   if (badgeId === 'helping') return mine.length;
-  if (badgeId === 'routine') return mine.filter((s) => s.badgeKinds ? s.badgeKinds.includes('routine') : stepsOf(chore.get(s.choreId)).length).length;
+  if (badgeId === 'routine') return new Set(mine.filter((s) => s.badgeKinds ? s.badgeKinds.includes('routine') : routine.has(s.choreId)).map((s) => `${s.routineId || s.choreId}|${s.date}`)).size;
   if (badgeId === 'early') return mine.filter((s) => isoOf(s.completedAt || s.updatedAt) === s.date && new Date(s.completedAt || s.updatedAt).getHours() < 9).length;
   if (badgeId === 'erev') return new Set(mine.filter((s) => isFriday(s.date)).map((s) => s.date)).size;
   if (WORDS[badgeId]) return own + mine.filter((s) => s.badgeKinds ? s.badgeKinds.includes(badgeId) : matchesWord(badgeId, chore.get(s.choreId))).length;
@@ -88,7 +88,7 @@ export function familyTicks(x) {
   for (const day of [x.today, addDays(x.today, -1)]) {
     const rows = x.rowsOn(day);
     if (rows.length > 1 && rows.every((r) => r.done)) add('full', day, logOn(day).map((s) => s.id));
-    const early = rows.filter((r) => stepsOf(r.c).length && r.c.time && r.c.time < '12:00');
+    const early = rows.filter((r) => r.c.routineId && r.c.time && r.c.time < '12:00');
     if (early.length && early.every((r) => r.done)) {
       const done = logOn(day, new Set(early.map((r) => r.c.id)));
       if (done.length && done.every((s) => (s.completedAt || s.updatedAt) < at(day, '12:00'))) add('morning', day, done.map((s) => s.id));
@@ -128,7 +128,7 @@ export function evaluate(x) {
   const raw = new Map(x.awardsAll.map((a) => [a.id, a])); const awards = []; const dropAwards = [];
   for (const b of allBadges(x.badges, x.jewish).filter((r) => r.tiers)) {
     for (const who of b.group === 'family' ? [FAMILY_ID] : x.people) {
-      const count = countFor(b.id, who, { log: x.log, chores: x.chores, ticks: now });
+      const count = countFor(b.id, who, { log: x.log, chores: x.chores, routines: x.routines, ticks: now });
       for (const n of b.tiers) {
         const id = `auto|${b.id}|${who}|${n}`; const old = raw.get(id);
         if (count >= n) { if (!old || (old.deleted && !old.off)) awards.push({ id, badge: b.id, who, tier: n, date: x.today, auto: true, ...(b.perk ? { perk: b.perk } : {}) }); }

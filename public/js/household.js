@@ -30,6 +30,11 @@ export function choreReminderRows(doc, from, days, opts = {}) {
   for (let i = 0; i < days; i++) {
     const day = addDays(from, i);
     for (const c of doc.chores || []) if (!c.deleted && c.reminderTime && opts.choreOccurs?.(c, day) && !opts.choreDone?.(c, day)) rows.push({ key: `chore-${c.id}-${day}`, at: new Date(`${day}T${c.reminderTime}`).getTime(), title: c.title, body: _t('Chore reminder'), url: '#/chores' });
+    for (const r of doc.routines || []) {
+      if (r.deleted || !r.reminderTime) continue;
+      const open = (doc.chores || []).some((c) => !c.deleted && c.routineId === r.id && opts.choreOccurs?.(c, day) && !opts.choreDone?.(c, day));
+      if (open) rows.push({ key: `chore-${r.id}-${day}`, at: new Date(`${day}T${r.reminderTime}`).getTime(), title: r.title, body: _t('Routine reminder'), url: '#/chores' });
+    }
   }
   return rows;
 }

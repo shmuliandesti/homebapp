@@ -45,10 +45,5 @@ export const HOME_SHORTCUTS = [
   ['rewards', _t('Rewards'), 'star', 'chores'],
 ];
 
-/** Routines are tasks with steps; the full Tasks view keeps both kinds. */
-export function taskRows(rows, section, hasSteps) {
-  return section === 'routines' ? rows.filter((r) => hasSteps(r.c)) : rows;
-}
-
 /** Home summaries always open their named Meals view, independent of the last selected tab. */
 export const mealTabForCard = () => 'week';

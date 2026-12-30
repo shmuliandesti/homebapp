@@ -24,7 +24,7 @@ export function counter(sec, max = MAX_RECORD_SEC) {
 }
 export const saveLabel = (n) => (n ? _t('Save {0} selected', n) : _t('Nothing selected'));
 export const KIND_LABEL = { recipe: _t('Recipes'), coupon: _t('Coupons'), template: _t('Template copy'), shopping: _t('Shopping'), event: _t('Calendar'), todo: _t('To-do'), meal: _t('Meal plan'), chore: _t('Chore'), routine: _t('Routine'), reward: _t('Reward'), stars: _t('Stars'), leftover: _t('Leftover'), inventory: _t('Inventory'), place: _t('Saved place'), person: _t('Person'), sitter_step: _t('Babysitter guide'), sitter_guide: _t('Babysitter guide') };
-export const KIND_COLLECTION = { recipe: 'meals', coupon: 'coupons', shopping: 'grocery', event: 'events', todo: 'todos', meal: 'mealPlan', chore: 'chores', routine: 'chores', reward: 'rewards', leftover: 'leftovers', inventory: 'inventory', place: 'funSaved', person: 'members', sitter_step: 'sitter' };
+export const KIND_COLLECTION = { recipe: 'meals', coupon: 'coupons', shopping: 'grocery', event: 'events', todo: 'todos', meal: 'mealPlan', chore: 'chores', routine: 'routines', reward: 'rewards', leftover: 'leftovers', inventory: 'inventory', place: 'funSaved', person: 'members', sitter_step: 'sitter' };
 /** Changes that each need their own "are you sure", naming the item. */
 export const needsConfirm = (a) => a.op === 'delete' || a.op === 'redeem' || a.op === 'share';
 /** What a child's device may do: tick their own chores and routines, spend their own stars. */
@@ -50,14 +50,16 @@ export function buildContext(doc, opts) {
   const child = viewer.role === 'child';
   const members = live(doc, 'members').filter((m) => m.name);
   const kidIds = new Set(members.filter((m) => m.role === 'kid').map((m) => m.id));
-  const chore = (c) => ({ ...pick(c, ['id', 'title', 'stars', 'time']), child: c.kidId, children: assignees(c), completion: c.completionMode === 'any' ? 'anyone' : 'each', days: c.freq === 'weekly' ? c.days : c.freq || 'daily', steps: Array.isArray(c.steps) && c.steps.length ? c.steps.map((s) => s.title).filter(Boolean) : undefined, done_today: opts.choreDone ? !!opts.choreDone(c.id) : undefined });
-  const chores = live(doc, 'chores');
+  const chore = (c) => ({ ...pick(c, ['id', 'title', 'stars', 'time']), child: c.kidId, children: assignees(c), completion: c.completionMode === 'any' ? 'anyone' : 'each', days: c.freq === 'weekly' ? c.days : c.freq || 'daily', done_today: opts.choreDone ? !!opts.choreDone(c.id) : undefined });
+  const chores = live(doc, 'chores'); const routineIds = new Set(live(doc, 'routines').map((r) => r.id)); const alone = chores.filter((c) => !routineIds.has(c.routineId));
+  const routines = live(doc, 'routines').map((r) => ({ r, list: chores.filter((c) => c.routineId === r.id && (!child || assignees(c).includes(viewer.id))).sort((a, b) => (a.routineOrder || 0) - (b.routineOrder || 0)) }))
+    .filter((x) => x.list.length).map(({ r, list }) => { const all = list.map(chore); return { ...chore(r), done_today: opts.choreDone ? all.every((c) => c.done_today) : undefined, chores: all.map((c) => pick(c, ['id', 'title', 'stars', 'done_today'])) }; });
   const rewards = live(doc, 'rewards');
   let data;
   if (child) {
     data = {
-      my_chores: chores.filter((c) => assignees(c).includes(viewer.id) && !(c.steps || []).length).map(chore),
-      my_routines: chores.filter((c) => assignees(c).includes(viewer.id) && (c.steps || []).length).map(chore),
+      my_chores: alone.filter((c) => assignees(c).includes(viewer.id)).map(chore),
+      my_routines: routines,
       my_stars: opts.stars ? opts.stars(viewer.id) : 0,
       rewards: rewards.filter((r) => !Array.isArray(r.kids) || !r.kids.length || r.kids.includes(viewer.id)).map((r) => pick(r, ['id', 'title', 'cost'])),
     };
@@ -73,8 +75,8 @@ export function buildContext(doc, opts) {
         .map((e) => ({ ...pick(e, ['id', 'title', 'date', 'start', 'end', 'who', 'notes', 'location']), repeats: e.recur && e.recur.freq !== 'none' ? e.recur.freq : undefined, reminder_minutes: Number(e.remind) || undefined })),
       shopping: live(doc, 'grocery').filter((g) => !g.done).slice(0, 250).map((g) => ({ id: g.id, name: g.name, list: g.list || 'grocery' })),
       todos: live(doc, 'todos').filter((t) => !t.done).slice(0, 200).map((t) => pick(t, ['id', 'title', 'due', 'who', 'notes', 'recur', 'reminderTime'])),
-      chores: chores.filter((c) => !(c.steps || []).length).slice(0, 80).map(chore),
-      routines: chores.filter((c) => (c.steps || []).length).slice(0, 40).map(chore),
+      chores: alone.slice(0, 80).map(chore),
+      routines: routines.slice(0, 40),
       stars: [...kidIds].map((id) => ({ child: id, stars: opts.stars ? opts.stars(id) : 0 })),
       rewards: rewards.slice(0, 40).map((r) => pick(r, ['id', 'title', 'cost'])),
       meal_plan: live(doc, 'mealPlan').filter((p) => !p.date || soon(p.date)).sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).slice(0, 80).map((p) => ({ id: p.id, date: p.date || '', slot: p.slot, food: opts.planName ? opts.planName(p) : '', unscheduled: !p.date, prep:p.prep })).filter((p) => p.food),

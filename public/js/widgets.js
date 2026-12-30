@@ -1,3 +1,4 @@
+import { choreStars } from './routines.js';
 import { _t } from './i18n.js';
 // The snapshot the Android home-screen widgets show. Pure function of the family document
 // (already decrypted on this device) plus the Shabbos times and the budget summary.
@@ -78,7 +79,7 @@ export function buildWidgetData({ doc, shabbos = null, money = null, day = today
     const byDay = {};
     for (const d of days.slice(0, 3)) {
       byDay[d] = chores.filter((c) => c.kidId === k.id && (!c.days || !c.days.length || c.days.includes(dow(d))))
-        .map((c) => ({ title: c.title, emoji: c.emoji || '⭐', stars: c.stars || 1, done: starLog.some((s) => s.choreId === c.id && s.date === d) }));
+        .map((c) => ({ title: c.title, emoji: c.emoji || '⭐', stars: choreStars(c), done: starLog.some((s) => s.choreId === c.id && s.date === d) }));
     }
     return { name: k.name, color: k.color || FAMILY_COLOR, emoji: k.emoji || '', stars, days: byDay };
   });

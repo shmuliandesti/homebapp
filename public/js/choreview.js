@@ -10,11 +10,6 @@ export function choreEmoji(c) {
   return e;
 }
 // Filter: '' = Everyone; a kid id that no longer exists falls back to Everyone.
-// Completed items are opt-in in the working views; Done always shows only completions.
-export function visibleChoreRows(rows, section, showCompleted = false) {
-  return rows.filter((r) => section === 'done' ? r.done :
-    (showCompleted || !r.done) && (section !== 'routines' || stepsOf(r.c).length > 0));
-}
 export function pickKid(sel, kidIds) {
   return sel && kidIds.includes(sel) ? sel : '';
 }
@@ -34,7 +29,7 @@ export function kidModeProfile(simpleId, members) {
   return (members || []).find((m) => m && !m.deleted && m.id === simpleId && m.role === 'kid') || null;
 }
 
-// Completion and routine ticks are per person for a shared chore in "each" mode. In "any"
+// Completion is per person for a shared chore in "each" mode. In "any"
 // mode one completion finishes the shared chore; single-person chores keep their original keys.
 export function completionFor(rows, c, day, personId = '') {
   const matches = (rows || []).filter((s) => s && !s.deleted && s.choreId === c.id && s.date === day);
@@ -47,9 +42,6 @@ export function fullyDone(rows, c, day) {
   if (completionMode(c) === 'any') return (rows || []).some((s) => s && !s.deleted && s.choreId === c.id && s.date === day);
   if (!ids.length) return !!completionFor(rows, c, day);
   return ids.every((id) => !!completionFor(rows, c, day, id));
-}
-export function stepKey(c, personId, step) {
-  return assigneesOf(c).length > 1 && completionMode(c) !== 'any' ? `${c.id}|${personId || ''}#${step}` : `${c.id}#${step}`;
 }
 
 // Rewards (Esti, Nov 8): r.kids lists who can get it; empty or missing = everyone.
@@ -98,38 +90,9 @@ export function parseSteps(text) {
     return m ? { emoji: m[1], title: l.slice(m[0].length).trim() || m[1] } : { emoji: '', title: l };
   });
 }
-export function stepsText(steps) {
-  return (Array.isArray(steps) ? steps : []).map((s) => (s.emoji ? s.emoji + ' ' : '') + s.title).join('\n');
-}
+/** Only routines from before Dec 30 still carry steps; routines.js turns them into chores. */
 export function stepsOf(c) { return Array.isArray(c && c.steps) ? c.steps.filter((s) => s && s.title) : []; }
-// Kid mode queue: the open tasks of the day in timeline order; a routine becomes its steps.
-// doneSteps: Set of `${choreId}#${i}` already tapped today.
-export function kidQueue(rows, doneSteps) {
-  const { timed, anytime } = splitDay(rows.filter((r) => !r.done));
-  const q = [];
-  for (const r of [...timed, ...anytime]) {
-    const st = stepsOf(r.c); const personId = r.personId || '';
-    if (!st.length) { q.push({ choreId: r.c.id, personId, key: stepKey(r.c, personId, -1), step: -1, emoji: choreEmoji(r.c), title: r.c.title, of: 0, n: 0 }); continue; }
-    st.forEach((s, i) => { if (!doneSteps.has(stepKey(r.c, personId, i))) q.push({ choreId: r.c.id, personId, key: stepKey(r.c, personId, i), step: i, emoji: s.emoji, title: s.title, routine: r.c.title, n: i + 1, of: st.length }); });
-  }
-  return q;
-}
-// True when every step of the routine has been tapped today.
-export function routineDone(c, doneSteps, personId = '') {
-  const st = stepsOf(c);
-  return st.length > 0 && st.every((_, i) => doneSteps.has(stepKey(c, personId, i)));
-}
-
-// Routine step ticks, synced (Dec 24). One row per tick: id = `${day}|${choreId}#${stepIndex}`.
-/** The steps ticked on a day, as the Set of `${choreId}#${i}` the rest of the app uses. */
-export function ticksOn(rows, day) {
-  const pre = day + '|';
-  return new Set((rows || []).filter((x) => x && !x.deleted && String(x.id).startsWith(pre)).map((x) => String(x.id).slice(pre.length)));
-}
-/** What to add and remove so the day's ticks become `next`. */
-export function tickChanges(cur, next, day) {
-  return { add: [...next].filter((k) => !cur.has(k)).map((k) => `${day}|${k}`), remove: [...cur].filter((k) => !next.has(k)).map((k) => `${day}|${k}`) };
-}
+// Step ticks of the old routines: one row per tick, id = `${day}|${choreId}#${stepIndex}`.
 /** Ticks (and their removal marks) older than two weeks are dropped so the family's data stays small. */
 export function pruneTicks(rows, today) {
   const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() - 14);
