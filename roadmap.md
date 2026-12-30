@@ -143,3 +143,8 @@
 # Color definition refinement (Dec 29)
 - [x] Separate shared surface, border, text, category and status colors without changing fonts, layout or behavior.
 - [x] Verify all main pages, Calendar views, Meals tabs and a dialog on desktop and phone; all 301 original tests pass.
+
+# Family badges (Dec 29)
+- [x] Add synced awards, custom badges and automatic household milestones, with small optional reward notes.
+- [x] Add family and personal shelves in Chores & Rewards, parent award/create tools, celebrations and child-safe views.
+- [x] Verify rules, undo, two-device sync, child views and five-language phone/desktop screens (326 tests pass; clean build and code review).

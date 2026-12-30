@@ -2123,7 +2123,7 @@ export default {
   "Badges": "תגים",
   "My badges": "התגים שלי",
   "{0} See badges {1}": "{0} לתגים {1}",
-  "{0} time{1}": "{0|פעם אחת|{0} פעמים}",
+  "{0} time{1}": "{0} פעמים",
   "The whole family earned a badge!": "כל המשפחה זכתה בתג!",
   "{0} earned a badge!": "{0} – זכייה בתג חדש!",
   "And {0} more": "ועוד {0}",

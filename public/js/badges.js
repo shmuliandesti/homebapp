@@ -13,8 +13,8 @@ import { STARTERS } from './templates.js';
 export const FAMILY_ID = 'family';
 // group: 'own' = a person earns it, 'family' = everyone together, 'given' = a parent gives it.
 export const BADGES = [
-  { id: 'helping', group: 'own', emoji: '🤝', name: _t('Helping Hand'), about: _t('Finish a chore.'), tiers: [1, 10, 25, 50, 100] },
-  { id: 'routine', group: 'own', emoji: '🧩', name: _t('Routine Pro'), about: _t('Finish every step of a routine.'), tiers: [1, 5, 25, 50] },
+  { id: 'helping', group: 'own', emoji: '🤝', name: _t('Helping Hand'), about: _t('Finish a chore.'), tiers: [1, 10, 25] },
+  { id: 'routine', group: 'own', emoji: '🧩', name: _t('Routine Pro'), about: _t('Finish every step of a routine.'), tiers: [1, 5, 25] },
   { id: 'early', group: 'own', emoji: '🌅', name: _t('Early Bird'), about: _t('Finish a chore before 9 in the morning.'), tiers: [1, 5, 25] },
   { id: 'kitchen', group: 'own', emoji: '🍳', name: _t('Kitchen Helper'), about: _t('Plan a meal, save a recipe, or do a kitchen or table chore.'), tiers: [1, 5, 25] },
   { id: 'list', group: 'own', emoji: '🛒', name: _t('List Helper'), about: _t('Check off things on a shopping list.'), tiers: [5, 25, 50] },
@@ -47,7 +47,7 @@ export function allBadges(rows = [], jewish = true) {
 export const badgeOf = (award, rows = []) => allBadges(rows).find((b) => b.id === award.badge) || { id: award.badge, group: 'given', custom: true, gone: true, emoji: award.emoji || '🏅', name: award.name || _t('Badge'), about: '', perk: '' };
 
 const WORDS = {
-  kitchen: /\bdish(es|washer)?\b|\b(table|kitchen|cook|cooking|bake|baking|lunch|lunches|dinner|supper|breakfast|meal|meals)\b|plato|\bmesa\b|cocin|horne|almuerzo|\bcena\b|desayuno|כלים|שולחן|מטבח|לבשל|לאפות|טיש|קאך|קיך|באקן|געפעס|посуд|\bстол|со стола|на стол|готовить|кухн|печь|обед|ужин|завтрак|🍽|🍳|🍴/iu,
+  kitchen: /\bdish(es|washer)?\b|\b(table|kitchen|cook|cooking|bake|baking|lunch|lunches|dinner|supper|breakfast|meal|meals)\b|plato|\bmesa\b|cocin|horne|almuerzo|\bcena\b|desayuno|כלים|שולחן|מטבח|לבשל|לאפות|טיש|קאך|קיך|באקן|געפעס|סאפער|פרישטאג|посуд|\bстол|со стола|на стол|готовить|кухн|печь|обед|ужин|завтрак|🍽|🍳|🍴/iu,
   challah: /\bc?hall(ah|a|os|ot|ahs)\b|jal[áa]\b|חלה|חלות|(^|\s)хал[аыу]/iu,
   guest: /\b(guests?|company|visitors?)\b|invitad|hu[eé]sped|אורח|געסט|гост/iu,
 };
@@ -69,10 +69,10 @@ export function countFor(badgeId, who, { log = [], chores = [], ticks = [] }) {
   const chore = new Map(chores.map((c) => [c.id, c]));
   const mine = log.filter((s) => !s.deleted && s.choreId && s.kidId === who);
   if (badgeId === 'helping') return mine.length;
-  if (badgeId === 'routine') return mine.filter((s) => stepsOf(chore.get(s.choreId)).length).length;
-  if (badgeId === 'early') return mine.filter((s) => isoOf(s.updatedAt) === s.date && new Date(s.updatedAt).getHours() < 9).length;
+  if (badgeId === 'routine') return mine.filter((s) => s.badgeKinds ? s.badgeKinds.includes('routine') : stepsOf(chore.get(s.choreId)).length).length;
+  if (badgeId === 'early') return mine.filter((s) => isoOf(s.completedAt || s.updatedAt) === s.date && new Date(s.completedAt || s.updatedAt).getHours() < 9).length;
   if (badgeId === 'erev') return new Set(mine.filter((s) => isFriday(s.date)).map((s) => s.date)).size;
-  if (WORDS[badgeId]) return own + mine.filter((s) => matchesWord(badgeId, chore.get(s.choreId))).length;
+  if (WORDS[badgeId]) return own + mine.filter((s) => s.badgeKinds ? s.badgeKinds.includes(badgeId) : matchesWord(badgeId, chore.get(s.choreId))).length;
   return own;
 }
 /** The highest level reached and the next one: { count, level, next }. */
@@ -91,7 +91,7 @@ export function familyTicks(x) {
     const early = rows.filter((r) => stepsOf(r.c).length && r.c.time && r.c.time < '12:00');
     if (early.length && early.every((r) => r.done)) {
       const done = logOn(day, new Set(early.map((r) => r.c.id)));
-      if (done.every((s) => s.updatedAt < at(day, '12:00'))) add('morning', day, done.map((s) => s.id));
+      if (done.length && done.every((s) => (s.completedAt || s.updatedAt) < at(day, '12:00'))) add('morning', day, done.map((s) => s.id));
     }
   }
   const week = startOfWeek(x.today); const last = addDays(week, -7); const daysOf = (w) => [...Array(7)].map((_, i) => addDays(w, i));
@@ -104,17 +104,17 @@ export function familyTicks(x) {
   const inLast = (d) => !!d && d >= last && d < week;
   if (x.leftovers.some((l) => l.done && inLast(l.usedOn)) && !x.leftovers.some((l) => inLast(l.useBy) && (!l.done || (l.usedOn && l.usedOn > l.useBy)))) add('leftovers', last, []);
   if (x.jewish) {
-    const friday = addDays(week, 5); const cut = at(friday, x.candles?.date === friday && x.candles.time ? x.candles.time : '16:00');
+    const friday = addDays(week, 5); const cut = x.candles?.date === friday && /^\d{2}:\d{2}$/.test(x.candles.time) ? at(friday, x.candles.time) : null;
     for (const l of x.lists.filter((r) => r.fromTemplate === 'tpl-friday' || String(r.name || '').startsWith(STARTERS[0].name))) {
       const items = x.grocery.filter((g) => g.list === l.id); const when = Math.max(0, ...items.map((g) => g.updatedAt || 0));
-      if (items.length && items.every((g) => g.done) && when >= at(week, '00:00') && when < cut) { add('shabbos', friday, items.map((g) => g.id)); break; }
+      if (cut && items.length && items.every((g) => g.done) && when >= at(week, '00:00') && when < cut) { add('shabbos', friday, items.map((g) => g.id)); break; }
     }
     for (const h of x.holidays) {
       const todos = x.todos.filter((t) => t.listId === `hol:${h.id}`);
       if (h.start && todos.length && todos.every((t) => t.done && isoOf(t.updatedAt) < h.start)) add('yomtov', h.id, todos.map((t) => t.id));
     }
   }
-  return out;
+  return out.filter((t) => mayTick(x.ticksAll || [], t.id.split('|')[0], FAMILY_ID));
 }
 
 /** Everything to save after something changed: ticks and awards to add, and ones to take back because the chore was unticked today.

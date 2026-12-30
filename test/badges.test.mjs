@@ -75,3 +75,28 @@ test('badges: awards from two devices are both kept, and a removal wins over an 
   assert.equal(mergeDocs(doc([{ id: 'a', updatedAt: 1 }]), doc([{ id: 'b', updatedAt: 1 }])).badgeAwards.length, 2);
   assert.equal(mergeDocs(doc([{ id: 'a', updatedAt: 1 }]), doc([{ id: 'a', deleted: true, off: true, updatedAt: 2 }])).badgeAwards[0].off, true);
 });
+
+test('badges: earning a routine is remembered when its steps or title change', () => {
+ const log = [{ ...did(1), badgeKinds: ['helping', 'routine', 'kitchen'], completedAt: at(T, 8) }];
+ assert.equal(b.countFor('routine', 'k', { log }), 1); assert.equal(b.countFor('kitchen', 'k', { log }), 1);
+ assert.equal(b.countFor('early', 'k', { log: log.map((s) => ({ ...s, updatedAt: at(T, 16) })) }), 1);
+});
+test('badges: a missing candle-lighting time never makes up a deadline', () => {
+ const d='2027-01-01';
+ assert.ok(!b.familyTicks(ctx({today:d, lists:[{id:'l',fromTemplate:'tpl-friday'}],grocery:[{id:'g',list:'l',done:true,updatedAt:at(d,12)}]})).some((x)=>x.id.startsWith('shabbos')));
+});
+
+test('badges: adults get badges without stars and spending stars never counts as a chore', () => {
+ const log=[{...did(1),kidId:'p',stars:0},{id:'reward',kidId:'p',rewardId:'r',stars:-3}];
+ assert.equal(b.countFor('helping','p',{log}),1);
+});
+test('badges: weekly chores require every occurrence, including shared completions', () => {
+ const cs=[{id:'a',freq:'weekly'},{id:'b',freq:'weekly'}];
+ const run=(done)=>b.familyTicks(ctx({chores:cs,choreOn:(_,d)=>d==='2026-12-28',fullyDone:done})).some(x=>x.id==='weekend|family|2026-12-27');
+ assert.ok(run(()=>true)); assert.ok(!run(c=>c.id==='a'));
+});
+test('badges: rechecking and merging the same award creates no duplicate', () => {
+ const a={id:'auto|helping|k|1',badge:'helping',who:'k',tier:1,date:T,auto:true};
+ assert.ok(!got(b.evaluate(ctx({log:[did(1)],awardsAll:[a]}))).includes(a.id));
+ assert.equal(mergeDocs({badgeAwards:[{...a,updatedAt:1}]},{badgeAwards:[{...a,updatedAt:2}]}).badgeAwards.length,1);
+});

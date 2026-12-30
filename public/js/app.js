@@ -155,7 +155,7 @@ function markChoreDone(c, day, personId = '') {
   for (const who of people) {
     const stars = isKid(who) ? (c.stars || 1) : 0;
     const id = shared && choreview.completionMode(c) !== 'any' ? `${c.id}|${day}|${who}` : `${c.id}|${day}`;
-    store.upsert('starLog', { id, kidId: who, choreId: c.id, date: day, stars }); total += stars;
+    store.upsert('starLog', { id, kidId: who, choreId: c.id, date: day, stars, completedAt: Date.now(), badgeKinds: ['helping', ...(choreview.stepsOf(c).length ? ['routine'] : []), ...['kitchen', 'challah', 'guest'].filter((k) => badges.matchesWord(k, c))] }); total += stars;
   }
   return total;
 }
@@ -230,6 +230,7 @@ function savePlan(day, slot, ids, extra = {}) {
   if (!ids.length && !keep) { store.remove('mealPlan', `${day}|${slot}`); return; }
   // mealId kept = first recipe, so an older copy of the app still shows something sensible.
   store.upsert('mealPlan', { ...(cur || {}), id: `${day}|${slot}`, date: day, slot, mealIds: ids, mealId: ids[0] || '', ...extra });
+  badgeTick('kitchen', `${day}|${slot}`);
 }
 // Pastel theme: profiles still on an old default color move to the nearest pastel; custom picks stay.
 function migratePalette() {
@@ -267,7 +268,7 @@ const SKIP_HOLIDAYS = /^(Sigd|Yitzhak Rabin|Ben-Gurion|Family Day|Hebrew Languag
 async function loadShabbos() {
   try { ui.shabbos = await hebcal.shabbos(store.doc.family.zip || '44118'); } catch (e) { ui.shabbos = { error: true }; }
   try { ui.hdate = await hebcal.hebrewDate(today()); } catch {}
-  rerender();
+  rerender(); badgeSoon();
 }
 function jewishRange(from, to) {
   if (!kosher()) return [];
@@ -1230,7 +1231,7 @@ function viewChores() {
   }
   const routines = ui.taskSection === 'routines';
   const body = ui.chorePeriod === 'week' ? choreWeekBento(ks, shown, sel, t) : tasksBento(ks, shown, all, sel, day);
-  return `<div class="x-wrap pg-chores">${body}
+  return `<div class="x-wrap pg-chores">${rewardTabs(ui.taskSection || 'tasks')}${body}
     <button type="button" class="btn primary page-action" data-act="new-chore">${icon('plus', 20)} ${routines ? _t('Add routine') : _t('Add chore')}</button>
     ${others ? `<section class="card ch-list"><div class="ch-other" style="margin:0">${others}</div></section>` : ''}
     <a class="section-link" href="#/chores" data-act="task-section" data-v="rewards">${_t('{0} See rewards and stars {1}', icon('star', 20), icon('chevron', 18))}</a>
@@ -1299,7 +1300,7 @@ function badgeTick(kind, what, on = true) {
   if (!on) { if (store.get('badgeTicks', id)) store.remove('badgeTicks', id); return; }
   if (!store.get('badgeTicks', id) && badges.mayTick(store.list('badgeTicks'), kind, m.id)) store.upsert('badgeTicks', { id, on: today() });
 }
-let badgeTimer = 0;
+let badgeTimer = 0; let badgeCelebrateTimer = 0;
 function badgeSoon() { clearTimeout(badgeTimer); badgeTimer = setTimeout(checkBadges, 250); }
 function checkBadges() {
   if (!store || ui.locked || store.status === 'retired') return;
@@ -1327,7 +1328,7 @@ function celebrateBadges() {
   let seen = 0; try { seen = Number(localStorage.getItem(BADGE_SEEN_KEY)) || 0; } catch { return; }
   const who = badgeActor()?.id; const news = store.list('badgeAwards').filter((a) => (a.at || 0) > seen && (ui.badgeMine?.has(a.id) || a.who === who || a.who === badges.FAMILY_ID));
   if (!news.length) return;
-  if (document.querySelector('dialog[open]')) { setTimeout(celebrateBadges, 1500); return; }
+  if (document.querySelector('dialog[open]')) { clearTimeout(badgeCelebrateTimer); badgeCelebrateTimer = setTimeout(celebrateBadges, 1500); return; }
   try { localStorage.setItem(BADGE_SEEN_KEY, String(Math.max(...news.map((a) => a.at)))); } catch { return; }
   if (!badgePopOn()) return;
   const a = news.sort((x, y) => y.at - x.at || (y.tier || 0) - (x.tier || 0))[0]; const b = badges.badgeOf(a, store.list('badges')); const m = badgeWho(a.who); if (!m) return;
@@ -1339,7 +1340,7 @@ function celebrateBadges() {
   document.body.append(el); setTimeout(() => el.remove(), 8000);
 }
 const medal = (b, level = 0, off = false) => `<span class="medal m${b.tiers ? Math.min(level, 3) : 'g'}${off ? ' off' : ''}" aria-hidden="true">${esc(b.emoji)}</span>`;
-const rewardTabs = (cur) => xSeg('task-section', cur, [['rewards', _t('Rewards')], ['badges', _t('Badges')]], _t('Rewards and badges'));
+const rewardTabs = (cur) => xSeg('task-section', cur, [['tasks', _t('Chores')], ['routines', _t('Routines')], ['rewards', _t('Rewards')], ['badges', _t('Badges')]], _t('Rewards and badges'));
 const badgeData = () => ({ log: store.list('starLog'), chores: store.list('chores'), ticks: store.list('badgeTicks') });
 function badgeShelfCard(who, title, empty) {
   const items = badgeShelf(who);
@@ -1390,12 +1391,12 @@ function badgeSheet(id, who) {
 function giveBadgeSheet(who, id) {
   const list = badgeList().filter((b) => b.group === 'given'); const cur = list.some((b) => b.id === id) ? id : list[0].id;
   sheet(`<h2>${_t('Award a badge')}</h2>
-    <div class="field"><span>${_t('Who earned it?')}</span><div class="rw-pick">${[...members(), FAMILY].map((m) => `<label class="rw-pk" style="--c:${esc(m.color)}"><input type="radio" name="who" value="${esc(m.id)}" ${m.id === who ? 'checked' : ''} required><span class="rw-pk-b">${m.id === 'family' ? icon('everyone', 22) : avatarSymbol(m)}</span><span class="rw-pk-n">${esc(m.name)}</span></label>`).join('')}</div></div>
+    <div class="field"><span>${_t('Who earned it?')}</span><div class="rw-pick">${[...members(), FAMILY].map((m) => `<label class="rw-pk" style="--c:${esc(m.color)}"><input type="radio" name="who" value="${esc(m.id)}" ${m.id === (who || badges.FAMILY_ID) ? 'checked' : ''} required><span class="rw-pk-b">${m.id === 'family' ? icon('everyone', 22) : avatarSymbol(m)}</span><span class="rw-pk-n">${esc(m.name)}</span></label>`).join('')}</div></div>
     <div class="field"><span>${_t('Which badge?')}</span><div class="badge-pick">${list.map((b) => `<label><input type="radio" name="badge" value="${esc(b.id)}" ${b.id === cur ? 'checked' : ''}><span>${medal(b)}<b>${esc(b.name)}</b></span></label>`).join('')}</div></div>
     <label class="field">${_t('A short note (optional)')} <input type="text" name="note" maxlength="140" placeholder="${_t('e.g. You shared your new book')}"></label>
     <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Award badge')}</button></div>`,
     (f) => {
-      if (!badgeParent()) return; const b = list.find((x) => x.id === f.get('badge')); const m = badgeWho(String(f.get('who') || '')); if (!b || !m) return false;
+      if (!badgeParent()) return; const b = badgeList().filter((x) => x.group === 'given').find((x) => x.id === f.get('badge')); const m = badgeWho(String(f.get('who') || '')); if (!b || !m) return false;
       const a = store.upsert('badgeAwards', { badge: b.id, who: m.id, date: today(), at: Date.now(), note: String(f.get('note') || '').trim(), by: badgeActor()?.id || '', ...(b.custom ? { name: b.name, emoji: b.emoji } : {}), ...(b.perk ? { perk: b.perk } : {}) });
       (ui.badgeMine ||= new Set()).add(a.id); if (!badgePopOn()) toast(_t('Badge awarded'));
     });
@@ -2394,7 +2395,7 @@ function foodRecipeReview(result) {
       const recipe = food.cleanRecipe({ name: String(f.get('name') || ''), ingredients: String(f.get('ingredients') || '').split('\n'), directions: String(f.get('directions') || ''), serves: String(f.get('serves') || ''), category: String(f.get('category') || ''), kind: String(f.get('kind') || ''), source: original.source });
       if (!recipe) return false;
       ui.mealTab = 'recipes';
-      store.upsert('meals', { name: recipe.name, ingredients: recipe.ingredients, directions: recipe.directions, serves: recipe.serves, category: recipe.category, kind: recipe.kind, source: recipe.source });
+      store.upsert('meals', { name: recipe.name, ingredients: recipe.ingredients, directions: recipe.directions, serves: recipe.serves, category: recipe.category, kind: recipe.kind, source: recipe.source }); badgeTick('kitchen', recipe.name);
       rerender(); toast(_t('Recipe saved'));
     });
 }
@@ -3217,7 +3218,7 @@ const wpPickHtml = (st) => { const list = wpActivityPicks(st.q); return list.len
 function wpAddActivity(wk, name, day, placeId = '') {
   const { wp, event } = wplan.addActivity(wpGet(wk), { id: uid(), name, day, placeId, week: wk }, uid());
   if (!event) return false;
-  store.upsert('events', event); wpPut(wp);
+  store.upsert('events', event); badgeTick('planner', event.id); wpPut(wp);
   toast(_t('📅 {0} added to {1} on the calendar', event.title, DOW_LONG[dow(day)])); return true;
 }
 function wpBody(key, wk, st) {
@@ -3731,7 +3732,6 @@ function mealPickSheet(day, slot, preselect) {
       if (holSlot) { extra.label = String(f.get('label') || '').trim() || cur?.label || _t('Meal'); extra.time = String(f.get('time') || ''); delete extra.text; }
       if (action === 'new') { if (ids.length >= MAX_RECIPES) { toast(_t('Up to {0} recipes per meal', MAX_RECIPES)); return false; } setTimeout(() => recipeSheet(null, { day, slot, name: form.querySelector('#meal-q').value, keep: ids }), 50); return; }
       savePlan(day, slot, ids, extra);
-      if (ids.length || extra.foods) badgeTick('kitchen', `${day}|${slot}`);
       toast(ids.length || extra.foods ? _t('{0} planned', extra.label || label) : _t('Slot cleared'));
     });
   const q = d.querySelector('#meal-q');
@@ -4323,7 +4323,7 @@ function bdApply(a) {
       if (p.done && !r.done) completeTodo({ ...fin, done: false });
       else if (fin.due && !fin.done) moveToChores('todos', fin, backlog.schedOfTodo(fin), true);
       else store.upsert('todos', fin);
-    } else if (a.kind === 'shopping') store.upsert('grocery', { ...r, ...(p.title ? { name: p.title } : {}), ...(p.done ? { done: true } : {}) });
+    } else if (a.kind === 'shopping') { store.upsert('grocery', { ...r, ...(p.title ? { name: p.title } : {}), ...(p.done ? { done: true } : {}) }); if (p.done && !r.done) badgeTick('list', r.id); }
     else if (a.kind === 'inventory') store.upsert('inventory', { ...r, ...(p.title ? { name: p.title } : {}), ...(p.quantity ? { quantity: p.quantity } : {}), ...(p.notes ? { note: p.notes } : {}) });
     else if (a.kind === 'meal') {
       const day = p.date || r.date; const slot = p.slot || r.slot;
@@ -4348,7 +4348,7 @@ function bdApply(a) {
   }
   if(a.kind==='template'){const template=tpl.allTemplates(store.doc.templates).find(t=>t.id===a.id);if(!template)return [];const l=copyTemplate(template,a.title);return l?[['lists',l.id],...store.list('grocery').filter(g=>g.list===l.id).map(g=>['grocery',g.id])]:[];}
   if (a.kind === 'shopping') { const before = new Set(store.list('grocery').map((g) => g.id)); addGrocery([a.item], '', a.list || 'grocery'); return store.list('grocery').filter((g) => !before.has(g.id)).map((g) => ['grocery', g.id]); }
-  if (a.kind === 'event') { const ev = store.upsert('events', { title: a.title, location:a.location || '', notes:a.notes || '', date: a.date, start: a.allDay ? '' : a.start, end: bphoto.eventEnd(a) ?? bd.endOf(a.start), allDay: !!a.allDay, who: a.who, recur: { freq: 'none', days: [] }, remind: a.remind || 0 }); return [['events', ev.id]]; }
+  if (a.kind === 'event') { const ev = store.upsert('events', { title: a.title, location:a.location || '', notes:a.notes || '', date: a.date, start: a.allDay ? '' : a.start, end: bphoto.eventEnd(a) ?? bd.endOf(a.start), allDay: !!a.allDay, who: a.who, recur: { freq: 'none', days: [] }, remind: a.remind || 0 }); badgeTick('planner', ev.id); return [['events', ev.id]]; }
   if (a.kind === 'todo') {
     if (a.due) { const x = store.upsert('chores', backlog.choreFrom({ title: a.title, who: a.who || '', notes: a.notes || '' }, { date: a.due, repeat: a.recur?.freq, reminderTime: a.reminderTime || '' }, today(), isKid(a.who))); return [['chores', x.id]]; }
     const x = store.upsert('todos', { title: a.title, who: a.who || '', notes: a.notes || '', done: false }); return [['todos', x.id]];
@@ -4365,7 +4365,7 @@ function bdApply(a) {
     return cur ? [] : [['mealPlan', `${a.date}|${a.slot}`]];
   }
   if (a.kind === 'inventory') { const i = store.upsert('inventory', { name: a.title, quantity: a.quantity || '', note: a.note || '' }); return [['inventory', i.id]]; }
-  if (a.kind === 'recipe') { const m = store.upsert('meals', { name: a.title, kind: a.meal || '', ingredients: a.ingredients, directions: a.directions || '', category: a.category || '', serves: a.serves || '', source: a.source || '' }); return [['meals', m.id]]; }
+  if (a.kind === 'recipe') { const m = store.upsert('meals', { name: a.title, kind: a.meal || '', ingredients: a.ingredients, directions: a.directions || '', category: a.category || '', serves: a.serves || '', source: a.source || '' }); badgeTick('kitchen', m.id); return [['meals', m.id]]; }
   if (a.kind === 'coupon') { const c = store.upsert('coupons', { title: a.title, store: a.store || '', expires: a.expires || '', code: a.code || '', notes: a.notes || '', addedOn: t }); return [['coupons', c.id]]; }
   if (a.kind === 'chore' || a.kind === 'routine') { const c = store.upsert('chores', { createdOn: t, title: a.title, emoji: '', time: '', steps: a.steps.map((s) => ({ emoji: '', title: s })), stars: a.stars, kidId: a.kid, freq: a.days.length ? 'weekly' : 'daily', days: a.days, monthDay: null }); return [['chores', c.id]]; }
   if (a.kind === 'reward') { const r = store.upsert('rewards', { title: a.title, emoji: '🎁', cost: a.stars, kids: [] }); return [['rewards', r.id]]; }

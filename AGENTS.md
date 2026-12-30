@@ -46,3 +46,5 @@ use the editor.
 
 - Every English wording is wrapped as `_t('English {0}', value)` from `public/js/i18n.js`, with translations in `public/js/lang/*.js`; family data keeps English built-in values, shown through `shown()`/`jewishName()`. Changing the language reloads the page. Why: translations are built in, need no AI, and never touch family data. `bun scripts/language-keys.mjs es` lists missing wording.
 - CSS uses logical sides (`margin-inline-start`, `inset-inline-end`), never left/right. Why: Hebrew and Yiddish mirror the page.
+
+- Family badge rules are pure functions in `public/js/badges.js`; awards and custom badges join the encrypted vault collections with stable IDs. Why: two devices can reconcile the same milestone without duplicate awards.
