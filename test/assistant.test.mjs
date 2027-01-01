@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as asst from '../public/js/assistant.js';
 import { mergeDocs, COLLECTIONS } from '../public/js/store.js';
-import { ticksOn, tickChanges, pruneTicks } from '../public/js/choreview.js';
+import { pruneTicks } from '../public/js/choreview.js';
 import { remindChoices, dueReminders } from '../public/js/extras.js';
 
 const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
@@ -16,7 +16,8 @@ const doc = () => ({
   events: [{ id: 'e1', title: 'Dentist', date: '2026-12-28', start: '15:00', end: '16:00', who: ['k1'], remind: 60 }],
   grocery: [{ id: 'g1', name: 'Milk', list: 'grocery', done: false }],
   todos: [{ id: 't1', title: 'Call plumber', done: false }],
-  chores: [{ id: 'c1', title: 'Set table', kidId: 'k1', stars: 1, freq: 'daily' }, { id: 'c2', title: 'Feed fish', kidId: 'k2', stars: 2, freq: 'daily' }, { id: 'r1', title: 'Morning', kidId: 'k1', stars: 1, steps: [{ title: 'Brush teeth' }] }],
+  chores: [{ id: 'c1', title: 'Set table', kidId: 'k1', stars: 1, freq: 'daily' }, { id: 'c2', title: 'Feed fish', kidId: 'k2', stars: 2, freq: 'daily' }, { id: 'r1c', title: 'Brush teeth', kidId: 'k1', stars: 1, routineId: 'r1' }],
+  routines: [{ id: 'r1', title: 'Morning', kidId: 'k1' }],
   rewards: [{ id: 'rw1', title: 'Ice cream', cost: 5, kids: [] }],
   budgets: [{ id: 'b1', category: 'Groceries', amount: 800, token: 'SECRET-BUDGET-TOKEN' }],
   spend: [{ id: 's1', amount: 45, category: 'Groceries', date: '2026-12-20' }],
@@ -45,6 +46,7 @@ test('a child’s device sends only that child’s chores, routines and stars: n
   assert.deepEqual(Object.keys(data).sort(), ['my_chores', 'my_routines', 'my_stars', 'rewards']);
   assert.deepEqual(data.my_chores.map((x) => x.title), ['Set table']);
   assert.deepEqual(data.my_routines.map((x) => x.title), ['Morning']);
+  assert.deepEqual(data.my_routines[0].chores.map((x) => x.title), ['Brush teeth']);
   assert.ok(!c.data.includes('Feed fish') && !c.data.includes('Dentist') && !c.data.includes('800'));
 });
 
@@ -162,18 +164,8 @@ test('“Remind me” offers two hours before, and keeps a time the assistant se
   assert.ok(remindChoices(180).some(([v, l]) => v === 180 && l === '3 hours before'));
 });
 
-test('routine steps ticked on two devices both survive syncing', () => {
-  assert.ok(COLLECTIONS.includes('stepTicks'));
-  const day = '2026-12-24';
-  const a = { stepTicks: [{ id: `${day}|r1#0`, updatedAt: 10 }] };
-  const b = { stepTicks: [{ id: `${day}|r1#1`, updatedAt: 12 }] };
-  const merged = mergeDocs(a, b);
-  assert.deepEqual([...ticksOn(merged.stepTicks, day)].sort(), ['r1#0', 'r1#1']);
-  // unticking on one device wins when it is the newer change
-  const c = mergeDocs(merged, { stepTicks: [{ id: `${day}|r1#0`, deleted: true, updatedAt: 20 }] });
-  assert.deepEqual([...ticksOn(c.stepTicks, day)], ['r1#1']);
-  assert.deepEqual(tickChanges(new Set(['r1#0']), new Set(['r1#1']), day), { add: [`${day}|r1#1`], remove: [`${day}|r1#0`] });
-  assert.deepEqual(pruneTicks([{ id: '2026-12-01|r1#0' }, { id: '2026-12-20|r1#0' }], day).map((x) => x.id), ['2026-12-20|r1#0']);
+test('old routine ticks are cleared after two weeks', () => {
+  assert.deepEqual(pruneTicks([{ id: '2026-12-01|r1#0' }, { id: '2026-12-20|r1#0' }], '2026-12-24').map((x) => x.id), ['2026-12-20|r1#0']);
 });
 
 test('locking the device forgets the family key kept for reminders and stops its notifications', async () => {

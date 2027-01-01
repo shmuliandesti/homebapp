@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { choreOn } from '../public/js/extras.js';
-import { assigneesOf, completionFor, fullyDone, stepKey, routineDone } from '../public/js/choreview.js';
+import { assigneesOf, completionFor, fullyDone } from '../public/js/choreview.js';
 import { choreReminderRows, extraReminders } from '../public/js/household.js';
 
 test('custom daily and multi-weekday weekly schedules use their start date', () => {
@@ -31,7 +31,7 @@ test('monthly schedules support intervals and nth or last weekdays', () => {
 });
 
 test('shared chores support each-person and anyone-can-take-it completion', () => {
-  const c = { id: 'c', kidId: 'k1', kidIds: ['k1', 'k2'], completionMode: 'each', steps: [{ title: 'One' }, { title: 'Two' }] };
+  const c = { id: 'c', kidId: 'k1', kidIds: ['k1', 'k2'], completionMode: 'each' };
   assert.deepEqual(assigneesOf(c), ['k1', 'k2']);
   const rows = [{ id: 'c|2026-12-28|k1', choreId: 'c', date: '2026-12-28', kidId: 'k1', stars: 2 }];
   assert.ok(completionFor(rows, c, '2026-12-28', 'k1'));
@@ -39,11 +39,8 @@ test('shared chores support each-person and anyone-can-take-it completion', () =
   assert.equal(fullyDone(rows, c, '2026-12-28'), false);
   rows.push({ id: 'c|2026-12-28|k2', choreId: 'c', date: '2026-12-28', kidId: 'k2', stars: 2 });
   assert.equal(fullyDone(rows, c, '2026-12-28'), true);
-  assert.equal(stepKey(c, 'k2', 1), 'c|k2#1');
-  assert.equal(routineDone(c, new Set([stepKey(c, 'k2', 0), stepKey(c, 'k2', 1)]), 'k2'), true);
   const any = { ...c, completionMode: 'any' };
   assert.equal(fullyDone([rows[0]], any, '2026-12-28'), true);
-  assert.equal(stepKey(any, 'k2', 1), 'c#1');
 });
 
 test('open and closed chore reminder rows use the same custom schedule', () => {

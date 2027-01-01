@@ -38,7 +38,7 @@ test('badges: a family badge goes back when one of its chores is unticked today'
   assert.deepEqual(b.evaluate(ctx({ ticksAll: [{ ...tick, on: '2026-12-28' }] })).dropTicks, []);
 });
 test('badges: Smooth Morning is before noon', () => {
-  const c = { id: 'm', time: '07:00', steps: [{ title: 'Dress' }] };
+  const c = { id: 'm', time: '07:00', routineId: 'r' };
   const run = (h) => b.familyTicks(ctx({ rowsOn: (d) => (d === T ? [{ c, done: true }] : []), log: [did(1, T, h, 'm')] })).some((x) => x.id.startsWith('morning'));
   assert.ok(run(8)); assert.ok(!run(12));
 });

@@ -1,6 +1,8 @@
 # Current work
 - [x] Add Spanish, Hebrew, Yiddish and Russian, chosen at setup and in Settings.
 - [ ] Have fluent speakers review each language, especially the Chassidish Yiddish (waits on the owner).
+- [x] Routines as groups of real chores in one Chores view, with old routines carried over.
+- [x] Routine editor, translations, tests and phone/desktop checks.
 - [x] Refresh cozy recipe rows and category/status filter menus, preserving library/detail ingredient counts.
 - [x] Add weekly Leftovers beside Unscheduled meals with expiration-week carryover.
 - [x] Test filter and carryover rules and verify recipe/weekly actions on phone and desktop.

@@ -3573,9 +3573,11 @@ const reminderFields = (c) => `<label class="check">${_t('Remind me')} <input ty
 function readPlan(f, c) {
   const freq = String(f.get('freq') || 'daily'); const people = f.getAll('kidIds').map(String).filter(Boolean);
   const date = String(f.get('date') || today()); const repeating = ['daily', 'weekly', 'monthly'].includes(freq);
+  // A repeat that never had a start date keeps none unless its days were changed, so its earlier days stay in place.
+  const noStart = c.id && !c.repeatAnchor && !c.date && ['daily', 'weekly'].includes(freq) && freq === x15.choreFreq(c) && date === today() && (Number(f.get('interval')) || 1) === 1;
   let days = [...new Set(f.getAll('days').map(Number))].sort(); if (freq === 'weekly' && !days.length) days = [dow(date)];
   const monthChoice = String(f.get('monthBy') || 'date'); const monthBy = monthChoice === 'date' ? 'date' : monthChoice === 'last' ? 'last' : 'weekday';
-  return { time: choreview.cleanTime(f.get('time')), kidId: people[0] || '', kidIds: people, completionMode: people.length > 1 && String(f.get('completionMode')) === 'any' ? 'any' : 'each', date, freq, days: freq === 'weekly' ? days : [], monthDay: freq === 'monthly' && monthBy === 'date' ? Math.max(1, Math.min(31, Number(f.get('monthDay')) || 1)) : null, interval: repeating ? Math.max(1, Math.min(99, Math.round(Number(f.get('interval')) || 1))) : 1, repeatAnchor: repeating ? date : (c.repeatAnchor || ''),
+  return { time: choreview.cleanTime(f.get('time')), kidId: people[0] || '', kidIds: people, completionMode: people.length > 1 && String(f.get('completionMode')) === 'any' ? 'any' : 'each', date: noStart ? '' : date, freq, days: freq === 'weekly' ? days : [], monthDay: freq === 'monthly' && monthBy === 'date' ? Math.max(1, Math.min(31, Number(f.get('monthDay')) || 1)) : null, interval: repeating ? Math.max(1, Math.min(99, Math.round(Number(f.get('interval')) || 1))) : 1, repeatAnchor: noStart ? '' : repeating ? date : (c.repeatAnchor || ''),
     monthBy: freq === 'monthly' ? monthBy : undefined, nth: freq === 'monthly' && monthBy === 'weekday' ? Number(monthChoice) : undefined, wd: freq === 'monthly' && monthBy !== 'date' ? Number(f.get('monthWday')) : undefined };
 }
 const readReminder = (f) => (f.get('notify') ? String(f.get('reminderTime') || '09:00') : '');
@@ -3654,7 +3656,7 @@ function routineSheet(r) {
     ${reminderFields(r)}
     <div class="sheet-actions">${!isNew ? `<button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button><button class="btn ghost" value="split" formnovalidate>${_t('Ungroup')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
     (f, action) => {
-      if (action === 'delete') { if (!confirm(_t('Delete “{0}” and its {1} chores? Stars already earned stay.', r.title, its.length))) return false; removeRoutine(r.id, false); return; }
+      if (action === 'delete') { if (!confirm(_t('Delete “{0}” and its {1} chore{2}? Stars already earned stay.', r.title, its.length, its.length === 1 ? '' : 's'))) return false; removeRoutine(r.id, false); return; }
       if (action === 'split') { removeRoutine(r.id, true); toast(_t('The chores now stand on their own')); return; }
       const [ids, names, emojis, stars, outs] = ['rid', 'rtitle', 'remoji', 'rstars', 'rout'].map((n) => f.getAll(n).map((v) => String(v).trim()));
       const list = names.map((title, i) => ({ id: ids[i], title, emoji: emojis[i], stars: Math.max(0, Math.min(20, Math.round(Number(stars[i])) || 0)), out: outs[i] }));
@@ -5039,7 +5041,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2026-12-29-badges-1';
+const APP_BUILD = '2027-01-01-routines-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

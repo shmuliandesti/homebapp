@@ -34,6 +34,8 @@ export function followRoutine(c, before, after) {
 export const choreStars = (c) => c?.routineId ? Math.max(0, Math.round(Number(c.stars ?? 1)) || 0) : (Number(c?.stars) || 1);
 export const choresOf = (chores, routineId) => chores.filter((c) => !c.deleted && c.routineId === routineId).sort((a, b) => (a.routineOrder || 0) - (b.routineOrder || 0));
 
+// A routine shows its own time while a chore still keeps it; otherwise the earliest, and only when every chore has one.
+const timeOf = (b) => { const all = b.rows.map((r) => cleanTime(r.c.time)); const own = cleanTime(b.routine.time); return all.includes(own) ? own : all.every(Boolean) ? [...all].sort()[0] : ''; };
 /**
  * A day's rows → what the page shows: a chore on its own, or a routine holding its rows (one per person).
  * rows: [{ c, k, done, personId }]. Each block: { key, c, k, done, rows, routine? }; `c` carries title, emoji and time.
@@ -51,7 +53,7 @@ export function blocks(rows, routines) {
   for (const b of seen.values()) {
     b.rows.sort((x, y) => (x.c.routineOrder || 0) - (y.c.routineOrder || 0));
     b.done = b.rows.every((r) => r.done);
-    b.c = { id: b.routine.id, title: b.routine.title, emoji: b.routine.emoji, time: b.rows.map((r) => cleanTime(r.c.time)).filter(Boolean).sort()[0] || '', steps: b.rows.map((r) => r.c) };
+    b.c = { id: b.routine.id, title: b.routine.title, emoji: b.routine.emoji, time: timeOf(b), steps: b.rows.map((r) => r.c) };
   }
   return out;
 }

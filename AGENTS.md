@@ -47,4 +47,6 @@ use the editor.
 - Every English wording is wrapped as `_t('English {0}', value)` from `public/js/i18n.js`, with translations in `public/js/lang/*.js`; family data keeps English built-in values, shown through `shown()`/`jewishName()`. Changing the language reloads the page. Why: translations are built in, need no AI, and never touch family data. `bun scripts/language-keys.mjs es` lists missing wording.
 - CSS uses logical sides (`margin-inline-start`, `inset-inline-end`), never left/right. Why: Hebrew and Yiddish mirror the page.
 
+- A routine is a `routines` record grouping real `chores` by `routineId`; rules and the one-time split of old step-based chores live in `public/js/routines.js` with fixed ids. Why: every chore keeps one behaviour, and two devices convert the same data identically.
+
 - Family badge rules are pure functions in `public/js/badges.js`; awards and custom badges join the encrypted vault collections with stable IDs. Why: two devices can reconcile the same milestone without duplicate awards.

@@ -2,7 +2,7 @@ import { plainSource } from './plain-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MORE_GROUPS, groupedMore, simpleWho, eventFor, HOME_SHORTCUTS, taskRows, mealTabForCard } from '../public/js/hearth.js';
+import { MORE_GROUPS, groupedMore, simpleWho, eventFor, HOME_SHORTCUTS, mealTabForCard } from '../public/js/hearth.js';
 
 const app = plainSource(fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8'));
 const routes = [...app.slice(app.indexOf('const ROUTES = '), app.indexOf('\n', app.indexOf('const ROUTES = '))).matchAll(/\['([a-z]+)',/g)].map((m) => m[1]);
@@ -43,25 +43,14 @@ test('Daily essentials open the existing tools without duplicating grocery or re
   assert.equal(HOME_SHORTCUTS.find(([k]) => k === 'rewards')[3], 'chores');
 });
 
-test('Routines show only tasks with steps; Tasks and Done retain both kinds', () => {
-  const rows = [{c: {id: 'routine', steps: ['Brush teeth']}}, {c: {id: 'task', steps: []}}];
-  const hasSteps = (c) => c.steps.length > 0;
-  assert.deepEqual(taskRows(rows, 'routines', hasSteps).map((r) => r.c.id), ['routine']);
-  assert.deepEqual(taskRows(rows, 'tasks', hasSteps), rows);
-  assert.deepEqual(taskRows(rows, 'done', hasSteps), rows);
-});
-
 test('Home leftover, dinner and planner cards open the weekly menu', () => {
   assert.equal(mealTabForCard('leftovers'), 'week');
   assert.equal(mealTabForCard('meals'), 'week');
 });
 
-test('final boards: routine steps, setup ZIP, and relocated Home and Money features stay wired', async () => {
+test('final boards: setup ZIP, and relocated Home and Money features stay wired', async () => {
   const { readFile } = await import('node:fs/promises');
   const app = plainSource(await readFile(new URL('../public/js/app.js', import.meta.url), 'utf8'));
-  // Ticking the last step of a routine earns its stars once (same rule as Kid mode); a finished routine is not re-awarded.
-  assert.ok(app.includes("'routine-step': (el) => {") && app.includes('choreDone(id, t, personId)'));
-  assert.ok(app.includes("if (choreview.routineDone(c, ds, personId)) { const n = markChoreDone(c, t, personId);"));
   // The ZIP typed at setup is the same family ZIP that Settings edits.
   assert.ok(app.includes("const zip = String(f.get('zip') || '').trim(); if (zip) doc.family.zip = zip;"));
   // Features the boards do not show stay reachable: Add, sorting chores, My budgets.

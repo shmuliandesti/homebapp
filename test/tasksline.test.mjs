@@ -17,12 +17,4 @@ test('split day: timed sorted, untimed to Anytime', () => {
 test('steps parse with optional emoji', () => {
   const st = cv.parseSteps('🪥 Brush teeth\nGet dressed\n\n👗Shoes');
   assert.deepEqual(st, [{ emoji: '🪥', title: 'Brush teeth' }, { emoji: '', title: 'Get dressed' }, { emoji: '👗', title: 'Shoes' }]);
-  assert.equal(cv.stepsText(st), '🪥 Brush teeth\nGet dressed\n👗 Shoes');
-});
-test('kid mode queue expands routines and skips tapped steps', () => {
-  const rows = [{ c: { id: 'r', title: 'Morning', time: '07:00', steps: [{ emoji: '🪥', title: 'Teeth' }, { emoji: '', title: 'Dress' }] } }, { c: { id: 'x', title: 'Toys', time: '' } }, { c: { id: 'y', title: 'Done one' }, done: true }];
-  const q = cv.kidQueue(rows, new Set(['r#0']));
-  assert.deepEqual(q.map((s) => s.title), ['Dress', 'Toys']);
-  assert.equal(q[0].n, 2); assert.equal(q[0].of, 2);
-  assert.equal(cv.routineDone(rows[0].c, new Set(['r#0', 'r#1'])), true);
 });
