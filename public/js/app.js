@@ -1385,7 +1385,7 @@ function badgeSheet(id, who) {
   const d = sheet(`<div class="badge-hero">${medal(b, p ? p.level : 0, p && !p.level)}<h2>${esc(b.name)}</h2>${m ? `<p class="muted">${esc(m.name)}</p>` : ''}<p>${esc(b.about)}</p>${p?.next ? `<div class="badge-prog">${xBar((p.count / p.next) * 100)}<span class="small muted">${_t('{0} of {1}', p.count, p.next)}</span></div>` : ''}</div>
     ${got.length ? `<ul class="badge-gots">${got.map(row).join('')}</ul>` : ''}
     ${parent && !b.gone && !b.custom ? `<label class="field">${_t('Small reward (optional)')} <input type="text" name="perk" maxlength="80" value="${esc(b.perk || '')}" placeholder="${_t('e.g. Pick Sunday breakfast')}"></label>` : b.perk ? `<p>🎁 ${esc(b.perk)}</p>` : ''}
-    <div class="sheet-actions">${parent && b.custom && !b.gone ? `<button class="btn" value="edit" formnovalidate>${_t('Edit badge')}</button>` : ''}${parent && b.group === 'given' && !b.gone ? `<button class="btn" value="give" formnovalidate>${_t('Award a badge')}</button>` : ''}<span class="spacer"></span>${parent && !b.custom ? `<button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button>` : `<button class="btn primary" value="cancel" formnovalidate>${_t('Close')}</button>`}</div>`,
+    <div class="sheet-actions">${parent && b.custom && !b.gone ? `<button class="btn" value="edit" formnovalidate>${_t('Edit badge')}</button>` : ''}<span class="spacer"></span>${parent && !b.custom ? `<button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button>` : `<button class="btn primary" value="cancel" formnovalidate>${_t('Close')}</button>`}</div>`,
     (f, action) => {
       if (!badgeParent()) return;
       if (action === 'edit') { setTimeout(() => customBadgeSheet(store.get('badges', id)), 50); return; }
@@ -5041,7 +5041,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2027-01-01-routines-1';
+const APP_BUILD = '2027-01-01-badge-details-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
