@@ -536,7 +536,7 @@ dialog.sheet::backdrop { background: rgba(30,30,25,.35); }
 .fun-lbl .muted { text-transform: none; letter-spacing: 0; font-weight: 600; }
 .fun .chips .pill { min-height: 36px; padding: 6px 12px; font-size: .84rem; }
 .fun-hint { margin: 0; }
-.fun-rain { margin: 0; background: var(--shabbos-soft); justify-content: space-between; }
+.fun-rain { margin: 0; background: var(--cal-event-bg); color: var(--cal-event-ink); justify-content: space-between; }
 .switch-mini { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; font-size: .88rem; }
 .fun-results { padding: 12px; }
 .fun-count { margin: 0 4px 8px; }
@@ -652,14 +652,16 @@ button.set-row:focus-visible, label.set-row:focus-within { outline: none; backgr
 .set-danger { color: var(--brand); font-weight: 600; }
 .set-add .set-t b { color: var(--brand); font-weight: 650; }
 .set-row > input[type=text], .set-row > input[type=password], .set-row > input[type=time], .set-row > select {
-  flex: 0 1 52%; width: auto; min-width: 0; max-width: 52%; min-height: 38px; padding: 6px 10px; border: 1.5px solid transparent; border-radius: 10px;
+  flex: 0 1 48%; width: auto; min-width: 0; max-width: 48%; min-height: 38px; padding: 6px 10px; border: 1.5px solid transparent; border-radius: 10px;
   background: var(--surface-2); font-size: 16px; text-align: end; color: var(--ink); box-shadow: none; }
-.set-row:has(> input:not(.switch), > select) .set-t { flex: none; }
-.set-row:has(> input:not(.switch), > select) .set-t b { white-space: nowrap; }
-.set-row > input[type=text], .set-row > input[type=password], .set-row > select { flex: 1 1 auto; max-width: none; margin-inline-start: auto; }
-.set-row > input.short { flex: 0 0 104px; }
+.set-row:has(> input:not(.switch), > select) .set-t { flex: 1 1 0; min-width: 0; }
+.set-row > input[type=text], .set-row > input[type=password] { flex: 0 1 48%; min-width: 110px; margin-inline-start: auto; }
+.set-row > select { flex: 0 1 auto; min-width: 96px; margin-inline-start: auto; }
+.set-row > input.short { flex: 0 0 96px; min-width: 96px; max-width: 96px; }
 .set-row > input[type=time] { flex: none; width: auto; }
 .set-row > select { text-align: start; text-align-last: right; }
+.set-more-pages { flex-direction: column; align-items: stretch; gap: 10px; }
+.set-more-pages .x-pills { flex-wrap: wrap; overflow-x: visible; margin: 0; padding: 0; }
 .set-row > input:focus, .set-row > select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); background: var(--input-bg); }
 .set-row > input::placeholder { color: var(--muted); }
 .set-row .switch { width: 50px; height: 30px; }
@@ -2003,7 +2005,7 @@ div.t-row { cursor: default; }
 .today-progress h2 { font-family: var(--font-head); font-weight: 500; font-size: 1.3rem; margin: 0; }
 .today-progress p { margin: 2px 0 12px; color: var(--muted); font-size: .92rem; }
 .today-progress .tp-ic .lic { color: var(--brand-deep); }
-.today-progress .x-bar { height: 8px; background: var(--card); }
+.today-progress .x-bar { height: 8px; background: var(--track); }
 .today-progress .x-bar i { background: var(--brand); }
 .task-grouping .x-seg { background: transparent; justify-content: center; gap: 18px; margin: 4px 0 8px; padding: 0; }
 .task-grouping .x-seg button { flex: none; min-height: 40px; padding: 0 4px; font-size: .84rem; background: transparent; color: var(--muted); }
@@ -2081,7 +2083,6 @@ div.t-row { cursor: default; }
 .ingredient-status.missing { color: var(--terra); }
 .recipe-view .ingredient-status.on-list { color: var(--brand-deep); }
 .recipe-view .meal-primary svg, .page-meals .meal-primary svg { color: inherit; }
-.page-meals .page-intro { text-align: center; }
 @media (max-width: 899px) {
   .page-meals .meal-day-row { min-height: 48px; padding: 10px 14px; }
   .page-meals .meal-week { gap: 7px; }
@@ -2211,11 +2212,9 @@ div.t-row { cursor: default; }
 .fun-ic { color: var(--brand-deep); }
 .fun-meta span { background: transparent; padding: 0; font-weight: 500; }
 .fun-acts { align-items: center; flex-wrap: wrap; gap: 10px; }
-.fun-save { background: transparent; border: 0; min-width: 40px; padding: 4px; color: var(--brand-deep); }
+.fun-acts .fun-save { width: 40px; height: 36px; min-width: 40px; min-height: 36px; padding: 0; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); box-shadow: none; justify-content: center; color: var(--brand-deep); }
 .fun-save.on { background: var(--terra-soft); color: var(--terra-ink); }
 .fun .x-fun-bar { justify-content: flex-end; margin-bottom: 10px; }
-.fun .x-seg { border-radius: 24px; border: 1px solid var(--hairline); background: var(--surface-2); }
-.fun .x-seg button { border-radius: 22px; }
 .fun-foot { font-size: .72rem; }
 .fun.filtering .fun-results, .fun.filtering .x-surprise, .fun.filtering .fun-rain, .fun.filtering .fun-top > .x-seg { display: none; }
 .fun.filtering .x-filter { border: 0; border-radius: 16px; background: var(--surface-2); padding: 18px; box-shadow: var(--shadow-card); }
@@ -2859,7 +2858,8 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .intro-list-actions .icon-btn { background:transparent; border:0; box-shadow:none; }
 .page-lists .page-intro.has-list-sharing { padding-inline-end:0; position:relative; }
 .page-intro.has-list-sharing h1 { padding-inline-end:48px; }
-.page-intro.has-list-sharing p { padding-inline-end:140px; min-height:44px; }
+.page-intro.has-list-sharing p { padding-inline-end:0; }
+.page-intro.has-list-sharing:has(.list-share-popover) p { padding-inline-end:140px; min-height:44px; }
 .list-share-popover { position:absolute; inset-inline-end:0; top:44px; display:flex; align-items:center; gap:4px; padding-block: 0 0; padding-inline: 10px 4px; height:40px; border-radius:10px; background:var(--brand); color:var(--on-color, white); }
 .list-share-popover > span { white-space:nowrap; min-width:14px; text-align:center; font-size:.85rem; font-weight:700; }
 .list-share-popover .icon-btn { width:40px; height:40px; border:0; background:transparent; color:inherit; box-shadow:none; }
@@ -2931,7 +2931,7 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
   .cal-full-grid .cal-entry.cal-event { padding-inline-start: 5px; }
   .cal-full-grid .cal-entry.cal-task.has-profiles { padding-inline-start: 7px; }
   .cal-day-detail .cal-entry.cal-event, .cal-day-detail .cal-entry.cal-task.has-profiles { padding-inline-start: 12px; }
-  .cal-full-grid .cal-entry span { display: block; overflow: visible; text-overflow: clip; hyphens: auto; }
+  .cal-full-grid .cal-entry span { display: block; overflow: visible; text-overflow: clip; hyphens: none; overflow-wrap: break-word; }
   .cal-full-grid .cal-more { font-size: .62rem; min-height: 16px; margin-top: 2px; }
   .cal-month-toolbar { gap: 6px; padding: 0 12px; }
   .cal-month-toolbar .x-cal-nav { min-width: 210px; gap: 4px; }
@@ -3100,8 +3100,8 @@ dialog.sheet.bd-photo-popup { width: calc(100% - 32px); max-width: 440px; height
   .meal-topline > .x-seg button { padding: 0 8px; font-size: .78rem; }
   .food-dump-btn { width: 40px; height: 42px; }
   .meal-week-nav { grid-template-columns: 38px minmax(0, 1fr) 38px; }
-  .meal-week-tools { grid-column: 1 / -1; justify-content: flex-end; }
-  .meal-week-nav .week-add { min-height: 38px; }
+  .meal-week-tools { grid-column: 1 / -1; justify-content: space-between; gap: 8px; }
+  .meal-week-nav .week-add { flex: 1; justify-content: center; min-height: 38px; }
   .inventory-toolbar { align-items: flex-start; }
   .inventory-toolbar .small { max-width: 55%; }
 }

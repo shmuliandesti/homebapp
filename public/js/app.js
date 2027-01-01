@@ -681,7 +681,7 @@ function rerender() {
         ${r === 'home' ? '' : r === 'lists' && ui.listOpen ? `<a class="back" href="#/lists" data-act="lists-hub" aria-label="${_t('Back to Lists')}">${icon('chevron', 22)}</a>` : `<a class="back" href="#/home" aria-label="${_t('Back to Home')}">${icon('chevron', 22)}</a>`}
         <a class="hb-brand" href="#/home">${iconFilled('home', 22)}<span>${_t('Home Base')}</span></a>
         <span class="sync" id="sync"></span>
-        <a class="icon-btn set-link" href="#/settings" title="${_t('Settings')}" aria-label="${_t('Settings')}" data-act="settings-home">${icon('settings', 22)}<span>${_t('Settings')}</span></a>
+        ${r === 'settings' ? '' : `<a class="icon-btn set-link" href="#/settings" title="${_t('Settings')}" aria-label="${_t('Settings')}" data-act="settings-home">${icon('settings', 22)}<span>${_t('Settings')}</span></a>`}
       </header>
       <main id="main">${r === 'home' ? '' : pageIntro(r, titles, sub)}${bannersHtml()}${body}</main>
     </div>
@@ -2972,16 +2972,12 @@ function settingsBento() {
   const menu = xCard(_t('Menu Bar (Up to 6 icons)'), `<div class="x-pills" style="padding-top:10px;margin-bottom:8px"><button type="button" class="x-pill dark" data-act="nav-locked" aria-label="${_t('Home is always on the Menu Bar')}">${_t('{0} Home (locked)', icon('lock', 14))}</button>${pills}<button type="button" class="x-pill dark" data-act="nav-locked" aria-label="${_t('Brain Dump is always on the Menu Bar')}">${_t('{0} Brain Dump (locked)', icon('lock', 14))}</button></div>
     <p class="x-s" id="nav-hint-x" style="margin:0 0 8px">${_t('{0} The rest go under ⋮ More. Saved on this device.', bar.length <= 3 ? esc(NAV_HINT) : _t('{0} of {1} icons on the Menu Bar.', bar.length + 1, NAV_MAX + 1))} <button type="button" class="x-link small" data-act="nav-reset">${_t('Reset to default')}</button></p>`, { right: xBadge(_t('Home & Brain Dump locked')) });
   const more = navMore();
-  const fam = members();
-  const acct = xCard(_t('Account & Backup'), [
-    `<button type="button" class="x-row" data-act="set-scroll" data-v="set-people"><span class="x-main"><span class="x-t">${_t('Family Members')}</span></span><span class="x-end x-muted">${esc(fam.slice(0, 4).map((m) => m.name).join(', '))}${fam.length > 4 ? ` +${fam.length - 4}` : ''} ${GO}</span></button>`,
-    kosher() ? `<button type="button" class="x-row" data-act="set-scroll" data-v="set-family"><span class="x-main"><span class="x-t">${_t('Zmanim Location')}</span></span><span class="x-end x-muted">${esc(store.doc.family.zip || '44118')} ${GO}</span></button>` : '',
-    `<button type="button" class="x-row" data-act="export"><span class="x-main"><span class="x-t">${_t('Download a backup')}</span></span><span class="x-end" style="color:var(--brand)">${_t('Save JSON →')}</span></button>`,
-    `<label class="x-row" style="cursor:pointer"><span class="x-main"><span class="x-t">${_t('Restore from backup')}</span></span><span class="x-end x-muted">${_t('Import →')}</span><input type="file" accept="application/json" data-act="import" class="sr"></label>`,
-    cloud ? `<button type="button" class="x-row" data-act="change-pass"><span class="x-main"><span class="x-t">${_t('Change family passcode')}</span></span><span class="x-end x-muted">${_t('Update →')}</span></button>` : '',
-    more.length ? `<div class="x-row" style="display:block"><span class="x-s">${_t('More pages (not on the Menu Bar)')}</span><div class="x-pills" style="margin:6px 0 2px">${more.map((k) => `<a class="x-pill" href="#/${k}">${esc(routeInfo(k)[2])}</a>`).join('')}</div></div>` : '',
-  ].join(''));
-  return `<div class="x-wrap backup-panel">${acct}</div>`;
+  const acct = setGroup('',
+    setRow({ tag: 'button', attrs: 'type="button" data-act="export"', ic: 'download', label: _t('Download a backup'), end: CHEV() })
+    + `<label class="set-row" style="cursor:pointer"><span class="set-ic">${icon('upload', 22)}</span><span class="set-t"><b>${_t('Restore from backup')}</b></span><span class="set-end">${CHEV()}</span><input type="file" accept="application/json" data-act="import" class="sr"></label>`
+    + (cloud ? setRow({ tag: 'button', attrs: 'type="button" data-act="change-pass"', ic: 'key', label: _t('Change family passcode'), end: CHEV() }) : '')
+    + (more.length ? `<div class="set-row set-more-pages"><span class="set-t"><small>${_t('More pages (not on the Menu Bar)')}</small></span><div class="x-pills">${more.map((k) => `<a class="x-pill" href="#/${k}">${esc(routeInfo(k)[2])}</a>`).join('')}</div></div>` : ''));
+  return `<div class="backup-panel">${acct}</div>`;
 }
 function viewSettings() {
   const cloud = store.adapter.kind === 'cloud';
@@ -3006,7 +3002,7 @@ function viewSettings() {
     + `<label class="set-row"><span class="set-ic">${icon('sun', 22)}</span><span class="set-t">${_t('<b>Morning summary</b>')}<small>${_t('A closed-app notification on this device · reflects the last synced plan')}</small></span><span class="set-end"><input type="checkbox" class="switch" data-act="morning-toggle" aria-label="${_t('Morning summary')}" ${morningPrefs().on ? 'checked' : ''}></span></label>`
     + `<label class="set-row"><span class="set-ic">${icon('clock', 22)}</span><span class="set-t">${_t('<b>Summary time</b>')}</span><input type="time" id="morning-time" value="${esc(morningPrefs().time || '07:30')}" aria-label="${_t('Morning summary time')}"></label>`,
     { id: 'set-remind', foot: _t('Open Home Base at least every 30 days to refresh scheduled summaries and nudges. Delivery is best-effort, not an exact-time alarm. Reminders are set on each event (Remind me). With notifications on and family sync, they arrive even when Home Base is closed. On iPhone and iPad this works only after you add Home Base to your Home Screen; on Android, adding it to the Home Screen makes them more reliable.') });
-  const device = setGroup(_t('This device'),
+  const device = setGroup('',
     setRow({ ic: cloud ? 'cloud' : 'phone', label: cloud ? _t('Synced') : _t('This device only'), help: cloud ? _t('On every device with your family passcode, encrypted before it leaves this one') : _t('Saved in this browser. Set up sync from the start screen to share it.'), end: cloud ? `<span class="set-status">${_t('{0} On', icon('check', 14))}</span>` : `<span class="set-val">${_t('Local')}</span>` })
     + `<label class="set-row"><span class="set-ic">${icon('user', 22)}</span><span class="set-t">${_t('<b>Signed in as</b>')}</span><select data-act="set-me" aria-label="${_t('Signed in as')}">${[...members().filter((m) => m.role === 'parent'), FAMILY].map((m) => `<option value="${m.id}" ${session.parentId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`
     + `<label class="set-row"><span class="set-ic">${icon('heart', 22)}</span><span class="set-t">${_t('<b>Simple view</b>')}<small>${_t('A calmer Home with a few big cards')}</small></span><select data-act="set-simple" aria-label="${_t('Simple view')}">${[{ id: '', name: _t('Off') }, FAMILY, ...members()].map((m) => `<option value="${m.id}" ${simpleWho() === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`
@@ -5073,7 +5069,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2027-01-01-undo-1';
+const APP_BUILD = '2027-01-01-formatting-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
