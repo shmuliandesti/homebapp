@@ -1765,7 +1765,12 @@ function entryLabel(e) {
 function calendarEntryHtml(e, compact = false) {
   const event = e.type === 'event'; const meal = e.type === 'meal';
   const title = compact ? cv.monthTitle(e) : entryLabel(e);
-  return `<button type="button" class="cal-entry cal-${e.type} ${e.done ? 'done' : ''}" ${entryAttrs(e)} style="--entry-color:${entryColor(e)}" aria-label="${event ? _t('Event') : meal ? _t('Meal') : _t('Chore')}: ${esc(entryLabel(e))}" title="${esc(entryLabel(e))}">${icon(event ? 'calendar' : meal ? 'utensils' : 'check-circle', 13)}<span>${esc(cv.softHyphenate(title))}</span></button>`;
+  const ids = meal ? [] : e.chore ? choreview.assigneesOf(store.get('chores', e.id)) : Array.isArray(e.who) ? e.who : e.who ? [e.who] : [];
+  const assigned = ids.filter(id => id !== 'family' && member(id));
+  const profileColors = assigned.length ? `;--profile-colors:${esc(evBg({ who: assigned }, 'v'))}` : '';
+  const people = assigned.map(id => member(id).name).join(', ');
+  const accessibleLabel = `${event ? _t('Event') : meal ? _t('Meal') : _t('Chore')}: ${entryLabel(e)}${people ? ' · ' + people : ''}`;
+  return `<button type="button" class="cal-entry cal-${e.type} ${assigned.length ? 'has-profiles' : ''} ${e.done ? 'done' : ''}" ${entryAttrs(e)} style="--entry-color:${entryColor(e)}${profileColors}" aria-label="${esc(accessibleLabel)}" title="${esc(entryLabel(e))}${people ? ' · ' + esc(people) : ''}">${icon(event ? 'calendar' : meal ? 'utensils' : 'check-circle', 13)}<span>${esc(cv.softHyphenate(title))}</span></button>`;
 }
 // One month cell item - a Jewish-holiday line or a calendar entry.
 function monthCellHtml(it) {
@@ -1811,7 +1816,7 @@ function viewCalendarBento() {
       return `<section class="cal-month-day ${cls}" role="gridcell" aria-label="${esc(fmtDate(day))}" data-testid="calendar-day-${day}"><button type="button" class="cal-date" data-act="cal-day-open" data-day="${day}" aria-label="${_t('Open {0}', esc(fmtDate(day)))}">${parse(day).getDate()}</button><div class="cal-day-content"><div class="cal-day-entries">${shown.map(monthCellHtml).join('')}${moreBtn}</div></div></section>`;
     }).join('');
     const filters = `<div class="cal-filter-wrap"><button type="button" class="btn small cal-filter-button" data-act="cal-filter-open" aria-expanded="${ui.calFiltersOpen}" aria-label="${_t('Calendar filters')}">${_t('{0} Filters', icon('filter', 18))}</button>${ui.calFiltersOpen ? `<div class="cal-filter-options" role="group" aria-label="${_t('Show on calendar')}">${[['events','calendar',_t('Events')],['meals','utensils',_t('Meals')],['tasks','check-circle',_t('Dated chores')]].map(([k, ic, label]) => `<button type="button" role="checkbox" aria-checked="${ui.calTypes.has(k)}" data-act="cal-type" data-v="${k}">${icon(ic, 18)} ${label}<span aria-hidden="true">${ui.calTypes.has(k) ? '✓' : '○'}</span></button>`).join('')}</div>` : ''}</div>`;
-    body = `<section class="x-card cal-month-card"><div class="cal-month-toolbar">${nav}${filters}</div><div class="cal-type-legend">${[['events','calendar',_t('Events')],['meals','utensils',_t('Meals')],['tasks','check-circle',_t('Dated chores')]].map(([k,ic,label]) => `<span class="${ui.calTypes.has(k) ? '' : 'off'}">${icon(ic,14)}${label}</span>`).join('')}</div><div class="cal-full-grid" role="grid" aria-label="${_t('{0} calendar', esc(title))}">${DOW.map(x => `<div class="dh" role="columnheader">${esc(x)}</div>`).join('')}${cells}</div></section>`;
+    body = `<section class="x-card cal-month-card"><div class="cal-month-toolbar">${nav}${filters}</div><div class="cal-type-legend">${[['events','calendar',_t('Events')],['meals','utensils',_t('Meals')],['tasks','check-circle',_t('Dated chores')]].map(([k,ic,label]) => `<span class="cal-legend-${k} ${ui.calTypes.has(k) ? '' : 'off'}">${icon(ic,14)}${label}</span>`).join('')}</div><div class="cal-full-grid" role="grid" aria-label="${_t('{0} calendar', esc(title))}">${DOW.map(x => `<div class="dh" role="columnheader">${esc(x)}</div>`).join('')}${cells}</div></section>`;
   } else if (ui.calView === 'week') {
     body = viewCalendar({ bodyOnly: true });
   } else {
@@ -5041,7 +5046,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2027-01-01-badge-details-1';
+const APP_BUILD = '2027-01-01-calendar-colors-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

@@ -150,3 +150,7 @@
 - [x] Add synced awards, custom badges and automatic household milestones, with small optional reward notes.
 - [x] Add family and personal shelves in Chores & Rewards, parent award/create tools, celebrations and child-safe views.
 - [x] Verify rules, undo, two-device sync, child views and five-language phone/desktop screens (326 tests pass; clean build and code review).
+
+# Calendar type colors (Jan 1)
+- [x] Apply Option 2 in Month and day details: blue events, terracotta meals and sage dashed tasks, with separate profile-color stripes for assigned people.
+- [x] Verify phone/desktop colors, single/shared assignments, +N more and full day details; all 330 tests pass.

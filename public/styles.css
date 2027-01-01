@@ -4,6 +4,9 @@
   --deep-sage: #526B55; --clean-white: #FFFFFF; --natural-beige: #D9C7A6;
   --warm-stone: #DED6C5; --soft-linen: #EAE4D7; --muted-sand: #EDE8DC; --soft-cream: #FBF9F4;
   --record-accent: #BF694E; --record-soft: #F7E7DD; --record-ink: #8A4229;
+  --cal-event-bg: #E8F0F7; --cal-event-line: #4E7393; --cal-event-ink: #35546F;
+  --cal-meal-bg: #F7E7DD; --cal-meal-line: #C48E6E; --cal-meal-ink: #8A4229;
+  --cal-task-bg: #E8EEE4; --cal-task-line: #82917A; --cal-task-ink: #384E3E;
   --bg: var(--warm-ivory); --card: var(--clean-white); --ink: #293D36; --muted: #5E6B62; --line: var(--warm-stone);
   --brand: var(--deep-sage); --brand-ink: var(--clean-white); --brand-soft: var(--pale-sage); --brand-deep: var(--deep-sage); --focus: var(--record-accent);
   --warn: #B4652A; --warn-soft: #FCEBDD; --warn-ink: #8A5A05;
@@ -2902,9 +2905,18 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .cal-full-grid .cal-entry { height: auto; min-height: 0; padding: 2px 4px; overflow: hidden; }
 .cal-full-grid .cal-entry span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-overflow: ellipsis; }
 .cal-more { display: block; width: 100%; min-height: 18px; padding: 0; border: 0; background: transparent; color: var(--brand); font: inherit; font-size: .7rem; font-weight: 700; text-align: start; white-space: normal; line-height: 1.3; overflow-wrap: anywhere; cursor: pointer; }
-.cal-entry.cal-meal { border-inline-start: 0; border-radius: 12px; background: color-mix(in srgb,var(--terra) 14%,var(--surface-2)); color: var(--ink); }
-.cal-entry.cal-meal .lic { color: var(--terra); }
-.cal-entry.cal-task { border-inline-start: 0; border-radius: 0; background: transparent; }
+.cal-entry.cal-event { position: relative; border-inline-start: 0; padding-inline-start: 7px; background: var(--cal-event-bg); color: var(--cal-event-ink); }
+.cal-entry.cal-event .lic { color: var(--cal-event-line); }
+.cal-entry.cal-event::before { content: ''; position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: 3px; background: var(--profile-colors,var(--cal-event-line)); }
+.cal-entry.cal-meal { border: 1px solid var(--cal-meal-line); border-radius: 6px; background: var(--cal-meal-bg); color: var(--cal-meal-ink); }
+.cal-entry.cal-meal .lic { color: var(--cal-meal-ink); }
+.cal-entry.cal-task { position: relative; border: 1px dashed var(--cal-task-line); border-radius: 5px; background: var(--cal-task-bg); color: var(--cal-task-ink); }
+.cal-entry.cal-task .lic { color: var(--cal-task-ink); }
+.cal-entry.cal-task.has-profiles { padding-inline-start: 8px; }
+.cal-entry.cal-task.has-profiles::before { content: ''; position: absolute; inset-inline-start: 2px; top: 3px; bottom: 3px; width: 3px; border-radius: 2px; background: var(--profile-colors); }
+.cal-type-legend .cal-legend-events { color: var(--cal-event-ink); }
+.cal-type-legend .cal-legend-meals { color: var(--cal-meal-ink); }
+.cal-type-legend .cal-legend-tasks { color: var(--cal-task-ink); }
 .cal-entry.done span { text-decoration: line-through; opacity: .6; }
 .cal-holiday { cursor: default; }
 .cal-day-detail .cal-entry { grid-template-columns: 18px minmax(0,1fr); font-size: 1rem; padding: 12px; margin-bottom: 8px; }
@@ -2916,6 +2928,9 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
   .cal-full-grid .cal-month-day { height: auto; min-height: 88px; padding: 4px 2px; }
   .cal-full-grid .cal-entry { grid-template-columns: minmax(0,1fr); height: auto; min-height: 0; padding: 2px 3px; margin-bottom: 2px; border-inline-start-width: 2px; font-size: .6rem; line-height: 1.2; }
   .cal-full-grid .cal-entry .lic { display: none; }
+  .cal-full-grid .cal-entry.cal-event { padding-inline-start: 5px; }
+  .cal-full-grid .cal-entry.cal-task.has-profiles { padding-inline-start: 7px; }
+  .cal-day-detail .cal-entry.cal-event, .cal-day-detail .cal-entry.cal-task.has-profiles { padding-inline-start: 12px; }
   .cal-full-grid .cal-entry span { display: block; overflow: visible; text-overflow: clip; hyphens: auto; }
   .cal-full-grid .cal-more { font-size: .62rem; min-height: 16px; margin-top: 2px; }
   .cal-month-toolbar { gap: 6px; padding: 0 12px; }
