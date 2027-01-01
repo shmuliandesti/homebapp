@@ -6,7 +6,7 @@ export const SLOP_PX = 10;          // movement before we decide a direction
 export const H_RATIO = 1.5;         // horizontal only when |dx| is at least 1.5x |dy|
 export const FULL_RATIO = 0.4;      // a swipe past 40% of the row width deletes
 export const REVEAL_PX = 88;        // width of the Delete button left showing
-export const UNDO_MS = 5000;        // how long the Undo bar stays
+export const UNDO_MS = 6000;        // how long the Undo bar stays
 
 // Which way a gesture goes: null (not decided yet), 'x' (swipe the row), 'y' (let the page scroll).
 export function swipeAxis(dx, dy, slop = SLOP_PX) {
@@ -52,6 +52,31 @@ export function restoreInto(arr, snap, stamp = Date.now()) {
   else if (snap.index >= 0 && snap.index <= arr.length) arr.splice(snap.index, 0, it);
   else arr.push(it);
   return it;
+}
+// Undo for a change that touches several records (a list and its items, a routine and its chores).
+// copyLists remembers every collection before the change; changesSince says which records it touched.
+export const copyLists = (doc) => Object.fromEntries(Object.entries(doc).filter(([, v]) => Array.isArray(v)).map(([c, v]) => [c, [...v]]));
+export function changesSince(lists, doc) {
+  const out = [];
+  for (const [coll, arr] of Object.entries(doc)) {
+    if (!Array.isArray(arr)) continue;
+    const was = new Map((lists[coll] || []).map((x, i) => [x.id, [x, i]]));
+    for (const x of arr) {
+      const [old, i] = was.get(x.id) || [];
+      if (old === x || ((!old || old.deleted) && x.deleted)) continue;
+      out.push({ coll, id: x.id, before: old && !old.deleted ? snapshotItem(old, i) : null, stamp: x.updatedAt || 0 });
+    }
+  }
+  return out;
+}
+// Put those records back. One that was edited again meanwhile keeps the newer edit.
+export function restoreChanges(doc, changes, stamp = Date.now()) {
+  for (const { coll, id, before, stamp: at } of changes) {
+    const arr = doc[coll] || (doc[coll] = []); const i = arr.findIndex((x) => x.id === id); const cur = arr[i];
+    if (cur && !cur.deleted && (cur.updatedAt || 0) > at) continue;
+    const t = Math.max(stamp, (cur?.updatedAt || at) + 1);
+    if (before) restoreInto(arr, before, t); else if (cur) arr[i] = { id, deleted: true, updatedAt: t };
+  }
 }
 // The Undo bar's words.
 export const undoLabel = (name) => _t('Deleted “{0}”', name);

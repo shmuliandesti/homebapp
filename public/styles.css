@@ -1206,12 +1206,13 @@ dialog.plan-sheet::backdrop { background: rgba(30,30,25,.35); }
 .g-swipe .swipe-back { appearance: none; position: absolute; inset: 0; border: 0; margin: 0; padding-block: 0 0; padding-inline: 0 22px; display: flex; align-items: center; justify-content: flex-end; background: var(--swipe-trash); color: var(--on-color); font: inherit; font-weight: 800; font-size: .95rem; cursor: pointer; }
 .g-swipe:not(.swiping):not(.open) .swipe-back { visibility: hidden; }
 .g-swipe.gone { transition: opacity .18s; opacity: 0; }
-#undo-bar { position: fixed; left: 50%; bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(16px); z-index: 310; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); padding-block: 6px 6px; padding-inline: 18px 6px; border-radius: 16px; background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 8px 26px var(--fab-shadow); font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
-#undo-bar.show { opacity: 1; transform: translateX(-50%); pointer-events: auto; }
-#undo-bar .undo-t { overflow-wrap: anywhere; }
-#undo-bar .undo-dot { color: var(--muted); }
-#undo-bar .undo-btn { appearance: none; border: 0; background: transparent; color: var(--brand); font: inherit; font-weight: 800; min-height: 40px; padding: 0 14px; border-radius: 12px; cursor: pointer; }
-@media (min-width: 900px) { #undo-bar { bottom: 24px; } }
+#undo-bar { position: fixed; inset: auto; inset-inline-end: 12px; bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom)); margin: 0; transform: translateY(12px); z-index: 310; display: flex; align-items: center; gap: 6px; width: max-content; max-width: min(340px, calc(100vw - 24px)); padding-block: 4px; padding-inline: 16px 4px; border-radius: 14px; background: var(--toast-bg); color: var(--on-color); border: 0; box-shadow: 0 8px 26px var(--fab-shadow); font-size: .92rem; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+#undo-bar:not(.show) { visibility: hidden; }
+#undo-bar.show { opacity: 1; transform: none; pointer-events: auto; }
+#undo-bar.above-fab { bottom: calc(var(--tab-h) + 98px + env(safe-area-inset-bottom)); }
+#undo-bar .undo-t { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#undo-bar .undo-btn { appearance: none; flex: none; border: 0; background: transparent; color: var(--natural-beige); font: inherit; font-weight: 800; min-height: 44px; padding: 0 14px; border-radius: 10px; cursor: pointer; }
+@media (min-width: 900px) { #undo-bar { bottom: 24px; inset-inline-end: 24px; } #undo-bar.above-fab { bottom: 100px; } }
 
 /* Chores: one list with kid badges (Esti's pick B + emoji option 1, Nov 8). */
 .ch-filter { display: flex; overflow-x: auto; scrollbar-width: none; max-width: 100%; }

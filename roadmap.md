@@ -154,3 +154,6 @@
 # Calendar type colors (Jan 1)
 - [x] Apply Option 2 in Month and day details: blue events, terracotta meals and sage dashed tasks, with separate profile-color stripes for assigned people.
 - [x] Verify phone/desktop colors, single/shared assignments, +N more and full day details; all 330 tests pass.
+
+# Undo after deleting (Jan 1)
+- [x] Show a small bottom-right Undo pop-up after every delete, restoring the item and anything deleted with it.

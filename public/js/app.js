@@ -1100,7 +1100,7 @@ function shareExport(ids, template=null) {
   prepare();
 }
 function templatesCard() { const ts=tpl.allTemplates(store.doc.templates);return `<section class="templates-section" aria-label="${_t('Templates')}"><h2>${_t('Templates')}</h2>${ts.map(t=>`<div class="list-row template-row"><button type="button" class="template-open" data-act="edit-template" data-id="${esc(t.id)}" aria-label="${_t('Open {0} template', esc(t.name))}"><span class="lr-ic" aria-hidden="true">${icon(t.pantry?'basket':'clipboard',30)}</span><span class="lr-t"><b>${esc(t.name)}</b></span></button><button type="button" class="btn small" data-act="use-template" data-id="${esc(t.id)}">${_t('Use template {0}##button', icon('chevron',18))}</button></div>`).join('')}<button type="button" class="btn primary" data-act="new-template">${_t('New template')}</button></section>`; }
-function templateSheet(t) { const isNew=!t; const d=sheet(`<h2>${isNew?_t('New template'):_t('Edit template')}</h2><label class="field">${_t('Template name')} <input name="name" value="${esc(t?.name||'')}" required maxlength="24"></label><label class="field">${_t('Items (one per line)')} <textarea name="items" rows="9">${esc(t?.items.map(i=>i.name).join('\n')||'')}</textarea></label>${t?`<div class="template-actions"><button type="button" class="btn primary" data-template-use>${_t('Use template')}</button>${t.pantry?`<button type="button" class="btn" data-template-check>${_t('Run check')}</button>`:''}<button type="button" class="icon-btn" data-template-export aria-label="${_t('Share/Export template')}">${icon('share',22)}</button></div>`:''}<div class="sheet-actions">${t?`<button class="btn danger" value="delete" formnovalidate>${_t('Delete template')}</button>`:''}<button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save template')}</button></div>`,(f,act)=>{if(act==='delete'){if(!confirm(_t('Delete “{0}” template? Existing copies stay.', t.name)))return false;store.remove('templates',t.id);return;} const names=String(f.get('items')||'').split('\n').map(name=>name.trim()).filter(Boolean);const items=names.map(name=>({...t?.items.find(i=>i.name===name),name})); const result=isNew?tpl.makeTemplate(f.get('name'),store.doc.templates,items,uid()):{template:{...t,name:String(f.get('name')).trim(),items,starter:false}}; if(result.error){toast(result.error);return false;}store.upsert('templates',result.template);});d.querySelector('[data-template-use]')?.addEventListener('click',()=>{d.close();useTemplateSheet(t.id);});d.querySelector('[data-template-check]')?.addEventListener('click',()=>{d.close();pantrySheet(t.id);});d.querySelector('[data-template-export]')?.addEventListener('click',()=>{d.close();shareExport([],t);}); }
+function templateSheet(t) { const isNew=!t; const d=sheet(`<h2>${isNew?_t('New template'):_t('Edit template')}</h2><label class="field">${_t('Template name')} <input name="name" value="${esc(t?.name||'')}" required maxlength="24"></label><label class="field">${_t('Items (one per line)')} <textarea name="items" rows="9">${esc(t?.items.map(i=>i.name).join('\n')||'')}</textarea></label>${t?`<div class="template-actions"><button type="button" class="btn primary" data-template-use>${_t('Use template')}</button>${t.pantry?`<button type="button" class="btn" data-template-check>${_t('Run check')}</button>`:''}<button type="button" class="icon-btn" data-template-export aria-label="${_t('Share/Export template')}">${icon('share',22)}</button></div>`:''}<div class="sheet-actions">${t?`<button class="btn danger" value="delete" formnovalidate>${_t('Delete template')}</button>`:''}<button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save template')}</button></div>`,(f,act)=>{if(act==='delete'){if(!confirm(_t('Delete “{0}” template? Existing copies stay.', t.name)))return false;deleteWithUndo('templates',t.id);return;} const names=String(f.get('items')||'').split('\n').map(name=>name.trim()).filter(Boolean);const items=names.map(name=>({...t?.items.find(i=>i.name===name),name})); const result=isNew?tpl.makeTemplate(f.get('name'),store.doc.templates,items,uid()):{template:{...t,name:String(f.get('name')).trim(),items,starter:false}}; if(result.error){toast(result.error);return false;}store.upsert('templates',result.template);});d.querySelector('[data-template-use]')?.addEventListener('click',()=>{d.close();useTemplateSheet(t.id);});d.querySelector('[data-template-check]')?.addEventListener('click',()=>{d.close();pantrySheet(t.id);});d.querySelector('[data-template-export]')?.addEventListener('click',()=>{d.close();shareExport([],t);}); }
 function saveTemplateSheet(id) { sheet(`<h2>${_t('Save as template')}</h2><label class="field">${_t('Template name')} <input name="name" value="${esc(exportName(id))}" required maxlength="24"></label><p class="small muted">${_t('Saves the items, not their ticks or dates.')}</p><div class="sheet-actions"><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save template')}</button></div>`,f=>{const result=tpl.makeTemplate(f.get('name'),store.doc.templates,listRows(id),uid());if(result.error){toast(result.error);return false;}store.upsert('templates',result.template);}); }
 function copyTemplate(t,name) { const r=clists.makeList(name,store.list('lists'),uid());if(r.error){toast(r.error);return null;}store.upsert('lists',{...r.list,fromTemplate:t.id});for(const i of tpl.copyItems(t,r.list.id,uid))store.upsert('grocery',i);return r.list; }
 function useTemplateSheet(id) { const t=tpl.allTemplates(store.doc.templates).find(t=>t.id===id);if(!t)return;sheet(`<h2>${_t('Use {0}', esc(t.name))}</h2><label class="field">${_t('New list name')} <input name="name" value="${esc(t.name)}" maxlength="24" required></label><p class="small muted">${_t('Your original template stays unchanged.')}</p><div class="sheet-actions"><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Create copy')}</button></div>`,f=>{const l=copyTemplate(t,f.get('name'));if(!l)return false;openListPage(l.id);}); }
@@ -1396,7 +1396,7 @@ function badgeSheet(id, who) {
     const give = e.target.closest('[data-perk]'); const off = e.target.closest('[data-off]'); if (!badgeParent() || (!give && !off)) return;
     const a = store.get('badgeAwards', (give || off).dataset.perk || (give || off).dataset.off); if (!a) return;
     if (give) store.upsert('badgeAwards', { ...a, perkGiven: !a.perkGiven });
-    else { if (!confirm(_t('Remove this badge?'))) return; store.upsert('badgeAwards', { ...a, deleted: true, off: true }); }
+    else { if (!confirm(_t('Remove this badge?'))) return; undoable(sw.undoLabel(b.name), () => store.upsert('badgeAwards', { ...a, deleted: true, off: true })); }
     d.close(); badgeSheet(id, who);
   });
 }
@@ -1422,7 +1422,7 @@ function customBadgeSheet(b) {
     <div class="sheet-actions">${b ? `<button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
     (f, action) => {
       if (!badgeParent()) return;
-      if (action === 'delete') { if (!confirm(_t('Delete “{0}”? Badges already earned stay.', b.name))) return false; store.remove('badges', b.id); toast(_t('Badge deleted')); return; }
+      if (action === 'delete') { if (!confirm(_t('Delete “{0}”? Badges already earned stay.', b.name))) return false; deleteWithUndo('badges', b.id); return; }
       const r = badges.cleanCustom({ name: f.get('name'), emoji: f.get('emoji'), about: f.get('about'), perk: f.get('perk') }); if (r.error) { toast(r.error); return false; }
       store.upsert('badges', { ...(b || {}), ...r.badge }); toast(_t('Badge saved'));
     });
@@ -1580,41 +1580,58 @@ function groceryRow(i) {
 // the restore wins over the delete on every device, also after a sync in between.
 const undoStack = new sw.UndoStack(5);
 let undoTimer = null;
-// Delete anything with an Undo: the snapshot remembers its collection, so the same bar puts it back.
-function deleteWithUndo(coll, id) {
-  const arr = store.doc[coll] || [];
-  const idx = arr.findIndex((x) => x.id === id && !x.deleted);
-  if (idx < 0) return;
-  undoStack.push({ ...sw.snapshotItem(arr[idx], idx), coll });
-  store.remove(coll, id);
-  showUndoBar();
+// Every delete in the app runs through undoable(): it does the change, notes each record that change touched
+// (an item and whatever went with it), and offers Undo for a few seconds. Returns what fn returns.
+function undoable(label, fn, onUndo = null) {
+  const before = sw.copyLists(store.doc);
+  const res = fn();
+  const changes = sw.changesSince(before, store.doc);
+  if (changes.length) { undoStack.push({ kind: 'batch', changes, label, onUndo }); showUndoBar(); }
+  return res;
 }
+const deleteWithUndo = (coll, id, label = '') => { const x = store.get(coll, id); if (x) undoable(label || sw.undoLabel(x.name || x.title || x.label || x.text || _t('item')), () => store.remove(coll, id)); };
 const deleteGrocery = (id) => deleteWithUndo('grocery', id);
 function undoGrocery() {
   const snap = undoStack.pop();
   hideUndoBar();
   if (!snap) return;
+  if (undoStack.latest()) showUndoBar();   // two quick deletes: the earlier one can be undone next
+  if (snap.kind === 'batch') {
+    sw.restoreChanges(store.doc, snap.changes);
+    snap.onUndo?.(); store.changed();
+    if (snap.changes.some((c) => c.coll === 'sitter')) sitChanged();
+    return;
+  }
   if (snap.kind === 'organize') { setGroups(snap.coll, Object.fromEntries(snap.prev.map((x) => [x.id, x.group]))); return; }
   if (snap.kind === 'moved') store.remove('chores', snap.choreId);   // Undo a move to Chores: the chore goes, the item comes back
   const coll = snap.coll || 'grocery';
   sw.restoreInto(store.doc[coll] || (store.doc[coll] = []), snap);
   store.changed();
 }
+let undoBar = null;
+// The bar sits in the corner of the page, or inside the dialog that is open, where it can still be tapped.
+function hostUndoBar() {
+  const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
+  if (undoBar.parentNode !== host) host.appendChild(undoBar);
+  const fab = document.querySelector('.fab');
+  undoBar.classList.toggle('above-fab', host === document.body && !!fab?.getClientRects().length);
+  try { if (!undoBar.matches(':popover-open')) undoBar.showPopover(); } catch {}
+}
 function showUndoBar() {
   const snap = undoStack.latest(); if (!snap) return;
-  let b = document.getElementById('undo-bar');
-  if (!b) {
-    b = document.createElement('div'); b.id = 'undo-bar'; b.setAttribute('role', 'status');
-    b.innerHTML = `<span class="undo-t"></span><span class="undo-dot" aria-hidden="true">·</span><button type="button" class="undo-btn">${_t('Undo')}</button>`;
-    b.querySelector('.undo-btn').addEventListener('click', (e) => { e.stopPropagation(); undoGrocery(); });
-    document.body.appendChild(b);
+  if (!undoBar) {
+    undoBar = document.createElement('div'); undoBar.id = 'undo-bar'; undoBar.setAttribute('role', 'status'); undoBar.setAttribute('popover', 'manual');
+    undoBar.innerHTML = `<span class="undo-t"></span><button type="button" class="undo-btn">${_t('Undo')}</button>`;
+    undoBar.querySelector('.undo-btn').addEventListener('click', (e) => { e.stopPropagation(); undoGrocery(); });
+    document.addEventListener('close', () => { if (undoBar.classList.contains('show')) hostUndoBar(); }, true);
   }
-  b.querySelector('.undo-t').textContent = snap.label || sw.undoLabel(snap.item.name || _t('item'));
+  hostUndoBar();
+  undoBar.querySelector('.undo-t').textContent = snap.label || sw.undoLabel(snap.item.name || _t('item'));
   document.getElementById('toast')?.classList.remove('show');
-  b.classList.add('show');
+  undoBar.classList.add('show');
   clearTimeout(undoTimer); undoTimer = setTimeout(() => { undoStack.clear(); hideUndoBar(); }, sw.UNDO_MS);
 }
-function hideUndoBar() { clearTimeout(undoTimer); document.getElementById('undo-bar')?.classList.remove('show'); }
+function hideUndoBar() { clearTimeout(undoTimer); undoBar?.classList.remove('show'); try { undoBar?.hidePopover(); } catch {} }
 sw.attachSwipe(document, { rowSel: '.g-list .g-swipe', onDelete: (id) => deleteGrocery(id) });
 // Esti, Dec 22: the same left-swipe-to-trash everywhere a row can be deleted.
 sw.attachSwipe(document, { rowSel: '.todo-list .g-swipe', onDelete: (id) => deleteWithUndo('todos', id) });
@@ -1686,7 +1703,7 @@ function todoSheet(t) {
     ${t.done ? '' : `<button class="btn sched-btn" value="schedule">${_t('{0} Schedule', icon('calendar', 18))}</button><p class="small muted" style="margin:0">${_t('It waits in the backlog until you pick a date or time. Then it moves to Chores.')}</p>`}
     <div class="sheet-actions"><button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
     (f, action) => {
-      if (action === 'delete') { store.remove('todos', t.id); return; }
+      if (action === 'delete') { deleteWithUndo('todos', t.id); return; }
       const next = store.upsert('todos', { ...t, title: String(f.get('title')).trim() || t.title, who: String(f.get('who') || ''), notes: String(f.get('notes') || '') });
       if (action === 'schedule') setTimeout(() => scheduleSheet('todos', next), 0);
     });
@@ -2016,7 +2033,7 @@ function mealIdeaSheet(id) {
     <label class="field">${_t('Meal')} <select name="slot">${allSlots().map(([k, l]) => `<option value="${esc(k)}" ${k === (current?.slot || 'dinner') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
     <div class="sheet-actions">${current ? `<button class="btn danger" value="delete" formnovalidate>${_t('Remove meal idea')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
     (f, action) => {
-      if (action === 'delete') { if (!confirm(_t('Remove “{0}” from Unscheduled meals?', planName(current)))) return false; store.remove('mealPlan', id); return; }
+      if (action === 'delete') { if (!confirm(_t('Remove “{0}” from Unscheduled meals?', planName(current)))) return false; deleteWithUndo('mealPlan', id, sw.undoLabel(planName(current))); return; }
       const title = String(f.get('dish') || '').trim(); const date = String(f.get('day') || ''); const slot = String(f.get('slot') || 'dinner');
       if (!title || (date && !asst.validDate(date)) || !allSlots().some(([k]) => k === slot)) return false;
       const incoming = current && title === planName(current) ? { ...current, slot } : { foods: title, mealIds: [], mealId: '', slot, ...(current?.prep?{prep:current.prep}:{}) };
@@ -2227,7 +2244,7 @@ function funBeenSheet(p) {
     <div class="sheet-actions">${sv.been ? `<button class="btn danger" value="unbeen" formnovalidate>${_t('Not been')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
     (f, action) => {
       const base = { ...(sv.id ? sv : {}), id: 'fun:' + p.id, place: funPlain(p) };
-      if (action === 'unbeen') { store.upsert('funSaved', { ...base, been: false, rating: 0, note: '' }); return; }
+      if (action === 'unbeen') { undoable(sw.undoLabel(p.name), () => store.upsert('funSaved', { ...base, been: false, rating: 0, note: '' })); return; }
       store.upsert('funSaved', { ...base, been: true, beenOn: sv.beenOn || today(), rating: Number(f.get('rating')) || 0, note: String(f.get('note') || '').trim().slice(0, 500) });
       toast(_t('Saved ✓'));
     });
@@ -2258,7 +2275,7 @@ function leftoverSheet(l) {
     <p class="small muted" style="margin:-4px 0 0">${_t('Use-by starts at 3 days for meat, fish, dairy, rice and soups, 4 for everything else. Change it if you like.')}</p>
     <div class="sheet-actions">${!isNew ? `<button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
     (f, action) => {
-      if (action === 'delete') { store.remove('leftovers', l.id); return; }
+      if (action === 'delete') { deleteWithUndo('leftovers', l.id); return; }
       const name = String(f.get('name')).trim(); if (!name) return false;
       const made = String(f.get('made') || t);
       store.upsert('leftovers', { ...(isNew ? {} : l), name, made, useBy: String(f.get('useBy') || x15.defaultUseBy(name, made)), done: false });
@@ -2304,7 +2321,7 @@ function inventorySheet(id) {
     <label class="field">${_t('Note')} <input name="note" maxlength="160" value="${esc(current?.note || '')}" placeholder="${_t('e.g. in the freezer')}"></label>
     <div class="sheet-actions">${current ? `<button class="btn ghost" value="delete" formnovalidate>${_t('Remove')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${current ? _t('Save') : _t('Add item')}</button></div>`,
     (f, action) => {
-      if (action === 'delete') { store.remove('inventory', id); toast(_t('Removed from Inventory')); return; }
+      if (action === 'delete') { deleteWithUndo('inventory', id); return; }
       if (action === 'cancel') return;
       const item = food.cleanInventoryItem({ name: String(f.get('name') || ''), quantity: String(f.get('quantity') || ''), note: String(f.get('note') || '') });
       if (!item) return false;
@@ -2529,7 +2546,7 @@ function dateSheet(dt) {
     ${kosher() ? `<details ${dt.kind === 'yahrtzeit' ? 'open' : ''}><summary>${_t('Yahrtzeit details')}</summary><p class="small muted">${_t('Enter the Hebrew date of passing, or a civil date above. Confirm the Hebrew date before saving. Uses Hebcal’s yahrtzeit calculation; confirm your family’s observance if needed.')}</p><label class="check"><input type="checkbox" name="afterSunset" ${dt.afterSunset?'checked':''}>${_t('Civil date was after sunset')}</label><div class="grid two"><label class="field">${_t('Hebrew year')} <input type="number" name="hebrewYear" min="5000" max="6500" value="${dt.hebrewYear||''}"></label><label class="field">${_t('Hebrew day')} <input type="number" name="hebrewDay" min="1" max="30" value="${dt.hebrewDay||''}"></label></div><label class="field">${_t('Hebrew month')} <select name="hebrewMonth">${[[1,'Nisan'],[2,'Iyyar'],[3,'Sivan'],[4,'Tamuz'],[5,'Av'],[6,'Elul'],[7,'Tishrei'],[8,'Cheshvan'],[9,'Kislev'],[10,'Tevet'],[11,'Shvat'],[12,'Adar / Adar I'],[13,'Adar II']].map(([n,l])=>`<option value="${n}" ${Number(dt.hebrewMonth||7)===n?'selected':''}>${hebMonth(l)}</option>`).join('')}</select></label><label class="check"><input type="checkbox" name="dateNotify" ${dt.reminderTime?'checked':''}>${_t('Remind me')}</label><label class="check"><input type="checkbox" name="previous" ${dt.reminderPrevious?'checked':''}>${_t('The preceding evening')}</label><label class="field">${_t('Reminder time')} <input type="time" name="dateReminderTime" value="${esc(dt.reminderTime||'19:00')}"></label></details>` : ''}
     <div class="sheet-actions">${!isNew ? `<button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
     (f, action) => {
-      if (action === 'delete') { store.remove('dates', dt.id); return; }
+      if (action === 'delete') { deleteWithUndo('dates', dt.id); return; }
       const label = String(f.get('label')).trim(); const date = String(f.get('date') || ''); if (!label) return false;
       let yr={};if(f.get('kind')==='yahrtzeit'){try{const input={date,afterSunset:!!f.get('afterSunset'),hebrewYear:Number(f.get('hebrewYear')),hebrewMonth:Number(f.get('hebrewMonth')),hebrewDay:Number(f.get('hebrewDay'))};const h=yahr.confirmedHebrew(input);if(!h || !confirm(_t('Confirm Hebrew date of passing: {0}?', hebDate(h.hebLabel))))return false;yr={...h,date:iso(yahr.deathDate(input).greg()),reminderTime:f.get('dateNotify')?String(f.get('dateReminderTime')||'19:00'):'',reminderPrevious:!!f.get('previous'),heb:true};const next=yahr.nextYahrtzeit(yr,today());if(next)yr.nextDate=next.date;}catch{toast(_t('Check the Hebrew date'));return false;}}else if(!date){toast(_t('Choose a date'));return false;}
       store.upsert('dates', { ...(isNew ? {} : dt), label, date, kind: String(f.get('kind') || 'other'), heb: kosher() ? !!f.get('heb') : !!dt.heb, ...yr });
@@ -2583,7 +2600,7 @@ function budgetSheet(b) {
     <label class="field">${_t('Monthly amount')} <input type="number" name="amount" min="1" step="1" inputmode="decimal" value="${esc(b.amount)}" required></label>
     <div class="sheet-actions">${!isNew ? `<button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
     (f, action) => {
-      if (action === 'delete') { store.remove('budgets', b.id); return; }
+      if (action === 'delete') { deleteWithUndo('budgets', b.id, sw.undoLabel(b.category)); return; }
       const category = String(f.get('category')).trim(); const amount = Math.round(Number(f.get('amount')) * 100) / 100; if (!category || !(amount > 0)) return false;
       store.upsert('budgets', { ...(isNew ? {} : b), category, amount }); toast(_t('Budget saved'));
     });
@@ -2596,7 +2613,7 @@ function spendSheet(e) {
     <label class="field">${_t('Note')} <input type="text" name="note" value="${esc(e.note || '')}" placeholder="${_t('optional, e.g. Costco')}"></label>
     <div class="sheet-actions">${!isNew ? `<button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
     (f, action) => {
-      if (action === 'delete') { store.remove('spend', e.id); return; }
+      if (action === 'delete') { deleteWithUndo('spend', e.id, sw.undoLabel(e.note || e.category)); return; }
       const amount = Math.round(Number(f.get('amount')) * 100) / 100; const category = String(f.get('category')).trim(); if (!(amount > 0) || !category) return false;
       store.upsert('spend', { ...(isNew ? {} : e), amount, category, date: String(f.get('date')), note: String(f.get('note') || '').trim() }); toast(_t('Saved'));
     });
@@ -2811,10 +2828,11 @@ function deleteHolidaySheet(h) {
       <label class="check"><input type="radio" name="todos" value="delete"> ${_t('Delete them')}</label></div>` : ''}
     <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn danger" value="save">${_t('Delete holiday')}</button></div>`,
     (f) => {
-      for (const p of meals) { if (f.get('meals') === 'delete') store.remove('mealPlan', p.id); else store.upsert('mealPlan', { ...p, holidayId: '', holidayName: h.name }); }
-      for (const t of todos) { if (f.get('todos') === 'delete') store.remove('todos', t.id); else { const { listId, ...rest } = t; store.upsert('todos', { ...rest, listId: '' }); } }
-      store.remove('holidays', h.id);
-      toast(_t('Deleted {0}', h.name));
+      undoable(sw.undoLabel(h.name), () => {
+        for (const p of meals) { if (f.get('meals') === 'delete') store.remove('mealPlan', p.id); else store.upsert('mealPlan', { ...p, holidayId: '', holidayName: h.name }); }
+        for (const t of todos) { if (f.get('todos') === 'delete') store.remove('todos', t.id); else { const { listId, ...rest } = t; store.upsert('todos', { ...rest, listId: '' }); } }
+        store.remove('holidays', h.id);
+      });
     });
 }
 
@@ -3313,6 +3331,7 @@ function planSheet(start) {
         ${key === 'review' ? '' : `<button type="button" class="btn ghost" data-wp="skip">${_t('Skip')}</button>`}
         <button type="button" class="btn primary" data-wp="next">${key === 'review' ? _t('Done ✓') : _t('Next')}</button></footer></div>`;
     const nb = d.querySelector('.wp-body'); if (nb) nb.scrollTop = y;
+    if (undoStack.latest() && undoBar && !undoBar.isConnected) hostUndoBar();
   };
   const go = (k) => { key = k; draw(false); d.querySelector('#wp-h')?.focus({ preventScroll: true }); };
   const move = (n) => { const ss = steps(); const i = ss.indexOf(key) + n; if (i >= 0 && i < ss.length) go(ss[i]); };
@@ -3331,13 +3350,13 @@ function planSheet(start) {
     if (a === 'suggest') return commit(() => wpSuggest(wk));
     if (a === 'pick') return mealPickSheet(day, slot);   // the Meals page's own sheet; the store change re-draws this step
     if (a === 'copy-shabbos') return commit(() => wpCopyShabbos(wk));
-    if (a === 'rm-meal') { const p = planFor(day, slot); return commit(() => savePlan(day, slot, planIds(p).filter((x) => x !== b.dataset.id))); }
-    if (a === 'rm-food') { const p = planFor(day, slot); const fs = foodsOf(p); fs.splice(Number(b.dataset.i), 1); return commit(() => savePlan(day, slot, planIds(p), { foods: fs.join('\n') })); }
+    if (a === 'rm-meal') { const p = planFor(day, slot); return undoable(sw.undoLabel(store.get('meals', b.dataset.id)?.name || _t('item')), () => commit(() => savePlan(day, slot, planIds(p).filter((x) => x !== b.dataset.id)))); }
+    if (a === 'rm-food') { const p = planFor(day, slot); const fs = foodsOf(p); const [gone] = fs.splice(Number(b.dataset.i), 1); return undoable(sw.undoLabel(gone), () => commit(() => savePlan(day, slot, planIds(p), { foods: fs.join('\n') }))); }
     if (a === 'add-food') { const inp = b.parentElement.querySelector('input'); if (!wpAddFood(day, slot, inp.value)) { inp.focus(); return; } return draw(); }
     if (a === 'act-day') { st.day = b.dataset.day; return draw(); }
     if (a === 'add-act') return commit(() => wpAddActivity(wk, b.dataset.name, st.day, b.dataset.place));
     if (a === 'add-own') { const inp = d.querySelector('[data-wpin=act]'); if (!String(inp.value).trim()) { inp.focus(); return; } return commit(() => wpAddActivity(wk, inp.value, st.day)); }
-    if (a === 'rm-act') { const r = wplan.removeActivity(wpGet(wk), b.dataset.id); return commit(() => { if (r.eventId) store.remove('events', r.eventId); wpPut(r.wp); }); }
+    if (a === 'rm-act') { const was = wpGet(wk).activities?.find((x) => x.id === b.dataset.id); const r = wplan.removeActivity(wpGet(wk), b.dataset.id); return undoable(sw.undoLabel(was?.name || was?.title || _t('item')), () => commit(() => { if (r.eventId) store.remove('events', r.eventId); wpPut(r.wp); })); }
     if (a === 'same-chores') {
       return commit(() => {
         const last = store.get('weekPlans', addDays(wk, -7)); const moves = wplan.sameAsLastWeek(wpUnits(), last && last.chores, wpKidIds());
@@ -3459,8 +3478,8 @@ function eventSheet(ev, on, prefill = null) {
       ${!isNew ? (recurring ? `<button class="btn danger" value="delete-one" formnovalidate>${_t('Delete this day')}</button><button class="btn danger" value="delete" formnovalidate>${_t('Delete all')}</button>` : `<button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button>`) : ''}
       <span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save event')}</button></div>`,
     (f, action) => {
-      if (action === 'delete') { store.remove('events', ev.id); toast(_t('Event deleted')); return; }
-      if (action === 'delete-one') { store.upsert('events', { ...ev, exceptions: [...(ev.exceptions || []), on] }); toast(_t('Removed for that day')); return; }
+      if (action === 'delete') { deleteWithUndo('events', ev.id); return; }
+      if (action === 'delete-one') { undoable(_t('Removed for that day'), () => store.upsert('events', { ...ev, exceptions: [...(ev.exceptions || []), on] })); return; }
       const [freq, monthBy] = String(f.get('freq')).split(':');
       let who = f.getAll('who');
       if (who.includes('family') || !who.length) who = ['family'];
@@ -3627,7 +3646,7 @@ function choreSheet(c) {
     ${!isNew && choreStreakOf(c) >= 2 ? `<p class="small muted" style="margin:0">${_t('🔥 {0} in a row', choreStreakOf(c))}</p>` : ''}
     <div class="sheet-actions">${!isNew ? `<button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
     (f, action) => {
-      if (action === 'delete') { store.remove('chores', c.id); dropEmptyRoutine(cur?.id); return; }
+      if (action === 'delete') { undoable(sw.undoLabel(c.title), () => { store.remove('chores', c.id); dropEmptyRoutine(cur?.id); }); return; }
       if (action === 'backlog') { store.remove('chores', c.id); dropEmptyRoutine(cur?.id); store.upsert('todos', { title: c.title, who: c.kidId || '', notes: c.notes || '', done: false }); toast(_t('Moved back to the backlog')); return; }
       const r = store.get('routines', String(f.get('routineId') || '')) || null; const plan = r && !f.get('own') ? rout.planOf(r) : readPlan(f, c);
       const people = choreview.assigneesOf(plan); const order = !r ? 0 : cur?.id === r.id ? c.routineOrder || 0 : Math.max(-1, ...rout.choresOf(store.list('chores'), r.id).map((x) => x.routineOrder || 0)) + 1;
@@ -3661,7 +3680,7 @@ function routineSheet(r) {
     ${reminderFields(r)}
     <div class="sheet-actions">${!isNew ? `<button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button><button class="btn ghost" value="split" formnovalidate>${_t('Ungroup')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
     (f, action) => {
-      if (action === 'delete') { if (!confirm(_t('Delete “{0}” and its {1} chore{2}? Stars already earned stay.', r.title, its.length, its.length === 1 ? '' : 's'))) return false; removeRoutine(r.id, false); return; }
+      if (action === 'delete') { if (!confirm(_t('Delete “{0}” and its {1} chore{2}? Stars already earned stay.', r.title, its.length, its.length === 1 ? '' : 's'))) return false; undoable(sw.undoLabel(r.title), () => removeRoutine(r.id, false)); return; }
       if (action === 'split') { removeRoutine(r.id, true); toast(_t('The chores now stand on their own')); return; }
       const [ids, names, emojis, stars, outs] = ['rid', 'rtitle', 'remoji', 'rstars', 'rout'].map((n) => f.getAll(n).map((v) => String(v).trim()));
       const list = names.map((title, i) => ({ id: ids[i], title, emoji: emojis[i], stars: Math.max(0, Math.min(20, Math.round(Number(stars[i])) || 0)), out: outs[i] }));
@@ -3670,12 +3689,14 @@ function routineSheet(r) {
       if (stay.some((x) => !x.title)) { toast(_t('Type a name for every chore')); return false; }
       const before = isNew ? null : r;
       const saved = saveRoutine(before, { ...(isNew ? { createdOn: today() } : r), ...readPlan(f, r), title: String(f.get('title')).trim(), emoji: String(f.get('emoji') || '').trim(), reminderTime: readReminder(f) });
-      for (const x of list) if (x.out && x.id) { if (x.out === 'delete') store.remove('chores', x.id); else store.upsert('chores', { ...store.get('chores', x.id), routineId: '', routineOrder: 0 }); }
+      const drop = list.filter((x) => x.out === 'delete' && x.id);
+      if (drop.length) undoable(drop.length === 1 ? sw.undoLabel(drop[0].title) : _t('Deleted {0} items', drop.length), () => { for (const x of drop) store.remove('chores', x.id); });
+      for (const x of list) if (x.out && x.out !== 'delete' && x.id) { store.upsert('chores', { ...store.get('chores', x.id), routineId: '', routineOrder: 0 }); }
       stay.forEach((x, i) => {
         const had = x.id && store.get('chores', x.id); const typed = !x.emoji && choreview.parseSteps(x.title)[0]; const inIt = had && had.routineId === saved.id;
         store.upsert('chores', { ...(had || { createdOn: today(), notes: '', reminderTime: '' }), ...(inIt ? {} : rout.planOf(saved)), title: typed ? typed.title : x.title, emoji: typed ? typed.emoji : x.emoji, stars: x.stars, routineId: saved.id, routineOrder: i });
       });
-      if (f.get('notify')) enablePush(true); toast(isNew ? _t('Routine added') : _t('Routine saved'));
+      if (f.get('notify')) enablePush(true); if (!drop.length) toast(isNew ? _t('Routine added') : _t('Routine saved'));
     });
   const cf = d0.querySelector('form'); const ol = cf.querySelector('.rt-list');
   wirePlan(cf, (people) => cf.classList.toggle('no-stars', !people.some(isKid)));
@@ -3733,7 +3754,7 @@ function rewardSheet(r) {
       <button type="button" class="btn small rw-all" data-rw-all>${_t('Everyone')}</button></div>
     <div class="sheet-actions">${!isNew ? `<button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${isNew ? _t('Add reward') : _t('Save')}</button></div>`,
     (f, action) => {
-      if (action === 'delete') { if (!confirm(_t('Delete “{0}”? Stars already spent stay in the history.', r.title))) return false; store.remove('rewards', r.id); toast(_t('Reward deleted')); return; }
+      if (action === 'delete') { if (!confirm(_t('Delete “{0}”? Stars already spent stay in the history.', r.title))) return false; deleteWithUndo('rewards', r.id); return; }
       store.upsert('rewards', { ...(isNew ? {} : r), title: String(f.get('title')).trim() || _t('Reward'), emoji: String(f.get('emoji') || '🎁'), cost: Math.max(1, Math.min(999, Math.round(Number(f.get('cost')) || 1))), kids: choreview.saveKids(f.getAll('kids').map(String), kids().map((k) => k.id)) });
       toast(isNew ? _t('Reward added') : _t('Reward saved'));
     });
@@ -3777,7 +3798,7 @@ function memberSheet(m) {
     <div class="sheet-actions">${!isNew ? `<button class="btn danger" value="delete" formnovalidate>${_t('Remove')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
     (f, action) => {
       if (photoBusy) { toast(_t('Wait for the picture to finish.')); return false; }
-      if (action === 'delete') { if (members().filter((x) => x.role === 'parent').length <= 1 && m.role === 'parent') { toast(_t('Keep at least one parent')); return false; } store.remove('members', m.id); return; }
+      if (action === 'delete') { if (members().filter((x) => x.role === 'parent').length <= 1 && m.role === 'parent') { toast(_t('Keep at least one parent')); return false; } deleteWithUndo('members', m.id); return; }
       store.upsert('members', { ...(isNew ? {} : m), ...(photos.canManagePhotos(photoViewer()) && photos.photosEnabled(store.doc.family) ? { photo } : {}), name: String(f.get('name')).trim(), role: String(f.get('role')), emoji: String(f.get('emoji') || ''), age: String(f.get('age') || ''), birthdate: /^\d{4}-\d{2}-\d{2}$/.test(String(f.get('birthdate') || '')) ? String(f.get('birthdate')) : '', hebBday: kosher() ? !!f.get('hebBday') : !!m.hebBday, color: String(f.get('color')) });
     });
   const paintPhoto = () => {
@@ -3821,7 +3842,7 @@ function mealPickSheet(day, slot, preselect) {
     <div class="grid pick-list" id="meal-list">${ms.map((m) => `<label class="item pick" data-name="${esc(m.name.toLowerCase())}" data-kind="${esc(m.kind || '')}" data-cat="${esc(m.category || '')}"><input type="checkbox" class="tick" name="meal" value="${m.id}" ${chosen.includes(m.id) ? 'checked' : ''}><span class="t"><b>${esc(m.name)}</b><span>${recipeLine(m)}</span></span>${kosher() && m.kind ? `<span class="tag ${m.kind}">${m.kind}</span>` : ''}</label>`).join('') || `<p class="empty">${_t('No recipes yet. Tap “+ New recipe”.')}</p>`}</div>
     <div class="sheet-actions">${cur ? `<button class="btn danger" value="clear" formnovalidate>${holSlot ? _t('Remove meal') : _t('Clear')}</button>` : ''}<button class="btn" value="new" formnovalidate>${_t('+ New recipe')}</button><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
     (f, action, form) => {
-      if (action === 'clear') { store.remove('mealPlan', `${day}|${slot}`); return; }
+      if (action === 'clear') { deleteWithUndo('mealPlan', `${day}|${slot}`, sw.undoLabel(planName(cur) || slotLabel(slot, cur))); return; }
       const ids = f.getAll('meal');
       const extra = { prep: hh.prepFromInput(day, String(f.get('prepText') || ''), String(f.get('prepWhen') || '')) };
       if (f.get('prepText') && !extra.prep) { toast(_t('Choose a date and time for Prep Ahead')); return false; }
@@ -3861,7 +3882,7 @@ function recipeSheet(m, plan) {
     <label class="field">${_t('Directions')} <span class="small muted">${_t('one step per line')}</span><textarea name="directions" rows="6" placeholder="${_t('1. Sauté the onions…')}">${esc(m.directions || '')}</textarea></label>
     <div class="sheet-actions">${!isNew ? `<button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${plan ? _t('Save & add to meal') : _t('Save')}</button></div>`,
     (f, action) => {
-      if (action === 'delete') { if (!confirm(_t('Delete “{0}”?', m.name))) return false; store.remove('meals', m.id); return; }
+      if (action === 'delete') { if (!confirm(_t('Delete “{0}”?', m.name))) return false; deleteWithUndo('meals', m.id); return; }
       let category = String(f.get('category') || '');
       if (category === '__new') { category = addCategory(f.get('newcat')); if (!category) { toast(_t('Type the new category name')); return false; } }
       const saved = store.upsert('meals', { ...(isNew ? {} : m), name: String(f.get('name')).trim(), kind: kosher() ? String(f.get('kind')) : (m.kind || ''), category,
@@ -3922,8 +3943,10 @@ function librarySheet() {
     else if (t.dataset.rmcat) {
       const c = t.dataset.rmcat; const used = store.list('meals').filter((m) => m.category === c);
       if (!confirm(used.length ? _t('Remove “{0}”? {1} recipe{2} will move to No category.', c, used.length, used.length > 1 ? 's' : '') : _t('Remove “{0}”?', c))) return;
-      for (const m of used) store.upsert('meals', { ...m, category: '' });
-      for (const x of store.list('categories').filter((x) => x.name.toLowerCase() === c.toLowerCase())) store.remove('categories', x.id);
+      undoable(sw.undoLabel(c), () => {
+        for (const m of used) store.upsert('meals', { ...m, category: '' });
+        for (const x of store.list('categories').filter((x) => x.name.toLowerCase() === c.toLowerCase())) store.remove('categories', x.id);
+      }, () => { if (d.isConnected) redraw(); });
       if (ui.recipeCat === c) ui.recipeCat = '';
       ui.recipeCategories = ui.recipeCategories.filter(v => v !== c);
       redraw();
@@ -4152,14 +4175,15 @@ function listMenuSheet(id) {
     <button class="link-danger" value="delete" formnovalidate>${_t('Delete this list')}</button>`,
     (f, action) => {
       if (action === 'delete') {
-        if (!confirm(_t('Delete “{0}”{1}? This can’t be undone.', l.name, count ? ' ' + _t('and its {0} item{1}', count, count > 1 ? 's' : '') : ''))) return false;
+        if (!confirm(_t('Delete “{0}”{1}?', l.name, count ? ' ' + _t('and its {0} item{1}', count, count > 1 ? 's' : '') : ''))) return false;
         const plan = clists.deletePlan(id, store.list('grocery'), store.list('usuals'));
-        for (const g of plan.items) store.remove('grocery', g);
-        for (const u of plan.usuals) store.remove('usuals', u);
-        store.remove('lists', id);
+        undoable(sw.undoLabel(l.name), () => {
+          for (const g of plan.items) store.remove('grocery', g);
+          for (const u of plan.usuals) store.remove('usuals', u);
+          store.remove('lists', id);
+        }, () => { ui.listTab = id; localStorage.setItem('homebase.listTab', id); });
         if (localStorage.getItem('homebase.addTo') === id) localStorage.setItem('homebase.addTo', 'grocery');
-        ui.listTab = 'grocery'; ui.listOpen = false; localStorage.setItem('homebase.listTab', 'grocery'); rerender();
-        toast(_t('Deleted “{0}”', l.name)); return;
+        ui.listTab = 'grocery'; ui.listOpen = false; localStorage.setItem('homebase.listTab', 'grocery'); rerender(); return;
       }
       const r = clists.renameList(l, f.get('name'), store.list('lists'));
       if (r.error) { toast(r.error); return false; }
@@ -4262,7 +4286,7 @@ function sitStepSheet(s) {
     <p class="small muted" style="margin:-6px 0 0">${_t('No time = it goes under “Anytime tonight”.')}</p>
     <div class="sheet-actions">${!isNew ? `<button class="btn danger" value="delete" formnovalidate>${_t('Delete')}</button>` : ''}<span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${_t('Save')}</button></div>`,
   (f, action) => {
-    if (action === 'delete') store.remove('sitter', s.id);
+    if (action === 'delete') deleteWithUndo('sitter', s.id);
     else store.upsert('sitter', { ...s, text: String(f.get('text')).trim(), time: sit.cleanTime(f.get('time')), emoji: String(f.get('emoji') || '').trim() });
     sitChanged();
   });
@@ -4558,7 +4582,7 @@ function bdSave() {
   for (const a of asst.selected(BD.review.actions)) {
     if (bdViewer().role === 'child' && !asst.childMay(a, bdViewer().id)) continue;
     if (asst.needsConfirm(a) && !confirm(bdConfirmText(a))) continue;
-    const [main, sub] = bdLines(a); const ids = bdApply(a);
+    const [main, sub] = bdLines(a); const ids = a.op === 'delete' ? undoable(sw.undoLabel(a.title || _t('item')), () => bdApply(a)) : bdApply(a);
     undo.push(...ids); if (a.kind === 'event' && (a.remind || a.patch?.remind)) remind = true;
     saved.push({ kind: a.kind, text: `${main} · ${sub}`, note: `${a.op} ${a.kind} "${main}"${ids[0] ? ` id ${ids[0][1]}` : a.id ? ` id ${a.id}` : ''}${a.date ? ' ' + _t('on {0}', a.date) : ''}${a.start ? ' ' + _t('at {0}', a.start) : ''}` });
   }
@@ -4673,7 +4697,10 @@ document.addEventListener('click', (e) => {
   else if (k === 'review-close') { BD.review = null; BD.turns.push({ role: 'assistant', text: _t('Okay, nothing was saved.') }); bdSaveTurns(); bdPaint(); }
   else if (k === 'rec-cancel') bdRecStop(true);
   else if (k === 'help-close') { BD.micHelp = false; bdPaint(); }
-  else if (k === 'clear') { BD.turns = []; BD.review = null; BD.err = ''; bdSaveTurns(); bdPaint(); }
+  else if (k === 'clear') {
+    const { turns, review } = BD; BD.turns = []; BD.review = null; BD.err = ''; bdSaveTurns(); bdPaint();
+    if (turns.length) { undoStack.push({ kind: 'batch', changes: [], label: _t('Conversation cleared'), onUndo: () => { BD.turns = [...turns, ...BD.turns]; BD.review ||= review; bdSaveTurns(); bdPaint(); } }); showUndoBar(); }
+  }
   else if (k === 'undo') { const x = BD.turns[Number(b.dataset.i)]; if (x && x.undo) { for (const [c, id] of x.undo) store.remove(c, id); x.undone = true; bdSaveTurns(); bdPaint(); } }
   else if (k === 'withdraw') { if (!confirm(_t('Withdraw your permission for Brain Dump? The conversation saved on this device is deleted, and nothing more is sent until you agree again.'))) return; try { localStorage.removeItem(BD_CONSENT_KEY); localStorage.removeItem(BD_CHAT_KEY); localStorage.removeItem(BD_DRAFT_KEY); } catch {} BD.turns = []; BD.review = null; bdSetDraft(''); toast(_t('Permission withdrawn')); rerender(); }
 });
@@ -4827,7 +4854,7 @@ const actions = {
   'hol-guest': (el) => { const h = store.get('holidays', el.dataset.id); if (!h) return; const k = el.dataset.k; store.upsert('holidays', { ...h, [k]: Math.max(0, Math.min(99, (Number(h[k]) || 0) + Number(el.dataset.v))) }); },
   'hol-add-meal': (el) => { const { id, day } = el.dataset; const n = hol.nextMealNo(store.list('mealPlan'), id, day); if (n < 0) { toast(_t('Up to {0} meals a day', hol.MAX_HOLIDAY_MEALS)); return; } mealPickSheet(day, hol.holSlot(id, n)); },
   'new-reward': () => rewardSheet(null),
-  'del-reward': (el) => { if (confirm(_t('Delete this reward?'))) store.remove('rewards', el.dataset.id); },
+  'del-reward': (el) => { if (confirm(_t('Delete this reward?'))) deleteWithUndo('rewards', el.dataset.id); },
   'edit-reward': (el) => { const r = store.get('rewards', el.dataset.id); if (r) rewardSheet(r); },
   redeem: (el) => {
     const r = store.get('rewards', el.dataset.id); const k = member(el.dataset.kid);
@@ -4878,15 +4905,15 @@ const actions = {
   'store-stop': (el) => stopStoreRun(el.dataset.list),
   'list-more': (el) => listMenuSheet(el.dataset.id),
   'toggle-grocery': (el) => { const g = store.get('grocery', el.dataset.id); store.upsert('grocery', { ...g, done: !g.done }); badgeTick('list', g.id, !g.done); },
-  'del-grocery': (el) => store.remove('grocery', el.dataset.id),
-  'clear-grocery': (el) => { const l = el.dataset.list || 'grocery'; for (const g of store.list('grocery').filter((x) => x.done && onList(x, l))) store.remove('grocery', g.id); },
+  'del-grocery': (el) => deleteWithUndo('grocery', el.dataset.id),
+  'clear-grocery': (el) => { const l = el.dataset.list || 'grocery'; const gone = store.list('grocery').filter((x) => x.done && onList(x, l)); undoable(gone.length === 1 ? sw.undoLabel(gone[0].name) : _t('Deleted {0} items', gone.length), () => { for (const g of gone) store.remove('grocery', g.id); }); },
   'wm-qty': (el) => { const g = store.get('grocery', el.dataset.id); if (!g) return; store.upsert('grocery', { ...g, qty: Math.max(1, Math.min(99, (g.qty || 1) + Number(el.dataset.v))) }); },
   'todo-who': (el) => { const key = el.dataset.list || 'main'; const d = todoDraft(key === 'main' ? '' : key); personPicker(d.who, (id) => { d.who = id; rerender(); }); },
   'todo-due': (el) => { try { el.showPicker(); } catch {} },
   'todo-due-clear': (el) => { const key = el.dataset.list || 'main'; todoDraft(key === 'main' ? '' : key).due = ''; rerender(); },
   'todo-edit': (el) => { const t = store.get('todos', el.dataset.id); if (t) todoSheet(t); },
   'toggle-todo': (el) => completeTodo(store.get('todos', el.dataset.id)),
-  'del-todo': (el) => store.remove('todos', el.dataset.id),
+  'del-todo': (el) => deleteWithUndo('todos', el.dataset.id),
   'cal-filter-open': () => { ui.calFiltersOpen = !ui.calFiltersOpen; rerender(); },
   'cal-type': (el) => { const k = el.dataset.v; if (ui.calTypes.has(k)) ui.calTypes.delete(k); else ui.calTypes.add(k); rerender(); },
   'cal-day-open': (el) => calendarDaySheet(el.dataset.day),
@@ -4980,7 +5007,7 @@ const actions = {
     const blob = new Blob([JSON.stringify(store.doc, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `home-base-backup-${today()}.json`; a.click();
   },
-  'rm-sample': () => { if (!confirm(_t('Remove the sample events, chores and rewards? Your own items stay.'))) return; let n = 0; for (const c of ['events', 'chores', 'routines', 'rewards', 'todos']) for (const it of store.list(c)) if (it.sample) { store.remove(c, it.id); n++; } toast(_t('Removed {0} sample items', n)); },
+  'rm-sample': () => { if (!confirm(_t('Remove the sample events, chores and rewards? Your own items stay.'))) return; const gone = ['events', 'chores', 'routines', 'rewards', 'todos'].flatMap((c) => store.list(c).filter((x) => x.sample).map((x) => [c, x.id])); undoable(_t('Removed {0} sample items', gone.length), () => { for (const [c, id] of gone) store.remove(c, id); }); },
   signout: () => lockDevice(),
   'change-pass': () => changePassSheet(),
 };
@@ -5046,7 +5073,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2027-01-01-saturday-1';
+const APP_BUILD = '2027-01-01-undo-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

@@ -61,3 +61,31 @@ test('grocery rows can swipe; the item sheet Remove uses the same Undo', () => {
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
   assert.ok(/\.g-swipe \{[^}]*touch-action: pan-y/.test(css), 'vertical scroll stays native');
 });
+
+test('undoing a delete brings back everything that went with it, and wins after a sync', () => {
+  const doc = { rev: 0, lists: [{ id: 'l1', name: 'Costco', updatedAt: 5 }], grocery: [{ id: 'a', name: 'Milk', list: 'l1', updatedAt: 5 }, { id: 'b', name: 'Eggs', list: 'l1', updatedAt: 6 }, { id: 'c', name: 'Soap', updatedAt: 7 }] };
+  const before = sw.copyLists(doc);
+  doc.lists[0] = { id: 'l1', deleted: true, updatedAt: 100 };
+  doc.grocery[0] = { id: 'a', deleted: true, updatedAt: 100 }; doc.grocery[1] = { id: 'b', deleted: true, updatedAt: 100 };
+  const other = JSON.parse(JSON.stringify(doc));
+  const changes = sw.changesSince(before, doc);
+  assert.deepEqual(changes.map((c) => c.id), ['l1', 'a', 'b'], 'untouched items are left alone');
+  sw.restoreChanges(doc, changes, 100);
+  const m = mergeDocs(other, doc);
+  assert.equal(m.lists[0].name, 'Costco');
+  assert.deepEqual(m.grocery.map((g) => g.name), ['Milk', 'Eggs', 'Soap']);
+});
+
+test('undo reverts a changed record, drops a record the change added, and keeps a newer edit', () => {
+  const doc = { events: [{ id: 'e', title: 'Class', updatedAt: 1 }, { id: 'f', title: 'Trip', updatedAt: 1 }] };
+  const before = sw.copyLists(doc);
+  doc.events[0] = { id: 'e', title: 'Class', exceptions: ['2027-01-04'], updatedAt: 50 };
+  doc.events[1] = { id: 'f', title: 'Trip 2', updatedAt: 50 };
+  doc.events.push({ id: 'n', title: 'New', updatedAt: 50 });
+  const changes = sw.changesSince(before, doc);
+  doc.events[1] = { id: 'f', title: 'Edited later', updatedAt: 60 };
+  sw.restoreChanges(doc, changes, 70);
+  assert.equal(doc.events[0].exceptions, undefined);
+  assert.equal(doc.events[1].title, 'Edited later');
+  assert.ok(doc.events[2].deleted);
+});
