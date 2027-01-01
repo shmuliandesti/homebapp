@@ -126,6 +126,8 @@ async function changeLang(v) {
 const parshaName = (p) => (LANG === 'en' ? p.replace(/^Parashat\s+/, '') : jewishName(p).replace(_t('Parashat') + ' ', '').replace(/^פרשת\s+/, ''));
 const langPicker = () => `<div class="lang-pick" role="group" aria-label="${_t('Language')}">${LANGS.map(([k, name]) => `<button type="button" class="pill ${k === LANG ? 'sel' : ''}" data-auth="lang" data-v="${k}" lang="${k}" aria-pressed="${k === LANG}">${name}</button>`).join('')}</div>`;
 function greeting() { const h = new Date().getHours(); return h < 12 ? _t('Good morning') : h < 17 ? _t('Good afternoon') : _t('Good evening'); }
+// The Home greeting names the person signed in on this device; a device with no one picked says "Family".
+const greetingWho = () => esc(me()?.name || _t('Family'));
 const initials = (n) => (n || '?').trim().slice(0, 1).toUpperCase();
 function starsOf(kidId) { return store.list('starLog').filter((s) => s.kidId === kidId).reduce((a, s) => a + (s.stars || 0), 0); }
 // Chores are for anyone in the family (Dec 27): a child, a parent, or Everyone (no owner). Stars stay for children.
@@ -876,7 +878,7 @@ function viewHomeCompact() {
     hcTile('fun', 'ticket', _t('Fun'), picks.slice(0, HC_MAX).map((x) => `${sv.length ? '❤️ ' : ''}${esc(x.name || _t('Place'))}`), picks.length - HC_MAX, _t('Find a day out…')),
   ].filter(Boolean);
   return `<section class="hc-strip" aria-label="${_t('Today')}">
-      <div class="hc-top"><div class="hc-hi"><h2>${greeting()}${me() ? ', ' + esc(me().name) : ''} 👋</h2><p><span class="nw">${esc(fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' }))}</span>${hdate}</p></div>${temp}</div>
+      <div class="hc-top"><div class="hc-hi"><h2>${greeting()}, ${greetingWho()} 👋</h2><p><span class="nw">${esc(fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' }))}</span>${hdate}</p></div>${temp}</div>
       ${zman ? `<div class="hc-row">${zman}</div>` : ''}
     </section>
     ${alert ? `<div class="hc-alert" role="status">${esc(alert)}</div>` : ''}
@@ -962,7 +964,7 @@ function viewHomeCrisp() {
   ];
   const dayQuote = quotes[new Date().getDate() % quotes.length];
   const todayCard = `<section class="x-card hearth-today"><header class="x-head"><h2>${_t('{0} Today', icon('leaf', 22))}</h2></header><div class="x-body">${dayRows.length ? dayRows.map((x) => x.html).join('') : upRows}</div></section>`;
-  return `<div class="x-wrap wh-home"><div class="home-welcome">${people}<section class="wh-hello"><h1>${greeting()},</h1><p>${esc(dayQuote)}</p><span class="home-date">${esc(fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' }))}</span></section></div>
+  return `<div class="x-wrap wh-home"><div class="home-welcome">${people}<section class="wh-hello"><h1>${greeting()}, ${greetingWho()}</h1><p>${esc(dayQuote)}</p><span class="home-date">${esc(fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' }))}</span></section></div>
     ${alert ? `<div class="x-alert" role="status">${esc(alert)}</div>` : ''}${todayCard}
     <nav class="wh-tiles" aria-label="${_t('Daily essentials')}">${tiles}</nav>
     <div class="wh-rest">${cards.filter((_, i) => i !== nTop - 1).join('')}${hcPlanCard()}${leftoversCard(true)}${datesCard()}</div></div>`;
@@ -1012,7 +1014,7 @@ function viewHome() {
   const mp = morningPrefs();
   const morningCard = mp.on && new Date().getHours() < 14 ? `<section class="card morning-card" ${cardAttrs('morning')}><h2><span class="h-ic">${icon('sparkles', 20)}</span>${_t('Today at a glance')}</h2><p class="small" style="margin:0">${esc(morningText())}</p></section>` : '';
   return `${morningCard}
-  <section class="hello"><h2>${greeting()}${me() ? ', ' + esc(me().name) : ''} 👋</h2>
+  <section class="hello"><h2>${greeting()}, ${greetingWho()} 👋</h2>
     <p>${evs.length ? _t('{0} thing{1} on today', evs.length, evs.length > 1 ? 's' : '') : _t('Nothing on the calendar today')}${groceryLeft ? ' ' + _t('· {0} on the grocery list', groceryLeft) : ''}</p></section>
   <div class="grid dash">
     <section class="card today-card" aria-labelledby="h-today" ${cardAttrs('today')}>
@@ -5069,7 +5071,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2027-01-01-formatting-1';
+const APP_BUILD = '2027-01-01-greeting-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
