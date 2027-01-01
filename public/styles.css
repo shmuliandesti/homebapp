@@ -2895,7 +2895,6 @@ button.star-tile > span:last-child .lic { color: var(--terra); }
 .cal-month-day:nth-child(7n) { border-inline-end: 0; }
 .cal-month-day.other { background: var(--surface-2); }
 .cal-month-day.other .cal-date { color: var(--muted); }
-.cal-month-day.shab { background: var(--shabbos-day); }
 .cal-date { flex: none; align-self: flex-start; display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0; margin-bottom: 4px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
 .cal-month-day.today .cal-date { background: var(--brand); color: var(--brand-ink); }
 .cal-day-content { flex: none; min-width: 0; }
