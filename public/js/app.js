@@ -7,7 +7,7 @@ import * as hebcal from './hebcal.js';
 import * as ynab from './ynab.js';
 import * as ba from './budgetapps.js';
 import { seedDoc, guessAisle, AISLES, COLORS, LEGACY_COLORS } from './seed.js';
-import { STD_SLOTS, CUSTOM_IDS, LEGACY_LABELS, daySlots, customSlots, isHolidaySlot, planIdsOf, foodsOf, migrateLegacyPlans, mealListGroups, mealIngredients, missingFor, isUnscheduledMeal, combineMealPlans } from './meals.js';
+import { STD_SLOTS, CUSTOM_IDS, LEGACY_LABELS, daySlots, customSlots, isHolidaySlot, planIdsOf, foodsOf, migrateLegacyPlans, mealListGroups, mealIngredients, missingFor, isUnscheduledMeal, combineMealPlans, plannedMealLines } from './meals.js';
 import * as wplan from './plan.js';
 import { quickAddItems, sortBySize } from './quickadd.js';
 import * as clists from './customlists.js';
@@ -868,7 +868,7 @@ function viewHomeCompact() {
   const pctCls = (n) => (n >= 100 ? 'over' : n >= 80 ? 'low' : '');
   const tiles = [
     hcTile('today', 'calendar', _t('Calendar'), ahead.slice(0, HC_MAX).map(evLine), ahead.length - HC_MAX, _t('Nothing coming up. Add an event…')),
-    hcTile('meals', 'utensils', _t('Meals'), [dinner ? `${_t('<b>Tonight</b> {0}', esc(planName(dinner.p)))}` : '', dTom ? `${_t('<b>Tomorrow</b> {0}', esc(planName(dTom.p)))}` : '', ...lo.slice(0, 2).map((x) => `🥡 ${esc(x.l.name)} <span class="muted">· ${esc(x.st.label)}</span>`)], 0, _t('Plan dinner…')),
+    hcTile('meals', 'utensils', _t('Meals'), [dinner ? `${_t('<b>Tonight</b> {0}', esc(planName(dinner.p)))}` : '', dTom ? `${_t('<b>Tomorrow</b> {0}', esc(planName(dTom.p)))}` : '', ...lo.slice(0, 2).map((x) => `🥡 ${esc(x.l.name)} <span class="muted">· ${esc(x.st.label)}</span>`)], 0, _t('Not planned yet')),
     hcTile('list', 'cart', _t('List'), groceries.slice(0, HC_MAX).map((g) => esc(g.name)), groceries.length - HC_MAX, _t('List is clear ✓')),
     ks.length ? hcTile('chores', 'star', _t('Chores'), choreRows.slice(0, HC_MAX).map((r) => hcChoreRow(r, t)), choreRows.length - HC_MAX, _t('No chores today'))
       : hcTile('chores', 'star', _t('Chores'), [], 0, _t('Add your kids…')),
@@ -944,10 +944,10 @@ function viewHomeCrisp() {
     + dates.map((x) => `<div class="x-row"><span class="x-main"><span class="x-t">${esc(x.emoji)} ${esc(x.label)}</span></span><span class="x-end x-muted">${esc(hc.daysAway(x.days))}</span></div>`).join(''), { attrs: cardAttrs('holiday', _t('Coming up. Open Holidays')) }));
   // Warm Hearth: a greeting, what's next, then one big tile per section (a picture, one word, one short line).
   const toBuy = groceryLeft + wmN;
-  const tileSub = { calendar: ahead.length ? _t('{0} left today', ahead.length) : _t('Nothing left today'), lists: toBuy ? _t('{0} to buy', toBuy) : _t('All clear'), meals: dinner ? planName(dinner.p) : _t('Plan dinner'),
+  const tileSub = { calendar: ahead.length ? _t('{0} left today', ahead.length) : _t('Nothing left today'), lists: toBuy ? _t('{0} to buy', toBuy) : _t('All clear'), meals: dinner ? `${dinner.label}: ${planName(dinner.p)}` : _t('Not planned yet'),
     chores: rows.length ? _t('{0} of {1} done', nDone, rows.length) : _t('None today'), money: pct == null ? _t('Budget') : _t('{0}% used', pct), holidays: hols[0] ? hols[0].name : _t('Plan ahead'), fun: _t('Ideas nearby'), sitter: _t('Info to share') };
   const nLists = clists.listTabs(store.list('lists')).filter((x) => !x.add).length; const left = rows.length - nDone;
-  const subs = { calendar: ahead.length ? _t('{0} event{1} today', ahead.length, ahead.length === 1 ? '' : 's') : _t('Nothing left today'), chores: !rows.length ? _t('None today') : left ? _t('{0} left today', left) : _t('All done today'), grocery: groceryLeft ? _t('{0} item{1} to buy', groceryLeft, groceryLeft === 1 ? '' : 's') : _t('All clear'), meals: dinner ? _t('Dinner planned') : _t('Plan dinner'), lists: _t('{0} active lists', nLists), rewards: _t('See your stars') };
+  const subs = { calendar: ahead.length ? _t('{0} event{1} today', ahead.length, ahead.length === 1 ? '' : 's') : _t('Nothing left today'), chores: !rows.length ? _t('None today') : left ? _t('{0} left today', left) : _t('All done today'), grocery: groceryLeft ? _t('{0} item{1} to buy', groceryLeft, groceryLeft === 1 ? '' : 's') : _t('All clear'), meals: dinner ? `${dinner.label}: ${planName(dinner.p)}` : _t('Not planned yet'), lists: _t('{0} active lists', nLists), rewards: _t('See your stars') };
   const tiles = hearth.HOME_SHORTCUTS.map(([key, label, ic, target]) => `<a class="wh-tile ${key === 'rewards' ? 'reward-tile' : ''}" href="#/${target}" data-act="home-shortcut" data-v="${key}"><span class="wh-ic" aria-hidden="true">${icon(ic, 38)}</span><b>${label}</b><span class="wh-sub">${esc(subs[key])}</span></a>`).join('');
   const people = `<div class="home-people" role="group" aria-label="${_t('Today for')}">${[FAMILY, ...members()].map((m) => `<button type="button" data-act="home-who" data-v="${esc(m.id)}" aria-pressed="${person === m.id}"><span class="person-initial" aria-hidden="true">${personSymbol(m)}</span><span>${esc(m.name)}</span></button>`).join('')}</div>`;
   const dueTasks = rows.filter((x) => !x.done && choreview.cleanTime(x.c.time)).map((x) => { return { min: toMinS(choreview.cleanTime(x.c.time)), html: tRow(fmtTime(choreview.cleanTime(x.c.time)), 'var(--terra)', esc(x.c.title), `href="#/chores" title="${esc(x.k.name)}"`, 'a') }; });
@@ -1917,18 +1917,17 @@ function xDish(day, slot, m, has) {
 }
 function xSlot(day, k, l, has) {
   const p = planFor(day, k); const ms = mealsOf(p); const foods = foodsOf(p);
-  if (!ms.length && !foods.length) return '';
   const h = holidayOf(p); const holName = h ? h.name : p?.holidayName || '';
+  if (!ms.length && !foods.length) return `<div class="x-slot x-slot-empty"><button type="button" class="x-slot-empty-btn" data-act="pick-meal" data-day="${day}" data-slot="${esc(k)}" aria-label="${_t('Plan {0} for {1}', esc(String(l).toLowerCase()), esc(DOW_LONG[dow(day)]))}"><span class="x-slot-empty-label">${esc(l)}</span><span class="x-slot-empty-state">${_t('Not planned yet')}</span>${icon('chevron', 18)}</button></div>`;
   return `<div class="x-slot"><button type="button" class="x-slot-l" style="background:none;border:0;text-align:start;cursor:pointer" data-act="pick-meal" data-day="${day}" data-slot="${esc(k)}" aria-label="${_t('Edit {0}', esc(l))}">${esc(l)}${p?.prep ? `<br><small>${_t('Prep Ahead')}</small>` : ''}${p?.time ? `<br><span style="font-weight:600">${esc(fmtTime(p.time))}</span>` : ''}${holName ? `<br>🎉 ${esc(holName)}` : ''}</button>
     <div class="x-slot-b">${ms.map((m) => xDish(day, k, m, has)).join('')}${foods.map((f) => `<div class="x-dish"><div class="x-dish-h"><button type="button" class="x-t" style="text-align:start;background:none;border:0;padding:0;font:inherit;font-weight:700;color:inherit;cursor:pointer" data-act="pick-meal" data-day="${day}" data-slot="${esc(k)}">${esc(f)}</button><button type="button" class="add-ic" data-act="food-to-grocery" data-food="${esc(f)}" data-day="${day}" data-slot="${esc(k)}" aria-label="${_t('Add {0} to a list', esc(f))}">${PLUS_ICON}</button></div>${xIngs([f], has)}</div>`).join('')}</div></div>`;
 }
 function xMealDay(day, has, label) {
   const hidden = hiddenSlots();
   const slots = [...mealSlots(), ...(hidden.has('holidays') ? [] : extraPlansOn(day).map((p) => [p.slot, slotLabel(p.slot, p)]))];
-  const filled = slots.map(([k, l]) => xSlot(day, k, l, has)).filter(Boolean);
-  const empty = mealSlots().find(([k]) => k === 'dinner' && !planFor(day, k)) || mealSlots().find(([k]) => !planFor(day, k));
-  return `<div class="x-day-block"><div class="x-day-h ${day === today() ? 'today' : ''}"><span class="x-dl">${esc(label || `${DOW_LONG[dow(day)]} · ${fmtDate(day, { month: 'short', day: 'numeric' })}`)}</span>${empty ? `<button type="button" class="x-link small" data-act="pick-meal" data-day="${day}" data-slot="${esc(empty[0])}" aria-label="${_t('Plan {0} for {1}', esc(empty[1].toLowerCase()), esc(DOW_LONG[dow(day)]))}">${empty[0] === 'dinner' ? _t('+ Plan dinner') : _t('+ Add')}</button>` : ''}</div>
-    ${filled.join('') || `<p class="x-empty" style="padding:2px 0 6px">${_t('Nothing planned.')}</p>`}</div>`;
+  const rows = slots.map(([k, l]) => xSlot(day, k, l, has));
+  return `<div class="x-day-block"><div class="x-day-h ${day === today() ? 'today' : ''}"><span class="x-dl">${esc(label || `${DOW_LONG[dow(day)]} · ${fmtDate(day, { month: 'short', day: 'numeric' })}`)}</span></div>
+    ${rows.join('') || `<p class="x-empty" style="padding:2px 0 6px">${_t('Nothing planned.')}</p>`}</div>`;
 }
 function foodDumpMenu() {
   return `<div class="food-dump-wrap"><button class="icon-btn food-dump-btn" data-act="food-dump" aria-label="${_t('Food Dump')}" aria-expanded="${!!ui.foodDumpOpen}" aria-controls="food-dump-menu">${icon('wand', 20)}</button>
@@ -1958,8 +1957,9 @@ function mealWeekBoard(s) {
   const t = today(), has = mealOnLists(), openDay = ui.mealDay || null;
   const legend = `<div class="x-legend"><span><span class="x-ing have">${_t('✓ on a list')}</span></span><span><span class="x-ing miss">${_t('missing')}</span></span></div>`;
   const days = [...Array(7)].map((_, i) => addDays(s, i));
-  return `${mealShabbosCards(t)}<div class="meal-week">${days.map((d) => { const ms = plannedOn(d); const dn = ms.find((m) => (m.slot === 'dinner' || /dinner|supper/i.test(m.label))) || ms[ms.length - 1]; const on = openDay === d;
-    return `<section class="meal-day ${d === t ? 'tonight' : ''}"><button type="button" class="meal-day-row" data-act="meal-day" data-day="${d}" aria-expanded="${on}"><b>${d === t ? _t('Tonight') : esc(fmtDate(d, { weekday: 'short' }))}</b><span>${dn ? esc(planName(dn.p)) : `<i>${_t('Nothing planned')}</i>`}${ms.length > 1 ? ` <small>${_t('+{0} more', ms.length - 1)}</small>` : ''}</span>${icon('chevron', 18)}</button>${on ? `<div class="meal-day-body">${legend}${xMealDay(d, has)}</div>` : ''}</section>`; }).join('')}</div>`;
+  return `${mealShabbosCards(t)}<div class="meal-week">${days.map((d) => { const ms = plannedOn(d); const on = openDay === d;
+    const summary = plannedMealLines(ms, planName).map(({ label, name }) => `<span class="meal-day-plan"><strong>${esc(label)}:</strong> ${esc(name)}</span>`).join('');
+    return `<section class="meal-day ${d === t ? 'tonight' : ''}"><button type="button" class="meal-day-row" data-act="meal-day" data-day="${d}" aria-expanded="${on}"><b>${d === t ? _t('Tonight') : esc(fmtDate(d, { weekday: 'short' }))}</b><span class="meal-day-summary">${summary || `<i>${_t('Nothing planned')}</i>`}</span>${icon('chevron', 18)}</button>${on ? `<div class="meal-day-body">${legend}${xMealDay(d, has)}</div>` : ''}</section>`; }).join('')}</div>`;
 }
 function recipeLibrary() {
   const rs = filteredRecipes();
@@ -5071,7 +5071,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2027-01-01-greeting-1';
+const APP_BUILD = '2027-01-01-meal-menu-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

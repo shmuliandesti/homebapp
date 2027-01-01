@@ -25,6 +25,10 @@ export function daySlots(mealSlotItems) {
 }
 export const isHolidaySlot = (slot) => String(slot || '').startsWith('hol:');
 export const planIdsOf = (p) => (p ? (Array.isArray(p.mealIds) ? p.mealIds : p.mealId ? [p.mealId] : []) : []);
+// The collapsed day summary names every planned meal, not only dinner.
+export function plannedMealLines(planned, nameOf) {
+  return (planned || []).map(({ label, p }) => ({ label: String(label || ''), name: String(nameOf ? nameOf(p) : p?.name || '').trim() })).filter((x) => x.label && x.name);
+}
 // Free-text foods on a plan (holiday meals, and the oldest plans that had only text).
 export const foodsOf = (p) => String(p?.foods ?? p?.text ?? '').split(/\n|,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean);
 

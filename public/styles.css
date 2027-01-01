@@ -2035,6 +2035,14 @@ div.t-row { cursor: default; }
 .meal-day-row b { font-weight: 650; font-size: 1.02rem; }
 .meal-day-row span { overflow-wrap: anywhere; }
 .meal-day-row i, .meal-day-row small { color: var(--muted); font-style: normal; }
+.meal-day-summary { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.meal-day-plan { min-width: 0; }
+.meal-day-plan strong { color: var(--brand-deep); font-weight: 750; }
+.x-slot-empty { padding: 0; }
+.x-slot-empty-btn { display: grid; grid-template-columns: 76px minmax(0,1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 42px; padding: 6px 0; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.x-slot-empty-label { color: var(--muted); font-size: .78rem; font-weight: 750; }
+.x-slot-empty-state { color: var(--muted); font-size: .86rem; }
+.x-slot-empty-btn > .lic { color: var(--muted); }
 .meal-day-row > .lic { color: var(--muted); transition: transform .15s; }
 .meal-day-row[aria-expanded=true] > .lic { transform: rotate(90deg); }
 .meal-day-body { padding: 4px 16px 12px; background: var(--surface-2); border-top: 1px solid var(--hairline); }

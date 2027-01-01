@@ -157,3 +157,7 @@
 
 # Undo after deleting (Jan 1)
 - [x] Show a small bottom-right Undo pop-up after every delete, restoring the item and anything deleted with it.
+
+# Meal planner and Fridge Peek (Jan 1)
+- [x] Show every meal slot in the weekly menu, name all planned meals, and open empty slots directly in their planner.
+- [ ] Fridge Peek: take a picture, record video, and show Upload as the third option; verify permissions, review and phone/desktop layout.
