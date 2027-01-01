@@ -3,6 +3,11 @@ import { _t } from './i18n.js';
 import { prepareScan, fitSize } from './brain-photo.js';
 
 export const FOOD_VIDEO_MAX_BYTES = 80 * 1024 * 1024;
+export const FOOD_MEDIA_SOURCES = [
+  { key: 'camera', label: _t('Take picture'), icon: 'camera', accept: 'image/*', capture: 'environment' },
+  { key: 'video', label: _t('Record video'), icon: 'video', accept: 'video/*', capture: 'environment' },
+  { key: 'upload', label: _t('Upload'), icon: 'upload', accept: 'image/*,video/*', capture: '' },
+];
 const blobJpeg = (canvas) => new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.82));
 const eventOnce = (el, name) => new Promise((resolve, reject) => { el.addEventListener(name, resolve, { once: true }); el.addEventListener('error', () => reject(new Error(_t('This video could not be opened.'))), { once: true }); });
 

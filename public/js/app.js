@@ -2358,10 +2358,25 @@ function foodDumpSheet(mode, preset = '') {
   if (voice) FOOD_REC.blob = null;
   const d = sheet(`<h2>${icon(def.icon, 21)} ${esc(def.name)}</h2>
     <p class="small muted">${inventory ? _t('Take a picture or short video of the fridge, freezer or pantry. You will review every item before it is saved.') : voice ? _t('Record or choose a recipe spoken aloud. You will review the recipe before it is saved.') : mode === 'url' ? _t('Paste a recipe page address. You will review the recipe before it is saved.') : _t('Take or choose a picture of a recipe. You will review it before it is saved.')}</p>
-    ${inventory ? `<label class="field">${_t('Fridge, freezer or pantry')} <input type="file" name="media" accept="image/*,video/*" required></label>` : mode === 'photo' ? `<label class="field">${_t('Recipe picture')} <input type="file" name="image" accept="image/*" required></label>` : voice ? `<label class="field">${_t('Recording')} <input type="file" name="audio" accept="audio/*"></label><div class="food-record"><button class="btn small" type="button" data-food-record>${_t('Start recording')}</button><span class="small muted" data-food-record-status></span></div>` : `<label class="field">${_t('Recipe web address')} <input type="url" name="url" required placeholder="https://…" value="` + esc(preset) + '"></label>'}
+    ${inventory ? `<div class="food-media-choices" role="group" aria-label="${_t('Fridge, freezer or pantry')}">${foodMedia.FOOD_MEDIA_SOURCES.map((source) => `<button type="button" class="btn food-media-choice" data-food-media-source="${source.key}">${icon(source.icon, 22)}<span>${esc(source.label)}</span></button>`).join('')}</div><input type="file" name="media" accept="image/*,video/*" hidden><p class="small muted food-media-name" data-food-media-name aria-live="polite"></p>` : mode === 'photo' ? `<label class="field">${_t('Recipe picture')} <input type="file" name="image" accept="image/*" required></label>` : voice ? `<label class="field">${_t('Recording')} <input type="file" name="audio" accept="audio/*"></label><div class="food-record"><button class="btn small" type="button" data-food-record>${_t('Start recording')}</button><span class="small muted" data-food-record-status></span></div>` : `<label class="field">${_t('Recipe web address')} <input type="url" name="url" required placeholder="https://…" value="` + esc(preset) + '"></label>'}
     <p class="small food-status" data-food-status aria-live="polite"></p>
     <div class="sheet-actions"><span class="spacer"></span><button class="btn ghost" value="cancel" formnovalidate>${_t('Cancel')}</button><button class="btn primary" value="save">${inventory ? _t('Look for food') : voice ? _t('Create recipe') : _t('Read recipe')}</button></div>`,
     (f, action, form) => { if (action === 'cancel') return; foodSubmit(d, form, mode); return false; });
+  if (inventory) {
+    const input = d.querySelector('[name="media"]');
+    const name = d.querySelector('[data-food-media-name]');
+    d.addEventListener('click', (e) => {
+      const button = e.target.closest('[data-food-media-source]');
+      const source = button && foodMedia.FOOD_MEDIA_SOURCES.find((x) => x.key === button.dataset.foodMediaSource);
+      if (!source || !input) return;
+      input.accept = source.accept;
+      if (source.capture) input.setAttribute('capture', source.capture); else input.removeAttribute('capture');
+      input.value = '';
+      if (name) name.textContent = '';
+      input.click();
+    });
+    input?.addEventListener('change', () => { if (name) name.textContent = input.files?.[0]?.name || ''; });
+  }
   if (voice) {
     d.addEventListener('click', (e) => { if (e.target.closest('[data-food-record]')) foodRecordToggle(d); });
     d.addEventListener('close', () => foodRecordStop(), { once: true });
@@ -5071,7 +5086,7 @@ function zmanimSheet(day) {
 }
 // ---- New build check: an app left open picks up a newly published version the next time it comes to the foreground
 // (or within 10 minutes), when nothing is being typed and no sheet is open. site/version.json is bumped per publish.
-const APP_BUILD = '2027-01-01-meal-menu-1';
+const APP_BUILD = '2027-01-01-fridge-peek-1';
 async function checkBuild() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;

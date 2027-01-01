@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { FOOD_MODES, foodMode, cleanInventoryItem, inventoryReview, cleanRecipe, cleanSuggestions } from '../public/js/food-dump.js';
 import { cleanPlan } from '../public/js/assistant.js';
 import { emptyDoc, mergeDocs } from '../public/js/store.js';
+import { FOOD_MEDIA_SOURCES } from '../public/js/food-media.js';
 
 const blank = { target_id: '', title: '', items: [], list_id: '', date: '', start: '', end: '', who: [], reminder_minutes: 0, stars: 0, days: [], steps: [], slot: '', done: false, notes: '', location: '', repeat: '', prep_date: '', prep_time: '', source: '', quantity: '', serves: '', category: '' };
 const ctx = { today: '2026-12-29', memberIds: ['mom'], kidIds: [], listIds: [], slotKeys: ['dinner'], find: () => null, viewer: { id: 'mom', role: 'parent' } };
@@ -13,6 +14,17 @@ test('Food Dump uses the approved names and the fridge icon for Fridge Peek', ()
   assert.equal(foodMode('url').icon, 'link');
   assert.equal(foodMode('voice').icon, 'mic');
   assert.equal(foodMode('unknown'), null);
+});
+
+test('Fridge Peek offers camera, video and Upload third, with matching file types', () => {
+  assert.deepEqual(FOOD_MEDIA_SOURCES.map((s) => s.key), ['camera', 'video', 'upload']);
+  assert.deepEqual(FOOD_MEDIA_SOURCES.map((s) => s.label), ['Take picture', 'Record video', 'Upload']);
+  assert.equal(FOOD_MEDIA_SOURCES[0].accept, 'image/*');
+  assert.equal(FOOD_MEDIA_SOURCES[1].accept, 'video/*');
+  assert.equal(FOOD_MEDIA_SOURCES[2].accept, 'image/*,video/*');
+  assert.equal(FOOD_MEDIA_SOURCES[0].capture, 'environment');
+  assert.equal(FOOD_MEDIA_SOURCES[1].capture, 'environment');
+  assert.equal(FOOD_MEDIA_SOURCES[2].capture, '');
 });
 
 test('Inventory review keeps quantities only when supplied and does not re-add exact duplicates', () => {

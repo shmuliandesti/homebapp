@@ -160,4 +160,4 @@
 
 # Meal planner and Fridge Peek (Jan 1)
 - [x] Show every meal slot in the weekly menu, name all planned meals, and open empty slots directly in their planner.
-- [ ] Fridge Peek: take a picture, record video, and show Upload as the third option; verify permissions, review and phone/desktop layout.
+- [x] Fridge Peek: take a picture, record video, and show Upload as the third option; verified file types, selection, review flow and phone/desktop/Hebrew layout.
